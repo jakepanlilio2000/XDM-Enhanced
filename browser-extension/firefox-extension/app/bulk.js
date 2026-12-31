@@ -17,6 +17,7 @@ import { CATEGORIES, classify, compileFilter, compileKeywordFilter, createKeywor
 const ROW_HEIGHT = 52;
 const OVERSCAN = 8;
 const PREFS_KEY = "bulkPrefs";
+const THEME_KEY = "theme";
 const RELOAD_TIMEOUT_MS = 30000;
 /** How often to look for XDM again while it isn't running, so starting it enables Send. */
 const STATUS_RETRY_MS = 5000;
@@ -79,9 +80,18 @@ document.addEventListener("DOMContentLoaded", async () => {
     scan();
 });
 
+function applyTheme(theme) {
+    if (theme === "light" || theme === "dark") {
+        document.documentElement.setAttribute("data-theme", theme);
+    } else {
+        document.documentElement.removeAttribute("data-theme");
+    }
+}
+
 async function loadPrefs() {
     try {
-        const stored = await browser.storage.local.get(PREFS_KEY);
+        const stored = await browser.storage.local.get([PREFS_KEY, THEME_KEY]);
+        applyTheme((stored && stored[THEME_KEY]) || "system");
         const prefs = stored && stored[PREFS_KEY];
         if (!prefs) {
             return;
@@ -131,7 +141,7 @@ function savePrefs() {
 }
 
 function bindControls() {
-    document.querySelectorAll(".segment").forEach(btn => {
+    document.querySelectorAll('.segment[data-tab]').forEach(btn => {
         btn.addEventListener("click", () => {
             state.tab = btn.dataset.tab;
             state.anchor = -1;
@@ -544,7 +554,7 @@ function applyFilters() {
 // ---- rendering -------------------------------------------------------------
 
 function renderTabs() {
-    document.querySelectorAll(".segment").forEach(btn => {
+    document.querySelectorAll('.segment[data-tab]').forEach(btn => {
         btn.setAttribute("aria-selected", btn.dataset.tab === state.tab ? "true" : "false");
     });
 }

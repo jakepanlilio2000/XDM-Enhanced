@@ -38,8 +38,13 @@ function unescape(s) {
     const n = s[++i];
     if (n === undefined) break;
     if (n === 'u') {
-      out += String.fromCharCode(parseInt(s.substr(i + 1, 4), 16));
-      i += 4;
+      const hex = s.slice(i + 1, i + 5);
+      if (/^[0-9a-fA-F]{4}$/.test(hex)) {
+        out += String.fromCharCode(parseInt(hex, 16));
+        i += 4;
+      } else {
+        out += '\\u';
+      }
     } else {
       out += { n: '\n', t: '\t', r: '\r', f: '\f' }[n] ?? n;
     }

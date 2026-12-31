@@ -128,6 +128,10 @@ class VideoPopup {
                 this.updateMediaCount(0);
                 document.getElementById('empty').hidden = false;
                 document.getElementById('actions').hidden = true;
+                const formatHint = document.getElementById('formatHint');
+                if (formatHint) formatHint.hidden = true;
+                const formatBtn = document.getElementById('format');
+                if (formatBtn) formatBtn.setAttribute('aria-expanded', 'false');
             });
         }
 
@@ -231,8 +235,10 @@ class VideoPopup {
     }
 
     openOptionsPage(section) {
-        const url = chrome.runtime.getURL(`options.html${section ? '#' + section : ''}`);
-        if (chrome.runtime.openOptionsPage) {
+        const url = chrome.runtime.getURL(`app/options.html${section ? '#' + section : ''}`);
+        if (section) {
+            chrome.tabs.create({ url: url });
+        } else if (chrome.runtime.openOptionsPage) {
             chrome.runtime.openOptionsPage();
         } else {
             chrome.tabs.create({ url: url });

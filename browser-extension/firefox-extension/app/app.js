@@ -6,8 +6,6 @@ const MAX_BATCH_ITEMS = 5000;
 /** Opened once, on first install (not on updates): the next steps after adding the extension. */
 const WELCOME_URL = "https://github.com/jakepanlilio2000/XDM-Enhanced";
 
-/** Oldest XDM Enhanced this extension is meant for; older ones get a warning in the popup. */
-const MIN_XDM_VERSION = "1.0.0";
 /** Where the popup's warning sends the user for a newer XDM Enhanced release. */
 const XDM_DOWNLOAD_URL = "https://github.com/jakepanlilio2000/XDM-Enhanced/releases";
 
@@ -40,6 +38,7 @@ class App {
         this.userBlockedSites = [];
         this.overlayEnabled = true;
         this.overlayExcludedHosts = [];
+        this.badgeCounter = true;
         this.fileExts = [];
         this.requestWatcher = new RequestWatcher(this.onRequestDataReceived.bind(this), this.onDownloadCandidate.bind(this));
         this.userDisabled = false;
@@ -57,6 +56,7 @@ class App {
         this.logger.log("starting...");
         this.restoreUserBlockedSites();
         this.restoreOverlaySettings();
+        this.restoreBadgeCounter();
         this.starAppConnector();
         this.register();
         this.logger.log("started.");
@@ -82,26 +82,62 @@ class App {
         }
     }
 
-    broadcastVideosToTabs() {
-        var tabsApi = (typeof browser !== "undefined" && browser.tabs) ? browser.tabs : chrome.tabs;
+    restoreBadgeCounter() {
+        const apply = stored => {
+            if (stored && stored.badgeCounter !== undefined) {
+                this.badgeCounter = stored.badgeCounter !== false;
+                this.updateBadges();
+            }
+        };
+        if (typeof browser !== "undefined" && browser.storage && browser.storage.local) {
+            browser.storage.local.get("badgeCounter").then(apply, () => { });
+        } else if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.local) {
+            chrome.storage.local.get("badgeCounter", stored => {
+                if (!chrome.runtime || !chrome.runtime.lastError) {
+                    apply(stored);
+                }
+            });
+        }
+    }
+
+    sendToTabs(makeMessage) {
+        var useBrowserTabs = typeof browser !== "undefined" && browser.tabs && browser.tabs.query;
+        var tabsApi = useBrowserTabs ? browser.tabs : chrome.tabs;
         if (!tabsApi || !tabsApi.query) return;
-        tabsApi.query({}, tabs => {
+        const dispatch = tabs => {
             for (const tab of tabs || []) {
                 if (tab.id && tab.url && !this.isSiteExcluded(tab.url)) {
+                    const msg = makeMessage(tab);
                     try {
-                        const p = tabsApi.sendMessage(tab.id, {
-                            type: "videos-updated",
-                            videos: this.videosForTab(tab.id + "")
-                        }, () => {
-                            if (chrome.runtime && chrome.runtime.lastError) {}
-                        });
-                        if (p && typeof p.catch === "function") {
-                            p.catch(() => {});
+                        if (useBrowserTabs) {
+                            const p = tabsApi.sendMessage(tab.id, msg);
+                            if (p && typeof p.catch === "function") {
+                                p.catch(() => {});
+                            }
+                        } else {
+                            const p = tabsApi.sendMessage(tab.id, msg, () => {
+                                if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.lastError) {}
+                            });
+                            if (p && typeof p.catch === "function") {
+                                p.catch(() => {});
+                            }
                         }
                     } catch (e) {}
                 }
             }
-        });
+        };
+        if (useBrowserTabs) {
+            tabsApi.query({}).then(dispatch, () => {});
+        } else {
+            tabsApi.query({}, dispatch);
+        }
+    }
+
+    broadcastVideosToTabs() {
+        this.sendToTabs(tab => ({
+            type: "videos-updated",
+            videos: this.videosForTab(tab.id + "")
+        }));
     }
 
     isSiteExcluded(hostnameOrUrl) {
@@ -266,13 +302,6 @@ class App {
             }
         });
         this.requestWatcher.register();
-        chrome.storage.onChanged.addListener((changes, areaName) => {
-            if (areaName === "local" && changes["userBlockedSites"]) {
-                const newVal = changes["userBlockedSites"].newValue;
-                this.userBlockedSites = Array.isArray(newVal) ? newVal : [];
-                this.requestWatcher.setUserBlockedSites(this.userBlockedSites);
-            }
-        });
         // The tab that is already active at startup never fires onActivated.
         chrome.tabs.query({ active: true, currentWindow: true }, tabs => {
             if (tabs && tabs[0] && this.activeTabId === -1) {
@@ -299,6 +328,14 @@ class App {
                     }
                     if (changes[ENABLE_VIDEO_OVERLAY_KEY]) {
                         this.overlayEnabled = changes[ENABLE_VIDEO_OVERLAY_KEY].newValue !== false;
+                        this.sendToTabs(() => ({
+                            type: "overlay-settings-changed",
+                            enabled: this.overlayEnabled
+                        }));
+                    }
+                    if (changes["badgeCounter"]) {
+                        this.badgeCounter = changes["badgeCounter"].newValue !== false;
+                        this.updateBadges();
                     }
                 }
             });
@@ -316,8 +353,13 @@ class App {
     }
 
     shouldTakeOver(url, file) {
-        let u = new URL(url);
         if (!this.isSupportedProtocol(url)) {
+            return false;
+        }
+        let u;
+        try {
+            u = new URL(url);
+        } catch (e) {
             return false;
         }
         let hostName = u.host;
@@ -383,16 +425,19 @@ class App {
     updateBadges() {
         const counts = new Map();
         let untabbed = 0;
-        for (const vid of this.videoList || []) {
-            if (this.isUntabbed(vid)) {
-                untabbed++;
-            } else {
-                counts.set(vid.tabId + "", (counts.get(vid.tabId + "") || 0) + 1);
+        if (this.badgeCounter) {
+            for (const vid of this.videoList || []) {
+                if (this.isUntabbed(vid)) {
+                    untabbed++;
+                } else {
+                    counts.set(vid.tabId + "", (counts.get(vid.tabId + "") || 0) + 1);
+                }
             }
         }
         // With no videos to count, "!" says the connected XDM is too old (the popup explains).
         const outdated = this.connector.isConnected() === true && isOutdatedXdm(this.xdmVersion);
-        chrome.browserAction.setBadgeText({ text: untabbed > 0 ? untabbed + "" : (outdated ? "!" : "") });
+        const globalText = this.badgeCounter ? (untabbed > 0 ? untabbed + "" : (outdated ? "!" : "")) : "";
+        chrome.browserAction.setBadgeText({ text: globalText });
         this.badgedTabs.forEach(tabId => {
             if (!counts.has(tabId)) {
                 this.setTabBadge(tabId, null);
@@ -507,9 +552,6 @@ class App {
             this.logger.log(data);
             this.connector.postMessage("/download", data);
         });
-    }
-    diconnect() {
-        this.onDisconnect();
     }
 
     buildStatusPayload(tabId, currentUrl) {
@@ -690,6 +732,8 @@ class App {
                     this.overlayExcludedHosts = res.hosts;
                 }
                 sendResponse(res);
+            }).catch(err => {
+                sendResponse({ ok: false, error: (err && err.message) || String(err) });
             });
             return true;
         }
@@ -697,6 +741,8 @@ class App {
             setVideoOverlayEnabled(request.enabled).then(res => {
                 this.overlayEnabled = res;
                 sendResponse({ ok: true, overlayEnabled: this.overlayEnabled });
+            }).catch(err => {
+                sendResponse({ ok: false, error: (err && err.message) || String(err) });
             });
             return true;
         }
@@ -712,11 +758,15 @@ class App {
         }
         else if (request.type === "overlay-open-options") {
             const runtime = (typeof browser !== "undefined" && browser.runtime) ? browser.runtime : chrome.runtime;
+            let p;
             if (runtime.openOptionsPage) {
-                runtime.openOptionsPage();
+                p = runtime.openOptionsPage();
             } else {
                 const tabsApi = (typeof browser !== "undefined" && browser.tabs) ? browser.tabs : chrome.tabs;
-                tabsApi.create({ url: runtime.getURL("app/options.html") });
+                p = tabsApi.create({ url: runtime.getURL("app/options.html") });
+            }
+            if (p && typeof p.catch === "function") {
+                p.catch(() => {});
             }
             sendResponse({ ok: true });
             return true;

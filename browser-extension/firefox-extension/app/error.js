@@ -58,7 +58,6 @@ window.onload = function () {
             try {
                 chrome.runtime.sendMessage({ type: "launch" });
             } catch (e) {}
-            window.open("xdm-app://launch");
             if (statusElem) statusElem.textContent = "Launching XDM Enhanced…";
             setTimeout(() => {
                 chrome.runtime.sendMessage({ type: "recheck" }, function (res) {

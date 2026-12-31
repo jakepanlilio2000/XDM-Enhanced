@@ -25,8 +25,9 @@ For enterprise networks deploying XDM Enhanced via Windows Active Directory GPO 
 ```xml
 <?xml version='1.0' encoding='UTF-8'?>
 <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
+  <!-- Enterprise GPO deployments using a signed .crx should replace appid with the 32-char [a-p] ID derived from the signing key. -->
   <app appid='xdmenhancedchromebrowserintegration0'>
-    <updatecheck codebase='https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.0.0-beta.6/XDM-Enhanced-Extension-Chromium-v1.0.0-beta.6.crx' version='3.5.4' />
+    <updatecheck codebase='https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-Extension-Chromium-v1.2.0.crx' version='3.5.4' />
   </app>
 </gupdate>
 ```
@@ -83,7 +84,7 @@ Hosted in repository at:
       "updates": [
         {
           "version": "1.1.4",
-          "update_link": "https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.0.0-beta.6/XDM-Enhanced-Extension-Firefox-v1.0.0-beta.6.xpi",
+          "update_link": "https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-Extension-Firefox-v1.2.0.xpi",
           "applications": {
             "gecko": {
               "strict_min_version": "109.0"
@@ -114,10 +115,9 @@ The extension and desktop application exchange version identifiers across local 
 
 | Component | Identifier Header / Field | Baseline | Compatible Range | Behavior on Mismatch |
 | :--- | :--- | :--- | :--- | :--- |
-| **Chromium Extension** | `X-XDM-Extension: chrome/3.5.2` | `3.5.2` | `3.5`+ | Desktop triggers `ExtensionUpdatePanel` if `< 3.5`. Extension warns if desktop `< 1.0.0`. |
-| **Firefox Extension** | `X-XDM-Extension: firefox/1.1.2` | `1.1.2` | `1.1`+ | Desktop triggers `ExtensionUpdatePanel` if `< 1.1`. Extension warns if desktop `< 1.0.0`. |
-| **Desktop Application** | `ConfigDto.appVersion` | `1.0.0-beta.3` | `1.0.0`+ | Sent in every `/sync` and long poll reply. |
-| **Protocol Version** | `ConfigDto.protocolVersion` | `1` | `1` | Strict JSON schema handling with `ignoreUnknownKeys = true`. |
+| **Chromium Extension** | `X-XDM-Extension: chrome/3.5.4` | `3.5.4` | `3.5`+ | Desktop triggers `ExtensionUpdatePanel` if `< 3.5`. Extension warns if desktop `< 1.0.0`. |
+| **Firefox Extension** | `X-XDM-Extension: firefox/1.1.4` | `1.1.4` | `1.1`+ | Desktop triggers `ExtensionUpdatePanel` if `< 1.1`. Extension warns if desktop `< 1.0.0`. |
+| **Desktop Application** | `ConfigDto.appVersion` | `1.2.0` | `1.0.0`+ | Sent in every `/sync` and long poll reply. |
 
 ---
 

@@ -91,8 +91,11 @@ export default class RequestWatcher {
 
         let path = u.pathname;
         let upath = path.toUpperCase();
-        // mediaExts arrive without a leading dot, in whatever case they were typed in XDM's settings.
-        if (this.mediaExts.find(e => upath.endsWith("." + e.toUpperCase()))) {
+        // mediaExts may arrive with or without a leading dot, in whatever case they were typed in XDM's settings.
+        if (this.mediaExts.find(e => {
+            const ext = e.startsWith(".") ? e.toUpperCase() : "." + e.toUpperCase();
+            return upath.endsWith(ext);
+        })) {
             return true;
         }
 
@@ -106,7 +109,7 @@ export default class RequestWatcher {
             }
         } catch { }
 
-        let mediaType = res.responseHeaders.find(h => h["name"].toUpperCase() === "CONTENT-TYPE");
+        let mediaType = (res.responseHeaders || []).find(h => h["name"].toUpperCase() === "CONTENT-TYPE");
         // MIME types are case-insensitive (RFC 2045), so "Video/MP4" must match "video/" too.
         let mimeValue = mediaType ? (mediaType["value"] || "").toLowerCase() : "";
         if (mimeValue && this.mediaTypes.find(m => mimeValue.indexOf(m.toLowerCase()) >= 0)) {
@@ -322,6 +325,7 @@ export default class RequestWatcher {
     /** Caches a download candidate under its final URL, and under the chain's first if it differs. */
     observe(data, originUrl) {
         data.ts = Date.now();
+        data.originUrl = originUrl;
         this.observed.delete(data.url);
         this.observed.set(data.url, data);
         if (originUrl && originUrl !== data.url) {

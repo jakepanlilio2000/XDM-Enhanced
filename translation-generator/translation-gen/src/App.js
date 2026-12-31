@@ -129,10 +129,17 @@ function App() {
       codeInput.current?.focus();
       return;
     }
-    const name = languages.find(([c]) => c === code)?.[1];
+    const langName = (mappings.LANGUAGE_NAME?.text ?? "").trim();
+    if (mappings.LANGUAGE_NAME && !langName) {
+      setError("Fill in LANGUAGE_NAME before downloading the translation file.");
+      document.getElementById("txt_LANGUAGE_NAME")?.focus();
+      return;
+    }
+    setError("");
+    const name = langName || languages.find(([c]) => c === code)?.[1];
     const text = formatProperties(
       keys.map(keyName => [keyName, mappings[keyName].text]),
-      name ? `${name} translation for XDM` : null);
+      name ? `${name} translation for XDM Enhanced` : null);
     const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
     const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -176,8 +183,8 @@ function App() {
         <div className="brand">
           <img src={`${process.env.PUBLIC_URL}/xdm-logo.png`} alt="" width="28" height="28" />
           <div>
-            <div className="brand-title">XDM Translator</div>
-            <div className="brand-sub">Translate Xtreme Download Manager</div>
+            <div className="brand-title">XDM Enhanced Translator</div>
+            <div className="brand-sub">Translate XDM Enhanced</div>
           </div>
         </div>
         <div className="progress-wrap" aria-label="Translation progress">
@@ -233,7 +240,7 @@ function App() {
             <ul>
               <li>Keep placeholders like <span className="ph">%s</span> <span className="ph">%d</span>{" "}
                 <span className="ph">%folder%</span> exactly as they are.</li>
-              <li>Untranslated texts are left out of the file, so XDM shows them in English.</li>
+              <li>Untranslated texts are left out of the file, so XDM Enhanced shows them in English.</li>
               <li><kbd>Enter</kbd> moves to the next text, <kbd>Ctrl</kbd>+<kbd>S</kbd> downloads the file.</li>
             </ul>
           </section>

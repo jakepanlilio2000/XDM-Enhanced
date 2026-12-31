@@ -133,7 +133,11 @@ export default class Connector {
         this.version = 0;
         this.instanceId = undefined;
 
-        this.status = wasConnected ? STATUS.RECOVERING : (status || STATUS.DESKTOP_UNAVAILABLE);
+        const explicitFatal = status === STATUS.PERMISSION_DENIED
+            || status === STATUS.HOST_MISSING
+            || status === STATUS.INCOMPATIBLE_VERSION
+            || status === STATUS.CONNECTION_TIMEOUT;
+        this.status = (wasConnected && !explicitFatal) ? STATUS.RECOVERING : (status || STATUS.DESKTOP_UNAVAILABLE);
         this.statusDetails = details || (wasConnected
             ? "Connection to desktop interrupted. Recovering..."
             : "Desktop application is not running on 127.0.0.1:8597.");
@@ -352,8 +356,8 @@ export default class Connector {
                 body: JSON.stringify({ clientId: clientId, version: this.version })
             });
 
-            this.connected = true;
             if (res.status === 200) {
+                this.connected = true;
                 const json = await res.json();
                 if (json && json.bye === true) {
                     this.logger.log("XDM reported clean shutdown");
@@ -365,13 +369,20 @@ export default class Connector {
                 return;
             }
 
-            // 204: nothing to report or poll replaced
-            const elapsed = Date.now() - startedAt;
-            if (elapsed < MIN_POLL_INTERVAL_MS) {
-                setTimeout(() => this.pollOnce(), MIN_POLL_INTERVAL_MS - elapsed);
-            } else {
-                this.pollOnce();
+            if (res.status === 204) {
+                this.connected = true;
+                // 204: nothing to report or poll replaced
+                const elapsed = Date.now() - startedAt;
+                if (elapsed < MIN_POLL_INTERVAL_MS) {
+                    setTimeout(() => this.pollOnce(), MIN_POLL_INTERVAL_MS - elapsed);
+                } else {
+                    this.pollOnce();
+                }
+                return;
             }
+
+            this.polling = false;
+            await this.onSyncResponse(res);
         } catch (err) {
             this.polling = false;
             this.status = STATUS.RECOVERING;

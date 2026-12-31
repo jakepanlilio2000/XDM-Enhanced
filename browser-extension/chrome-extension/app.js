@@ -63,6 +63,7 @@ export default class App {
         this.userBlockedSites = [];
         this.overlayEnabled = true;
         this.overlayExcludedHosts = [];
+        this.badgeCounter = true;
         this.fileExts = [];
         this.requestWatcher = new RequestWatcher(this.onRequestDataReceived.bind(this));
         this.userDisabled = false;
@@ -103,6 +104,7 @@ export default class App {
             this.restoreUserDisabled(),
             this.restoreUserBlockedSites(),
             this.restoreOverlaySettings(),
+            this.restoreBadgeCounter(),
             this.refreshHostAccess(),
             this.restoreActiveTab()
         ]);
@@ -153,16 +155,21 @@ export default class App {
         }
     }
 
-    broadcastVideosToTabs() {
+    restoreBadgeCounter() {
+        return chrome.storage.local.get("badgeCounter").then(stored => {
+            if (stored && stored.badgeCounter !== undefined) {
+                this.badgeCounter = stored.badgeCounter !== false;
+            }
+        }, () => { });
+    }
+
+    sendToTabs(makeMessage) {
         if (!chrome.tabs || !chrome.tabs.query) return;
         chrome.tabs.query({}, tabs => {
             for (const tab of tabs || []) {
                 if (tab.id && tab.url && !this.isSiteExcluded(tab.url)) {
                     try {
-                        const p = chrome.tabs.sendMessage(tab.id, {
-                            type: "videos-updated",
-                            videos: this.videosForTab(tab.id + "")
-                        }, () => {
+                        const p = chrome.tabs.sendMessage(tab.id, makeMessage(tab), () => {
                             if (chrome.runtime && chrome.runtime.lastError) {}
                         });
                         if (p && typeof p.catch === "function") {
@@ -172,6 +179,13 @@ export default class App {
                 }
             }
         });
+    }
+
+    broadcastVideosToTabs() {
+        this.sendToTabs(tab => ({
+            type: "videos-updated",
+            videos: this.videosForTab(tab.id + "")
+        }));
     }
 
     isSiteExcluded(hostnameOrUrl) {
@@ -392,6 +406,16 @@ export default class App {
                 }
                 if (changes[ENABLE_VIDEO_OVERLAY_KEY]) {
                     this.overlayEnabled = changes[ENABLE_VIDEO_OVERLAY_KEY].newValue !== false;
+                    this.sendToTabs(() => ({
+                        type: "overlay-settings-changed",
+                        enabled: this.overlayEnabled
+                    }));
+                }
+                if (changes["badgeCounter"]) {
+                    this.badgeCounter = changes["badgeCounter"].newValue !== false;
+                    if (this.started) {
+                        this.updateBadges();
+                    }
                 }
             }
         });
@@ -434,8 +458,13 @@ export default class App {
     }
 
     shouldTakeOver(url, file) {
-        let u = new URL(url);
         if (!this.isSupportedProtocol(url)) {
+            return false;
+        }
+        let u;
+        try {
+            u = new URL(url);
+        } catch (e) {
             return false;
         }
         let hostName = u.host;
@@ -514,16 +543,19 @@ export default class App {
     updateBadges() {
         const counts = new Map();
         let untabbed = 0;
-        for (const vid of this.videoList || []) {
-            if (this.isUntabbed(vid)) {
-                untabbed++;
-            } else {
-                counts.set(vid.tabId + "", (counts.get(vid.tabId + "") || 0) + 1);
+        if (this.badgeCounter) {
+            for (const vid of this.videoList || []) {
+                if (this.isUntabbed(vid)) {
+                    untabbed++;
+                } else {
+                    counts.set(vid.tabId + "", (counts.get(vid.tabId + "") || 0) + 1);
+                }
             }
         }
         // With no videos to count, "!" says the connected XDM is too old (the popup explains).
         const outdated = this.connector.isConnected() === true && isOutdatedXdm(this.xdmVersion);
-        chrome.action.setBadgeText({ text: untabbed > 0 ? untabbed + "" : (outdated ? "!" : "") });
+        const globalText = this.badgeCounter ? (untabbed > 0 ? untabbed + "" : (outdated ? "!" : "")) : "";
+        chrome.action.setBadgeText({ text: globalText });
         const previous = this.badgedTabs;
         this.badgedTabs = new Set(counts.keys());
         counts.forEach((count, tabId) => this.setTabBadge(tabId, (count + untabbed) + ""));
@@ -651,10 +683,6 @@ export default class App {
             this.logger.log(data);
             this.connector.postMessage("/download", data);
         });
-    }
-
-    diconnect() {
-        this.onDisconnect();
     }
 
     buildStatusPayload(tabId, currentUrl) {
@@ -846,6 +874,8 @@ export default class App {
                     this.overlayExcludedHosts = res.hosts;
                 }
                 sendResponse(res);
+            }).catch(err => {
+                sendResponse({ ok: false, error: (err && err.message) || String(err) });
             });
             return true;
         }
@@ -853,6 +883,8 @@ export default class App {
             setVideoOverlayEnabled(request.enabled).then(res => {
                 this.overlayEnabled = res;
                 sendResponse({ ok: true, overlayEnabled: this.overlayEnabled });
+            }).catch(err => {
+                sendResponse({ ok: false, error: (err && err.message) || String(err) });
             });
             return true;
         }
@@ -867,10 +899,11 @@ export default class App {
             return true;
         }
         else if (request.type === "overlay-open-options") {
-            if (chrome.runtime.openOptionsPage) {
-                chrome.runtime.openOptionsPage();
-            } else {
-                chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
+            const p = chrome.runtime.openOptionsPage
+                ? chrome.runtime.openOptionsPage()
+                : chrome.tabs.create({ url: chrome.runtime.getURL("options.html") });
+            if (p && typeof p.catch === "function") {
+                p.catch(() => {});
             }
             sendResponse({ ok: true });
             return true;

@@ -29,9 +29,6 @@
             "js": [
                 "app/overlay.js"
             ],
-            "css": [
-                "app/overlay.css"
-            ],
             "run_at": "document_idle",
             "all_frames": true
         }

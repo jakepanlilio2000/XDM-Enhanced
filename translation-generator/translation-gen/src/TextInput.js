@@ -1,28 +1,42 @@
 import React from 'react';
 import './TextInput.css';
 
-// %s, %d, %f, %1$s and XDM's named %folder% style.
-const PLACEHOLDER = /(%[A-Za-z_]+%|%(?:\d+\$)?[sdf])/g;
+// %s, %d, %f, %1$s and XDM's named %folder% style (min length 2).
+// Match %% and %n first so literal percents/newlines are ignored and don't swallow adjacent chars (e.g. %d%% or %%s).
+const PLACEHOLDER_TOKEN = /(%%|%n|%[A-Za-z][A-Za-z_]+%|%(?:\d+\$)?[sdf])/g;
 
-function placeholders(text) {
-    return text.match(PLACEHOLDER) ?? [];
+function extractPlaceholders(text) {
+    const result = [];
+    let nextIndex = 1;
+    for (const match of text.matchAll(PLACEHOLDER_TOKEN)) {
+        const raw = match[1];
+        if (raw === '%%' || raw === '%n') continue;
+        const fmt = /^%(?:(\d+)\$)?([sdf])$/.exec(raw);
+        if (fmt) {
+            const idx = fmt[1] ? parseInt(fmt[1], 10) : nextIndex++;
+            result.push({ raw, key: `${idx}$${fmt[2]}` });
+        } else {
+            result.push({ raw, key: raw });
+        }
+    }
+    return result;
 }
 
 function missingPlaceholders(englishText, text) {
-    const remaining = placeholders(text);
+    const remaining = extractPlaceholders(text).map(p => p.key);
     const missing = [];
-    for (const p of placeholders(englishText)) {
-        const i = remaining.indexOf(p);
+    for (const p of extractPlaceholders(englishText)) {
+        const i = remaining.indexOf(p.key);
         if (i >= 0) remaining.splice(i, 1);
-        else missing.push(p);
+        else missing.push(p.raw);
     }
     return missing;
 }
 
 function Highlighted({ text }) {
-    const parts = text.split(PLACEHOLDER);
+    const parts = text.split(PLACEHOLDER_TOKEN);
     if (parts.length === 1) return text;
-    return parts.map((part, i) => i % 2 === 1
+    return parts.map((part, i) => (i % 2 === 1 && part !== '%%' && part !== '%n')
         ? <span key={i} className="ph">{part}</span>
         : part);
 }

@@ -146,15 +146,21 @@ function isHostExcluded(hostnameOrUrl, userBlockedSites, desktopBlockedHosts) {
 function getUserBlockedSites() {
     return new Promise(function (resolve) {
         try {
-            var api = typeof browser !== "undefined" ? browser : chrome;
-            api.storage.local.get(USER_BLOCKED_SITES_KEY, function (stored) {
+            var handle = function (stored) {
                 var list = stored && stored[USER_BLOCKED_SITES_KEY];
                 if (Array.isArray(list)) {
                     resolve(list.map(normalizeHost).filter(Boolean));
                 } else {
                     resolve([]);
                 }
-            });
+            };
+            if (typeof browser !== "undefined" && browser.storage && browser.storage.local) {
+                browser.storage.local.get(USER_BLOCKED_SITES_KEY).then(handle, function () {
+                    resolve([]);
+                });
+            } else {
+                chrome.storage.local.get(USER_BLOCKED_SITES_KEY, handle);
+            }
         } catch (e) {
             resolve([]);
         }
@@ -167,12 +173,19 @@ function getUserBlockedSites() {
 function saveUserBlockedSites(sites) {
     return new Promise(function (resolve) {
         var normalized = Array.from(new Set((sites || []).map(normalizeHost).filter(Boolean)));
-        var api = typeof browser !== "undefined" ? browser : chrome;
         var data = {};
         data[USER_BLOCKED_SITES_KEY] = normalized;
-        api.storage.local.set(data, function () {
-            resolve(normalized);
-        });
+        if (typeof browser !== "undefined" && browser.storage && browser.storage.local) {
+            browser.storage.local.set(data).then(function () {
+                resolve(normalized);
+            }, function () {
+                resolve(normalized);
+            });
+        } else {
+            chrome.storage.local.set(data, function () {
+                resolve(normalized);
+            });
+        }
     });
 }
 

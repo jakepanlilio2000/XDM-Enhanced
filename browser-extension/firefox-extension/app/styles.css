@@ -536,6 +536,12 @@ body {
     color: var(--warn-text);
 }
 
+.notice.info {
+    border-left-color: var(--info-border);
+    background: var(--info-bg);
+    color: var(--info-text);
+}
+
 .notice.ok {
     border-left-color: var(--ok-border);
     background: var(--ok-bg);

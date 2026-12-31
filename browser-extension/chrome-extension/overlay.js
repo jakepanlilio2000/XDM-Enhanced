@@ -20,7 +20,46 @@
         return;
     }
 
-    const extRuntime = (typeof browser !== "undefined" && browser.runtime) ? browser.runtime : chrome.runtime;
+    const useBrowserRuntime = typeof browser !== "undefined" && browser.runtime && typeof browser.runtime.sendMessage === "function";
+    const extRuntime = useBrowserRuntime ? browser.runtime : chrome.runtime;
+
+    function sendRuntimeMessage(msg, callback) {
+        if (useBrowserRuntime) {
+            try {
+                const p = extRuntime.sendMessage(msg);
+                if (callback) {
+                    if (p && typeof p.then === "function") {
+                        p.then(response => callback(response), () => callback(undefined));
+                    } else {
+                        callback(p);
+                    }
+                } else if (p && typeof p.catch === "function") {
+                    p.catch(() => {});
+                }
+            } catch (e) {
+                if (callback) callback(undefined);
+            }
+            return;
+        }
+        try {
+            if (callback) {
+                extRuntime.sendMessage(msg, response => {
+                    if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.lastError) {
+                        callback(undefined);
+                        return;
+                    }
+                    callback(response);
+                });
+            } else {
+                const p = extRuntime.sendMessage(msg);
+                if (p && typeof p.catch === "function") {
+                    p.catch(() => {});
+                }
+            }
+        } catch (e) {
+            if (callback) callback(undefined);
+        }
+    }
 
     // SVG Icons
     const ICONS = {
@@ -967,11 +1006,13 @@
         showDropdownAlert(message, type = "error") {
             const alertContainer = this.dropdown ? this.dropdown.querySelector(".xdm-alert-container") : null;
             if (alertContainer) {
-                alertContainer.innerHTML = `
-                    <div class="xdm-dropdown-alert xdm-alert-${escapeHtml(type)}">
-                        <span>${message}</span>
-                    </div>
-                `;
+                const alert = document.createElement("div");
+                const safeType = /^[a-z0-9-]+$/i.test(String(type)) ? String(type) : "error";
+                alert.className = "xdm-dropdown-alert xdm-alert-" + safeType;
+                const span = document.createElement("span");
+                span.textContent = message == null ? "" : String(message);
+                alert.appendChild(span);
+                alertContainer.replaceChildren(alert);
             }
         }
 
@@ -1124,9 +1165,9 @@
                     };
 
                     if (vidId) {
-                        extRuntime.sendMessage({ type: "vid", itemId: vidId }, onDownloadResult);
+                        sendRuntimeMessage({ type: "vid", itemId: vidId }, onDownloadResult);
                     } else if (directUrl) {
-                        extRuntime.sendMessage({
+                        sendRuntimeMessage({
                             type: "overlay-download-url",
                             url: directUrl,
                             filename: title
@@ -1143,7 +1184,7 @@
                     dlAllBtn.textContent = "Sending...";
                     let sentCount = 0;
                     processed.forEach(({ vid }) => {
-                        extRuntime.sendMessage({ type: "vid", itemId: vid.id }, () => {
+                        sendRuntimeMessage({ type: "vid", itemId: vid.id }, () => {
                             sentCount++;
                             if (sentCount >= processed.length) {
                                 dlAllBtn.textContent = "Sent all!";
@@ -1166,7 +1207,7 @@
             const openSettingsBtn = this.dropdown.querySelector("#openSettingsBtn");
             if (openSettingsBtn) {
                 openSettingsBtn.addEventListener("click", () => {
-                    extRuntime.sendMessage({ type: "overlay-open-options" });
+                    sendRuntimeMessage({ type: "overlay-open-options" });
                     this.closeDropdown();
                 });
             }
@@ -1222,6 +1263,10 @@
             this.detectedVideos = [];
             this.enabled = true;
             this.mutationObserver = null;
+            this.pendingAddedNodes = new Set();
+            this.pendingRemovedNodes = new Set();
+            this.scanRafId = null;
+            this.scanTimerId = null;
             this.disposed = false;
         }
 
@@ -1266,7 +1311,7 @@
         }
 
         attachToVideo(video) {
-            if (this.overlays.has(video)) return;
+            if (this.disposed || this.overlays.has(video) || video.isConnected === false) return;
             // Ignore tiny invisible tracking elements
             if (video.offsetWidth === 0 && video.offsetHeight === 0 && video.readyState === 0) {
                 // Wait for metadata or display
@@ -1284,27 +1329,26 @@
 
         setupMutationObserver() {
             this.mutationObserver = new MutationObserver(mutations => {
+                if (this.disposed) return;
+                let hasCandidates = false;
                 for (const mut of mutations) {
                     for (const node of mut.addedNodes) {
-                        if (node.nodeType === Node.ELEMENT_NODE) {
-                            if (node.tagName === "VIDEO") {
-                                this.attachToVideo(node);
-                            } else if (node.querySelectorAll) {
-                                const vids = node.querySelectorAll("video");
-                                vids.forEach(v => this.attachToVideo(v));
-                            }
-                        }
+                        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+                        if (node.tagName !== "VIDEO" && node.childElementCount === 0) continue;
+                        this.pendingRemovedNodes.delete(node);
+                        this.pendingAddedNodes.add(node);
+                        hasCandidates = true;
                     }
                     for (const node of mut.removedNodes) {
-                        if (node.nodeType === Node.ELEMENT_NODE) {
-                            if (node.tagName === "VIDEO") {
-                                this.removeVideo(node);
-                            } else if (node.querySelectorAll) {
-                                const vids = node.querySelectorAll("video");
-                                vids.forEach(v => this.removeVideo(v));
-                            }
-                        }
+                        if (node.nodeType !== Node.ELEMENT_NODE) continue;
+                        if (node.tagName !== "VIDEO" && node.childElementCount === 0) continue;
+                        this.pendingAddedNodes.delete(node);
+                        this.pendingRemovedNodes.add(node);
+                        hasCandidates = true;
                     }
+                }
+                if (hasCandidates) {
+                    this.scheduleMutationFlush();
                 }
             });
 
@@ -1312,6 +1356,55 @@
                 childList: true,
                 subtree: true
             });
+        }
+
+        scheduleMutationFlush() {
+            if (this.disposed || this.scanRafId !== null || this.scanTimerId !== null) {
+                return;
+            }
+            const flush = () => {
+                this.scanRafId = null;
+                this.scanTimerId = null;
+                this.flushPendingMutations();
+            };
+            if (typeof requestAnimationFrame === "function" && !document.hidden) {
+                this.scanRafId = requestAnimationFrame(flush);
+            } else {
+                this.scanTimerId = setTimeout(flush, 50);
+            }
+        }
+
+        flushPendingMutations() {
+            if (this.disposed) return;
+            const removed = Array.from(this.pendingRemovedNodes);
+            const added = Array.from(this.pendingAddedNodes);
+            this.pendingRemovedNodes.clear();
+            this.pendingAddedNodes.clear();
+
+            const videosToRemove = new Set();
+            for (const node of removed) {
+                if (node.tagName === "VIDEO") {
+                    videosToRemove.add(node);
+                } else if (node.querySelectorAll) {
+                    node.querySelectorAll("video").forEach(v => videosToRemove.add(v));
+                }
+            }
+            for (const video of videosToRemove) {
+                this.removeVideo(video);
+            }
+
+            const videosToAttach = new Set();
+            for (const node of added) {
+                if (node.isConnected === false) continue;
+                if (node.tagName === "VIDEO") {
+                    videosToAttach.add(node);
+                } else if (node.querySelectorAll) {
+                    node.querySelectorAll("video").forEach(v => videosToAttach.add(v));
+                }
+            }
+            for (const video of videosToAttach) {
+                this.attachToVideo(video);
+            }
         }
 
         removeVideo(video) {
@@ -1329,7 +1422,7 @@
         }
 
         hideOverlayOnCurrentSite() {
-            extRuntime.sendMessage({
+            sendRuntimeMessage({
                 type: "overlay-hide-site",
                 host: window.location.hostname
             }, () => {
@@ -1339,8 +1432,21 @@
 
         destroyAll() {
             this.disposed = true;
+            if (this.scanRafId !== null) {
+                if (typeof cancelAnimationFrame === "function") {
+                    cancelAnimationFrame(this.scanRafId);
+                }
+                this.scanRafId = null;
+            }
+            if (this.scanTimerId !== null) {
+                clearTimeout(this.scanTimerId);
+                this.scanTimerId = null;
+            }
+            this.pendingAddedNodes.clear();
+            this.pendingRemovedNodes.clear();
             if (this.mutationObserver) {
                 this.mutationObserver.disconnect();
+                this.mutationObserver = null;
             }
             for (const overlay of this.overlays.values()) {
                 overlay.destroy();
@@ -1360,12 +1466,12 @@
     }
 
     // Initialize overlay manager when authorized by background service worker
-    extRuntime.sendMessage({
+    sendRuntimeMessage({
         type: "overlay-init",
         url: window.location.href,
         host: currentHost
     }, response => {
-        if ((extRuntime && extRuntime.lastError) || (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.lastError) || !response) return;
+        if (!response) return;
         if (!response.enabled || !response.overlayEnabled || response.siteExcluded || response.siteOverlayDisabled) {
             return;
         }

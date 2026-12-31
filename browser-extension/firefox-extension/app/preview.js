@@ -12,6 +12,17 @@
 const PREVIEW_URL = "http://127.0.0.1:8597/preview";
 const PREVIEW_TIMEOUT_MS = 20000;
 const PREVIEW_WIDTH = 160;
+const _sessionFallback = new Map();
+
+function getSessionStorage() {
+    if (typeof browser !== "undefined" && browser.storage && browser.storage.session) {
+        return browser.storage.session;
+    }
+    if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.session) {
+        return chrome.storage.session;
+    }
+    return null;
+}
 
 class FramePreviews {
     static key(id) {
@@ -22,10 +33,14 @@ class FramePreviews {
     static async cached(id) {
         try {
             const key = FramePreviews.key(id);
-            const stored = await chrome.storage.session.get(key);
-            return stored[key] || null;
+            const session = getSessionStorage();
+            if (session) {
+                const stored = await session.get(key);
+                return (stored && stored[key]) || null;
+            }
+            return _sessionFallback.get(key) || null;
         } catch (e) {
-            return null;
+            return _sessionFallback.get(FramePreviews.key(id)) || null;
         }
     }
 
@@ -45,9 +60,14 @@ class FramePreviews {
         }
         const images = await FramePreviews.decode(reply);
         try {
-            await chrome.storage.session.set({ [FramePreviews.key(id)]: images });
+            const session = getSessionStorage();
+            if (session) {
+                await session.set({ [FramePreviews.key(id)]: images });
+            } else {
+                _sessionFallback.set(FramePreviews.key(id), images);
+            }
         } catch (e) {
-            // Only a cache: the preview is shown either way.
+            _sessionFallback.set(FramePreviews.key(id), images);
         }
         return images;
     }

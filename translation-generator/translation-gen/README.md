@@ -1,13 +1,13 @@
-# XDM translation generator
+# XDM Enhanced translation generator
 
-A small web page for translating XDM's UI texts. It lists every English text from
+A small web page for translating XDM Enhanced's UI texts. It lists every English text from
 `xdm-app/src/main/resources/lang/en.txt` and writes a `<code>.txt` file in the same
 `java.util.Properties` format (UTF-8) that `xdm.app.I8N` loads.
 
 - **Start from** an existing translation (every `lang/*.txt`) to fill in only what's missing, or open a
-  `.txt` you saved earlier. "Show only untranslated texts" hides finished entries.
-- The language code is the file name (`de`, `pt-br`, `sr_lat`, ...). Fill in `LANGUAGE_NAME`: it is the name XDM lists in Settings.
-- Most translators should use Weblate instead; this page is the no-sign-up fallback. See [TRANSLATING.md](../../TRANSLATING.md).
+  `.txt` you saved earlier. Use the **Untranslated** filter to hide finished entries.
+- The language code is the file name (`de`, `pt-br`, `sr_lat`, ...). Fill in `LANGUAGE_NAME`: it is the name XDM Enhanced lists in Settings.
+- Submit generated translation files via pull request or issue at [jakepanlilio2000/XDM-Enhanced](https://github.com/jakepanlilio2000/XDM-Enhanced).
 - Untranslated texts are left out of the file. I8N overlays the translation on `en.txt`, so they show in English.
 
 ```bash
@@ -17,8 +17,7 @@ npm test -- --watchAll=false
 npm run build
 ```
 
-Live at https://subhra74.github.io/xdm/translate/, deployed by `.github/workflows/pages.yml` on every push to
-`master` that changes this folder or `lang/`.
+Repository: https://github.com/jakepanlilio2000/XDM-Enhanced
 
 `start`, `build` and `test` first run `scripts/sync-lang.js`, which copies the app's `lang/` folder into
 `public/lang` (git-ignored). That keeps the page in step with the strings the app ships.

@@ -7,7 +7,7 @@
     clean release zip archives for both Chromium (Manifest V3) and Firefox (Manifest V2).
 
 .PARAMETER Version
-    The release version tag to package (default: reads from xdm-app/src/main/resources/app-version.json or '1.0.0-beta.6').
+    The release version tag to package (default: reads from xdm-app/src/main/resources/app-version.json or '1.2.0').
 
 .PARAMETER OutDir
     Target directory for distribution artifacts (default: build/dist/extensions).
@@ -30,7 +30,7 @@ if (-not $Version) {
         } catch {}
     }
     if (-not $Version) {
-        $Version = "1.0.0-beta.6"
+        $Version = "1.2.0"
     }
 }
 
@@ -108,6 +108,12 @@ function Validate-Extension($extDir, [bool]$isChrome) {
     if ($manifest.options_ui -and $manifest.options_ui.page) {
         $refFiles += $manifest.options_ui.page
     }
+    if ($manifest.content_scripts) {
+        foreach ($cs in $manifest.content_scripts) {
+            if ($cs.js) { $refFiles += $cs.js }
+            if ($cs.css) { $refFiles += $cs.css }
+        }
+    }
     
     foreach ($rf in $refFiles) {
         $fullPath = Join-Path $extDir $rf
@@ -143,6 +149,17 @@ function Validate-Extension($extDir, [bool]$isChrome) {
             }
         }
         
+        # Check image tags
+        $imgMatches = [regex]::Matches($content, '<img\b[^>]*\bsrc=[\x22\x27]([^\x22\x27]+)[\x22\x27][^>]*>')
+        foreach ($im in $imgMatches) {
+            $src = $im.Groups[1].Value
+            if ($src -match '^data:') { continue }
+            Assert-Condition (-not ($src -match '^(https?:|//)')) "$($h.Name) references remote image: $src"
+            $localTarget = Join-Path $h.DirectoryName $src
+            $localTarget = $localTarget -replace '\?.*$', ''
+            Assert-Condition (Test-Path $localTarget) "$($h.Name) references missing local image: $src"
+        }
+
         # Check inline scripts (<script>...content...</script>)
         $inlineScripts = [regex]::Matches($content, '(?s)<script\b(?![^>]*\bsrc=)[^>]*>(.*?)</script>')
         foreach ($is in $inlineScripts) {
@@ -174,8 +191,7 @@ function Create-CleanZip($srcDir, $destZip) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     Add-Type -AssemblyName System.IO.Compression
     
-    $tempZip = [System.IO.Path]::GetTempFileName() + ".zip"
-    if (Test-Path $tempZip) { Remove-Item $tempZip -Force }
+    $tempZip = [System.IO.Path]::Combine([System.IO.Path]::GetTempPath(), [guid]::NewGuid().ToString() + ".zip")
     
     # Collect files excluding hidden and OS files
     $archive = [System.IO.Compression.ZipFile]::Open($tempZip, [System.IO.Compression.ZipArchiveMode]::Create)
@@ -209,22 +225,28 @@ Write-Host "   $chromeRelZip"
 Create-CleanZip $chromeDir $chromeRelZip
 Copy-Item $chromeRelZip $chromeBuildZip -Force
 
+# --- Validate and Package Firefox Extension ---
+$firefoxDir = Join-Path $ScriptDir "firefox-extension"
+$firefoxManifest = Validate-Extension $firefoxDir $false
+
 # --- Validate Updates Manifests ---
 $updatesJsonPath = Join-Path $ScriptDir "updates.json"
 Assert-Condition (Test-Path $updatesJsonPath) "updates.json not found in $ScriptDir"
 $updatesJson = Get-Content $updatesJsonPath -Raw -Encoding UTF8 | ConvertFrom-Json
-Assert-Condition ($null -ne $updatesJson.addons."xdm-enhanced-browser-monitor@jakepanlilio2000.github.io") "updates.json missing Firefox Gecko ID entry"
+$ffAddon = $updatesJson.addons."xdm-enhanced-browser-monitor@jakepanlilio2000.github.io"
+Assert-Condition ($null -ne $ffAddon -and $ffAddon.updates.Count -gt 0) "updates.json missing Firefox Gecko ID entry or updates"
+$latestFfUpdate = $ffAddon.updates[-1]
+Assert-Condition ($latestFfUpdate.version -eq $firefoxManifest.version) "updates.json version ($($latestFfUpdate.version)) does not match firefox manifest version ($($firefoxManifest.version))"
+Assert-Condition ($latestFfUpdate.update_link -like "*$Version*") "updates.json update_link ($($latestFfUpdate.update_link)) does not reference release version $Version"
 Write-Host "`n>> Validated Firefox updates.json successfully" -ForegroundColor Green
 
 $chromeXmlPath = Join-Path $ScriptDir "chrome-updates.xml"
 Assert-Condition (Test-Path $chromeXmlPath) "chrome-updates.xml not found in $ScriptDir"
 [xml]$chromeXml = Get-Content $chromeXmlPath -Raw -Encoding UTF8
 Assert-Condition ($chromeXml.gupdate.app.appid -eq "xdmenhancedchromebrowserintegration0") "chrome-updates.xml missing valid appid"
+$chromeUpdateCheck = $chromeXml.gupdate.app.updatecheck
+Assert-Condition ($chromeUpdateCheck.version -eq $chromeManifest.version) "chrome-updates.xml version ($($chromeUpdateCheck.version)) does not match chrome manifest version ($($chromeManifest.version))"
 Write-Host ">> Validated Chromium chrome-updates.xml successfully" -ForegroundColor Green
-
-# --- Validate and Package Firefox Extension ---
-$firefoxDir = Join-Path $ScriptDir "firefox-extension"
-$firefoxManifest = Validate-Extension $firefoxDir $false
 
 $firefoxRelZip = Join-Path $OutDir "XDM-Enhanced-Extension-Firefox-v$Version.zip"
 $firefoxRelXpi = Join-Path $OutDir "XDM-Enhanced-Extension-Firefox-v$Version.xpi"

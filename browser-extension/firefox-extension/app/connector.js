@@ -10,7 +10,7 @@ const APP_BASE_URL = "http://127.0.0.1:8597";
 const XDM_HEADERS = {
     "X-XDM-Extension": "firefox/" + (typeof browser !== "undefined" && browser.runtime && browser.runtime.getManifest
         ? browser.runtime.getManifest().version
-        : (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest().version : "1.1.3"))
+        : (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest().version : "1.1.4"))
 };
 
 /** Floor on how fast the long poll may be re-issued after an immediate empty reply. */
@@ -115,7 +115,11 @@ class Connector {
         this.version = 0;
         this.instanceId = undefined;
 
-        this.status = wasConnected ? STATUS.RECOVERING : (status || STATUS.DESKTOP_UNAVAILABLE);
+        const explicitFatal = status === STATUS.PERMISSION_DENIED
+            || status === STATUS.HOST_MISSING
+            || status === STATUS.INCOMPATIBLE_VERSION
+            || status === STATUS.CONNECTION_TIMEOUT;
+        this.status = (wasConnected && !explicitFatal) ? STATUS.RECOVERING : (status || STATUS.DESKTOP_UNAVAILABLE);
         this.statusDetails = details || (wasConnected
             ? "Connection to desktop interrupted. Recovering..."
             : "Desktop application is not running on 127.0.0.1:8597.");
@@ -317,8 +321,8 @@ class Connector {
                 body: JSON.stringify({ clientId: this.clientId, version: this.version })
             });
 
-            this.connected = true;
             if (res.status === 200) {
+                this.connected = true;
                 const json = await res.json();
                 if (json && json.bye === true) {
                     this.logger.log("XDM reported clean shutdown");
@@ -330,13 +334,20 @@ class Connector {
                 return;
             }
 
-            // 204: nothing to report or poll replaced
-            const elapsed = Date.now() - startedAt;
-            if (elapsed < MIN_POLL_INTERVAL_MS) {
-                setTimeout(() => this.pollOnce(), MIN_POLL_INTERVAL_MS - elapsed);
-            } else {
-                this.pollOnce();
+            if (res.status === 204) {
+                this.connected = true;
+                // 204: nothing to report or poll replaced
+                const elapsed = Date.now() - startedAt;
+                if (elapsed < MIN_POLL_INTERVAL_MS) {
+                    setTimeout(() => this.pollOnce(), MIN_POLL_INTERVAL_MS - elapsed);
+                } else {
+                    this.pollOnce();
+                }
+                return;
             }
+
+            this.polling = false;
+            await this.onSyncResponse(res);
         } catch (err) {
             this.polling = false;
             this.status = STATUS.RECOVERING;
@@ -370,18 +381,31 @@ class Connector {
         this.status = STATUS.CONNECTING;
         this.statusDetails = "Launching XDM Enhanced desktop application...";
         try {
-            var tabsApi = (typeof browser !== "undefined" && browser.tabs) ? browser.tabs : (typeof chrome !== "undefined" ? chrome.tabs : null);
+            var useBrowserTabs = typeof browser !== "undefined" && browser.tabs && browser.tabs.create;
+            var tabsApi = useBrowserTabs ? browser.tabs : (typeof chrome !== "undefined" ? chrome.tabs : null);
             if (tabsApi && tabsApi.create) {
-                const res = tabsApi.create({ url: "xdm-app://launch", active: false }, tab => {
-                    if (chrome.runtime && chrome.runtime.lastError) {}
+                const handleTab = tab => {
                     if (tab && tab.id) {
                         setTimeout(() => {
-                            try { tabsApi.remove(tab.id); } catch (e) {}
+                            try {
+                                const rm = tabsApi.remove(tab.id);
+                                if (rm && typeof rm.catch === "function") {
+                                    rm.catch(() => {});
+                                }
+                            } catch (e) {}
                         }, 1200);
                     }
-                });
-                if (res && typeof res.catch === "function") {
-                    res.catch(() => {});
+                };
+                if (useBrowserTabs) {
+                    tabsApi.create({ url: "xdm-app://launch", active: false }).then(handleTab, () => {});
+                } else {
+                    const res = tabsApi.create({ url: "xdm-app://launch", active: false }, tab => {
+                        if (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.lastError) {}
+                        handleTab(tab);
+                    });
+                    if (res && typeof res.catch === "function") {
+                        res.catch(() => {});
+                    }
                 }
             } else if (typeof window !== "undefined" && window.open) {
                 window.open("xdm-app://launch");
