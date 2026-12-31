@@ -75,6 +75,15 @@ object CompletionCoordinator {
             return
         }
 
+        val hasPlugins = runCatching {
+            xdm.app.plugins.PluginDownloadBridge.hasActiveTasks()
+        }.getOrDefault(false)
+
+        if (hasPlugins) {
+            Logger.info("Completion action postponed: active plugin tasks still downloading")
+            return
+        }
+
         if (!isArmed.compareAndSet(true, false)) {
             Logger.info("Completion action already triggered or disarmed")
             return

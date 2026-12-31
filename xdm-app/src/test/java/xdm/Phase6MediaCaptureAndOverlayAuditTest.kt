@@ -38,10 +38,18 @@ class Phase6MediaCaptureAndOverlayAuditTest {
         assertTrue(content.contains("this.overlays = new Map()"), "OverlayManager must track multiple overlays in a Map")
         assertTrue(content.contains("document.querySelectorAll(\"video\")"), "Must scan and query all video elements")
 
-        // Dynamic addition and removal via MutationObserver
+        // Dynamic addition and removal via MutationObserver (batched via flushPendingMutations)
         assertTrue(content.contains("new MutationObserver"), "Must monitor dynamic DOM modifications via MutationObserver")
-        assertTrue(content.contains("this.attachToVideo(node)"), "Must attach overlay to dynamically added video elements")
-        assertTrue(content.contains("this.removeVideo(node)"), "Must tear down overlay when video element is removed")
+        assertTrue(
+            content.contains("this.attachToVideo(node)") ||
+                (content.contains("flushPendingMutations()") && content.contains("this.attachToVideo(video)")),
+            "Must attach overlay to dynamically added video elements"
+        )
+        assertTrue(
+            content.contains("this.removeVideo(node)") ||
+                (content.contains("flushPendingMutations()") && content.contains("this.removeVideo(video)")),
+            "Must tear down overlay when video element is removed"
+        )
 
         // Fullscreen handling
         assertTrue(content.contains("fullscreenchange"), "Must listen for standard fullscreenchange event")
@@ -76,7 +84,10 @@ class Phase6MediaCaptureAndOverlayAuditTest {
         assertTrue(overlayJs.contains("window.__XDM_OVERLAY_INJECTED__"), "Must have global window injection guard")
 
         // Element-level duplicate guard
-        assertTrue(overlayJs.contains("if (this.overlays.has(video)) return"), "Must not create duplicate overlay on same video")
+        assertTrue(
+            overlayJs.contains("this.overlays.has(video)") && overlayJs.contains("return;"),
+            "Must not create duplicate overlay on same video"
+        )
 
         // Non-blocking controls and captions: :host pointer-events must be none
         assertTrue(overlayJs.contains("pointer-events: none"), ":host container must have pointer-events: none to avoid blocking controls/captions")

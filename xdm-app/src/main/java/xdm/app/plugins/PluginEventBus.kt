@@ -24,22 +24,27 @@ object PluginEventBus {
     private val threadIndex = AtomicInteger(1)
     private val executor = ThreadPoolExecutor(
         4, 16, 60L, TimeUnit.SECONDS,
-        LinkedBlockingQueue(4096),
+        LinkedBlockingQueue(32768),
         ThreadFactory { r ->
             Thread(r, "PluginEventBus-Worker-${threadIndex.getAndIncrement()}").apply {
                 isDaemon = true
             }
         },
-        ThreadPoolExecutor.CallerRunsPolicy()
+        RejectedExecutionHandler { _, _ ->
+            Logger.error("PluginEventBus", "Event bus executor queue full; dropping event dispatch to protect caller thread.")
+        }
     )
 
     // Deduplication tracking: key -> timestamp
     private val terminalEventCache = ConcurrentHashMap<String, Long>()
     private const val DEDUPLICATION_WINDOW_MS = 2000L
+    private const val MAX_DEDUP_ENTRIES = 1024
 
     // Progress throttling tracking: downloadId -> timestamp
     private val progressThrottleMap = ConcurrentHashMap<Long, Long>()
     private const val PROGRESS_THROTTLE_MS = 100L
+    private const val MAX_THROTTLE_ENTRIES = 2048
+    private const val THROTTLE_EVICT_AGE_MS = 60_000L
 
     private class SubscriptionRecord(
         val pluginId: String,
@@ -141,30 +146,45 @@ object PluginEventBus {
             val taskId = extractTaskId(eventData)
             if (taskId != -1L) {
                 val now = System.currentTimeMillis()
+                if (progressThrottleMap.size > MAX_THROTTLE_ENTRIES) {
+                    progressThrottleMap.entries.removeIf { now - it.value > THROTTLE_EVICT_AGE_MS }
+                }
                 val isTerminalProgress = isTerminalProgress(eventData)
-                if (!isTerminalProgress) {
-                    val last = progressThrottleMap[taskId] ?: 0L
-                    if (now - last < PROGRESS_THROTTLE_MS) {
-                        return // Throttle intermediate progress
+                var throttled = false
+                progressThrottleMap.compute(taskId) { _, last ->
+                    if (!isTerminalProgress && last != null && now - last < PROGRESS_THROTTLE_MS) {
+                        throttled = true
+                        last
+                    } else {
+                        now
                     }
                 }
-                progressThrottleMap[taskId] = now
+                if (throttled) return
             }
         }
 
-        // 2. Deduplication check for terminal events (completed, failed, canceled)
+        // 2. Atomic deduplication check for terminal events (completed, failed, canceled)
         if (topic == EventTopics.DOWNLOAD_COMPLETED ||
             topic == EventTopics.DOWNLOAD_FAILED ||
             topic == EventTopics.DOWNLOAD_CANCELED) {
             val taskId = extractTaskId(eventData)
             if (taskId != -1L) {
                 val now = System.currentTimeMillis()
-                val dedupKey = "$topic:$taskId"
-                val lastTime = terminalEventCache[dedupKey] ?: 0L
-                if (now - lastTime < DEDUPLICATION_WINDOW_MS) {
-                    return // Duplicate terminal event suppressed
+                if (terminalEventCache.size > MAX_DEDUP_ENTRIES) {
+                    terminalEventCache.entries.removeIf { now - it.value >= DEDUPLICATION_WINDOW_MS }
                 }
-                terminalEventCache[dedupKey] = now
+                val dedupKey = "$topic:$taskId"
+                var duplicate = false
+                terminalEventCache.compute(dedupKey) { _, lastTime ->
+                    if (lastTime != null && now - lastTime < DEDUPLICATION_WINDOW_MS) {
+                        duplicate = true
+                        lastTime
+                    } else {
+                        now
+                    }
+                }
+                if (duplicate) return
+                progressThrottleMap.remove(taskId)
             }
         }
 

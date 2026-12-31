@@ -94,7 +94,16 @@ object TorrentUiBridge {
                 AppContext.db.update(rec)
                 AppContext.app.updateDownloadInView(task.id)
                 AppContext.app.hideProgressWindow(task.id)
-                AppContext.app.showDownloadCompleteWindow(task.id, task.saveDir.absolutePath, task.name, snap.totalBytes)
+                when (AppContext.config.downloadCompleteNotification) {
+                    xdm.manager.DownloadCompleteNotification.DIALOG ->
+                        AppContext.app.showDownloadCompleteWindow(task.id, task.saveDir.absolutePath, task.name, snap.totalBytes)
+                    xdm.manager.DownloadCompleteNotification.NOTIFICATION ->
+                        AppContext.app.showDownloadCompleteNotification(task.saveDir.absolutePath, task.name)
+                    xdm.manager.DownloadCompleteNotification.NONE -> {}
+                }
+                val filePath = File(task.saveDir, task.name).absolutePath
+                xdm.app.DesktopPlatformHooks.downloadFinished(filePath, task.id)
+                xdm.app.DesktopPlatformHooks.allDownloadsDone()
             }
 
             override fun onError(task: TorrentDownloadTask, message: String, error: DownloadError?) {

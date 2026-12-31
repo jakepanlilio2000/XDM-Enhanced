@@ -18,7 +18,7 @@ import javax.swing.SwingUtilities
 
 class BrowserSettingsScreenshotTest {
 
-    private val artifactDir = File(System.getProperty("user.home"), ".gemini/antigravity/brain/1021f44a-ff70-4fe4-af84-ab35c2654b54")
+    private val artifactDir = File("target/test-screenshots")
 
     private fun captureComponent(comp: Component, width: Int, height: Int, file: File) {
         comp.setSize(width, height)

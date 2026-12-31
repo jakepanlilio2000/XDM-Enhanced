@@ -170,12 +170,22 @@ object SkinManager {
             return false
         }
 
+        if (skinId.isBlank() || skinId.contains("..") || skinId.contains('/') || skinId.contains('\\') || skinId.contains(':')) {
+            Logger.error("Refusing to uninstall skin with unsafe id '$skinId'")
+            return false
+        }
+
         // If the skin is active, switch to default enhanced skin first
         if (currentSkin.id.equals(skinId, ignoreCase = true)) {
             applySkin(SKIN_ENHANCED, saveConfig = true)
         }
 
-        val targetDir = File(customSkinsDir, skinId)
+        val rootCanonical = customSkinsDir.canonicalFile
+        val targetDir = File(rootCanonical, skinId).canonicalFile
+        if (targetDir == rootCanonical || !targetDir.toPath().startsWith(rootCanonical.toPath())) {
+            Logger.error("Refusing to uninstall skin outside skins directory: '$skinId'")
+            return false
+        }
         val success = if (targetDir.exists()) targetDir.deleteRecursively() else false
         refreshSkins()
         notifySkinListeners(currentSkin)

@@ -42,7 +42,7 @@ class UpstreamClassicListView(
 
         table.addMouseListener(object : MouseAdapter() {
             override fun mousePressed(e: MouseEvent) {
-                if (e.isPopupTrigger || isMacPopupTrigger(e) || SwingUtilities.isRightMouseButton(e)) {
+                if (e.isPopupTrigger || isMacPopupTrigger(e)) {
                     val row = table.rowAtPoint(e.point)
                     if (row != -1) {
                         if (!table.isRowSelected(row)) table.changeSelection(row, 0, false, false)
@@ -56,7 +56,7 @@ class UpstreamClassicListView(
             }
 
             override fun mouseReleased(e: MouseEvent) {
-                if (e.isPopupTrigger || isMacPopupTrigger(e) || SwingUtilities.isRightMouseButton(e)) {
+                if (e.isPopupTrigger || isMacPopupTrigger(e)) {
                     val row = table.rowAtPoint(e.point)
                     if (row != -1) {
                         if (!table.isRowSelected(row)) table.changeSelection(row, 0, false, false)

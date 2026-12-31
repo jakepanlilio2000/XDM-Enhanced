@@ -1,4 +1,4 @@
-LANGUAGE_NAME=Korea (한국어)
+LANGUAGE_NAME=Korean (한국어)
 MENU_HELP_SUP=도움말 및 지원
 MENU_BATCH_DOWNLOAD=일괄 다운로드
 MENU_EXIT=종료

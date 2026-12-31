@@ -41,8 +41,14 @@ class DownloadStatusBar : JPanel(BorderLayout()) {
     val diskText: String get() = lblDisk.text
 
     private val separators = mutableListOf<JSeparator>()
+    private val pluginSeparators = mutableListOf<JSeparator>()
     private val pluginIndicatorsBox = Box.createHorizontalBox()
     private val timer = Timer(250) { updateMetrics() }
+    @Volatile
+    private var cachedDiskText = "Disk Free: --"
+    @Volatile
+    private var lastDiskCheckMs = 0L
+    private val diskCheckInFlight = java.util.concurrent.atomic.AtomicBoolean(false)
 
     init {
         preferredSize = Dimension(Short.MAX_VALUE.toInt(), 26.px)
@@ -80,6 +86,8 @@ class DownloadStatusBar : JPanel(BorderLayout()) {
     }
 
     fun refreshPluginIndicators() {
+        separators.removeAll(pluginSeparators.toSet())
+        pluginSeparators.clear()
         pluginIndicatorsBox.removeAll()
         val indicators = xdm.app.plugins.PluginManager.getStatusIndicators()
         for ((plugin, contributor) in indicators) {
@@ -90,7 +98,7 @@ class DownloadStatusBar : JPanel(BorderLayout()) {
                         (comp as? JComponent)?.toolTipText = contributor.tooltip
                     }
                     pluginIndicatorsBox.add(comp)
-                    pluginIndicatorsBox.add(createSeparator())
+                    pluginIndicatorsBox.add(createPluginSeparator())
                 }
             } catch (t: Throwable) {
                 xdm.core.util.Logger.error("Failed to render status indicator for plugin ${plugin.manifest.id}", t)
@@ -99,7 +107,7 @@ class DownloadStatusBar : JPanel(BorderLayout()) {
                     toolTipText = "Indicator error (${plugin.manifest.name})"
                 }
                 pluginIndicatorsBox.add(fallback)
-                pluginIndicatorsBox.add(createSeparator())
+                pluginIndicatorsBox.add(createPluginSeparator())
             }
         }
         pluginIndicatorsBox.revalidate()
@@ -112,6 +120,16 @@ class DownloadStatusBar : JPanel(BorderLayout()) {
             foreground = AppTheme.sidebarBorder
         }
         separators.add(sep)
+        return sep
+    }
+
+    private fun createPluginSeparator(): JComponent {
+        val sep = JSeparator(SwingConstants.VERTICAL).apply {
+            maximumSize = Dimension(1.px, 16.px)
+            foreground = AppTheme.sidebarBorder
+        }
+        separators.add(sep)
+        pluginSeparators.add(sep)
         return sep
     }
 
@@ -138,55 +156,77 @@ class DownloadStatusBar : JPanel(BorderLayout()) {
     }
 
     fun updateMetrics() {
-        val records = AppContext.db.filter { true }
+        val metrics = AppContext.db.computeMetrics()
 
-        // Combined speed
-        var downSpeed = 0f
-        for (rec in records) {
-            if (rec.status == RecordStatus.DOWNLOADING) {
-                downSpeed += rec.speed
-            }
-        }
-
-        // Upload speed from torrents
+        // Upload speed from torrents (non-blocking cached snapshot, no JNI on EDT)
         var upSpeed = 0
         try {
             val tasks = AppContext.torrentManager.getAllTasks()
             for (t in tasks) {
-                val snap = t.getSnapshot()
-                upSpeed += snap.uploadRate
+                upSpeed += t.latestSnapshot().uploadRate
             }
         } catch (_: Throwable) {}
 
-        val downStr = if (downSpeed > 0) FormatHelper.formatSize(downSpeed.toDouble()) + "/s" else "0 B/s"
+        val downStr = if (metrics.totalSpeed > 0f) FormatHelper.formatSize(metrics.totalSpeed.toDouble()) + "/s" else "0 B/s"
         val upStr = if (upSpeed > 0) FormatHelper.formatSize(upSpeed.toDouble()) + "/s" else "0 B/s"
-        lblSpeed.text = "Speed: $downStr ↓ | $upStr ↑"
+        val speedText = "Speed: $downStr ↓ | $upStr ↑"
+        if (lblSpeed.text != speedText) lblSpeed.text = speedText
 
         // Tasks
-        val active = records.count { it.status == RecordStatus.DOWNLOADING || it.status == RecordStatus.READY || it.status == RecordStatus.ASSEMBLING }
-        val paused = records.count { it.status.isStopped }
-        val finished = records.count { it.status == RecordStatus.FINISHED }
-        val total = records.size
-        lblTasks.text = "Transfers: $active active | $paused paused | $finished done | $total total"
+        val tasksText = "Transfers: ${metrics.activeCount} active | ${metrics.pausedCount} paused | ${metrics.finishedCount} done | ${metrics.totalCount} total"
+        if (lblTasks.text != tasksText) lblTasks.text = tasksText
 
         // Queue
         val queueStatus = if (AppContext.hasScheduler && AppContext.scheduler.isRunning) "Running" else "Idle"
-        lblQueue.text = "Queue: $queueStatus"
+        val queueText = "Queue: $queueStatus"
+        if (lblQueue.text != queueText) lblQueue.text = queueText
 
-        // Disk space
-        try {
-            val folder = File(AppContext.config.defaultDownloadFolder)
-            val free = folder.freeSpace
-            val freeStr = if (free > 0) FormatHelper.formatSize(free.toDouble()) else "--"
-            lblDisk.text = "Disk Free: $freeStr"
-        } catch (_: Throwable) {
-            lblDisk.text = "Disk Free: --"
+        // Disk space (offloaded off EDT with 5s cache)
+        val diskText = cachedDiskText
+        if (lblDisk.text != diskText) lblDisk.text = diskText
+        val now = System.currentTimeMillis()
+        if (now - lastDiskCheckMs >= 5000L && diskCheckInFlight.compareAndSet(false, true)) {
+            val downloadFolder = runCatching { AppContext.config.defaultDownloadFolder }.getOrNull()
+            if (downloadFolder.isNullOrBlank()) {
+                diskCheckInFlight.set(false)
+            } else {
+                Thread {
+                    try {
+                        val free = File(downloadFolder).freeSpace
+                        val freeStr = if (free > 0) FormatHelper.formatSize(free.toDouble()) else "--"
+                        val text = "Disk Free: $freeStr"
+                        cachedDiskText = text
+                        lastDiskCheckMs = System.currentTimeMillis()
+                        SwingUtilities.invokeLater { if (lblDisk.text != text) lblDisk.text = text }
+                    } catch (_: Throwable) {
+                        cachedDiskText = "Disk Free: --"
+                        lastDiskCheckMs = System.currentTimeMillis()
+                        SwingUtilities.invokeLater { if (lblDisk.text != cachedDiskText) lblDisk.text = cachedDiskText }
+                    } finally {
+                        diskCheckInFlight.set(false)
+                    }
+                }.apply {
+                    isDaemon = true
+                    name = "xdm-disk-space-check"
+                }.start()
+            }
         }
 
         // Plugin indicators update
         val indicators = xdm.app.plugins.PluginManager.getStatusIndicators()
         for ((_, contributor) in indicators) {
             runCatching { contributor.updateIndicator() }
+        }
+    }
+
+    fun pause() {
+        timer.stop()
+    }
+
+    fun resume() {
+        if (!timer.isRunning) {
+            updateMetrics()
+            timer.start()
         }
     }
 

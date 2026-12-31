@@ -39,10 +39,13 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
     private lateinit var statusBar: DownloadStatusBar
     private lateinit var southPanel: JPanel
     private lateinit var splitPane: JSplitPane
+    private lateinit var topChromePanel: JPanel
     private lateinit var titleBar: SkinnedTitleBar
     private lateinit var mainMenuBar: JMenuBar
     private var preShadeSize: Dimension? = null
+    private var isRecreatingPeer = false
     private var defaultDividerSize = 5
+    val isShaded: Boolean get() = ::titleBar.isInitialized && titleBar.isShaded
     private var chkSidebar: JCheckBoxMenuItem? = null
     private val updatePanel = UpdatePanel()
     private val autoStartPanel = AutoStartPanel()
@@ -162,7 +165,11 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
         createMainMenu()
 
         titleBar = SkinnedTitleBar(this) { shaded -> applyWindowShade(shaded) }
-        add(titleBar, BorderLayout.NORTH)
+        topChromePanel = JPanel(BorderLayout()).apply {
+            isOpaque = false
+            add(titleBar, BorderLayout.NORTH)
+        }
+        add(topChromePanel, BorderLayout.NORTH)
 
         sidebar = CategorySidebar { state, category ->
             listView.filterStateChanged(state)
@@ -188,7 +195,7 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
             },
             onDelete = { AppMenuHandler.deleteSelectedDownloads(listView.selectedItems, this) },
             onDeleteCompleted = { AppMenuHandler.deleteCompleted(this) },
-            onScheduler = { AppContext.app.showSchedulerWindow(0) },
+            onScheduler = { openSchedulerForSelection() },
             onSettingsSaved = { applyListSelectionMode() }
         )
 
@@ -241,8 +248,13 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
             background = AppTheme.listBackground
             addPropertyChangeListener(JSplitPane.DIVIDER_LOCATION_PROPERTY) { evt ->
                 val loc = evt.newValue as? Int ?: return@addPropertyChangeListener
-                if (AppContext.config.showCategoriesSidebar && leftComponent != null && loc > 50) {
-                    AppContext.config.sidebarDividerLocation = loc
+                val sidebarOnRight = SkinManager.currentSkin.layoutConfig.sidebarPosition.equals("right", ignoreCase = true)
+                val sidebarWidth = if (sidebarOnRight) (width - loc) else loc
+                if (AppContext.config.showCategoriesSidebar &&
+                    ((sidebarOnRight && rightComponent != null) || (!sidebarOnRight && leftComponent != null)) &&
+                    sidebarWidth > 50
+                ) {
+                    AppContext.config.sidebarDividerLocation = sidebarWidth
                 }
             }
         }
@@ -261,14 +273,34 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
         add(southPanel, BorderLayout.SOUTH)
 
         addWindowListener(object : WindowAdapter() {
-            override fun windowActivated(e: WindowEvent) = autoStartPanel.refresh()
+            override fun windowActivated(e: WindowEvent) {
+                autoStartPanel.refresh()
+                statusBar.resume()
+                if (SkinManager.currentSkin.windowConfig?.showStatsTicker == true) {
+                    titleBar.startStatsTicker()
+                }
+            }
+
             override fun windowClosing(e: WindowEvent) {
-                ThemeManager.removeThemeListener(themeChangeListener)
-                statusBar.dispose()
+                statusBar.pause()
                 titleBar.stopStatsTicker()
             }
         })
+        addComponentListener(object : ComponentAdapter() {
+            override fun componentHidden(e: ComponentEvent) {
+                statusBar.pause()
+                titleBar.stopStatsTicker()
+            }
+
+            override fun componentShown(e: ComponentEvent) {
+                statusBar.resume()
+                if (SkinManager.currentSkin.windowConfig?.showStatsTicker == true) {
+                    titleBar.startStatsTicker()
+                }
+            }
+        })
         ThemeManager.addThemeListener(themeChangeListener)
+        SkinnedFrameChromeHelper.installResizeSupport(this, contentPane, titleBar, southPanel, statusBar)
 
         ToolTipManager.sharedInstance().initialDelay = 500
 
@@ -346,7 +378,8 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
         val layout = SkinManager.currentSkin.layoutConfig
         val activeSidebar = activeSidebarComponent()
         if (visible && !layout.sidebarPosition.equals("hidden", ignoreCase = true)) {
-            if (layout.sidebarPosition.equals("right", ignoreCase = true)) {
+            val sidebarOnRight = layout.sidebarPosition.equals("right", ignoreCase = true)
+            if (sidebarOnRight) {
                 splitPane.leftComponent = rightPanel
                 splitPane.rightComponent = activeSidebar
             } else {
@@ -355,20 +388,24 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
             }
             activeSidebar.isVisible = true
             val defaultW = if (isUpstreamChrome()) 190.px else 210.px
-            val loc = AppContext.config.sidebarDividerLocation.takeIf { it > 50 } ?: defaultW
+            val savedSidebarW = AppContext.config.sidebarDividerLocation.takeIf { it > 50 } ?: defaultW
+            val targetLoc = if (sidebarOnRight && splitPane.width > savedSidebarW) splitPane.width - savedSidebarW else savedSidebarW
             splitPane.dividerSize = defaultDividerSize
-            splitPane.dividerLocation = loc
+            splitPane.dividerLocation = targetLoc
             SwingUtilities.invokeLater {
                 if (AppContext.config.showCategoriesSidebar && (splitPane.leftComponent != null || splitPane.rightComponent == activeSidebar)) {
-                    splitPane.dividerLocation = loc
+                    val deferredLoc = if (sidebarOnRight && splitPane.width > savedSidebarW) splitPane.width - savedSidebarW else savedSidebarW
+                    splitPane.dividerLocation = deferredLoc
                 }
             }
         } else {
+            val sidebarOnRight = layout.sidebarPosition.equals("right", ignoreCase = true)
             val loc = splitPane.dividerLocation
-            if (loc > 50) {
-                AppContext.config.sidebarDividerLocation = loc
+            val sidebarW = if (sidebarOnRight && splitPane.width > loc) splitPane.width - loc else loc
+            if (sidebarW > 50) {
+                AppContext.config.sidebarDividerLocation = sidebarW
             }
-            if (layout.sidebarPosition.equals("right", ignoreCase = true)) {
+            if (sidebarOnRight) {
                 splitPane.rightComponent = null
             } else {
                 splitPane.leftComponent = null
@@ -391,21 +428,47 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
     }
 
     fun applyWindowShade(shaded: Boolean) {
-        titleBar.setShadedState(shaded)
-        splitPane.isVisible = !shaded
-        southPanel.isVisible = !shaded
-        val cfg = SkinManager.currentSkin.windowConfig
         if (shaded) {
+            if ((extendedState and Frame.MAXIMIZED_BOTH) != 0) {
+                extendedState = extendedState and Frame.MAXIMIZED_BOTH.inv()
+            }
+            WindowGeometry.setShaded(this, true)
             if (preShadeSize == null) preShadeSize = size
+            titleBar.setShadedState(true)
+            splitPane.isVisible = false
+            southPanel.isVisible = false
+            val cfg = SkinManager.currentSkin.windowConfig
             val menuH = if (mainMenuBar.isVisible) mainMenuBar.preferredSize.height else 0
-            val shadeH = (cfg?.windowShadeHeight ?: 58).px + menuH + (contentPane.insets.top + contentPane.insets.bottom)
-            setSize(width, maxOf(shadeH, (cfg?.titleBarHeight ?: 34).px + 8))
+            val shadeH = (cfg?.windowShadeHeight ?: 58).px + menuH +
+                contentPane.insets.top + contentPane.insets.bottom +
+                insets.top + insets.bottom
+            setSize(width, maxOf(shadeH, (cfg?.titleBarHeight ?: 34).px + insets.top + insets.bottom + 8))
         } else {
+            titleBar.setShadedState(false)
+            splitPane.isVisible = true
+            southPanel.isVisible = true
             preShadeSize?.let { setSize(it) }
             preShadeSize = null
+            WindowGeometry.setShaded(this, false)
         }
         revalidate()
         repaint()
+    }
+
+    private fun recreateWindowPeer(undecorated: Boolean) {
+        val wasVisible = isVisible
+        val savedBounds = bounds
+        val savedState = extendedState
+        isRecreatingPeer = true
+        try {
+            super.dispose()
+            isUndecorated = undecorated
+            bounds = savedBounds
+            extendedState = savedState
+            if (wasVisible) isVisible = true
+        } finally {
+            isRecreatingPeer = false
+        }
     }
 
     fun updateTheme() {
@@ -418,10 +481,28 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
         val winCfg = skin.windowConfig
         val upstream = isUpstreamChrome()
 
+        val wantUndecorated = winCfg?.let { it.customTitleBar && it.hideNativeTitleBar } == true
+        if (wantUndecorated != isUndecorated) {
+            recreateWindowPeer(wantUndecorated)
+        }
+
         title = winCfg?.titleText?.takeIf { it.isNotBlank() }
             ?: if (upstream) "Xtreme Download Manager" else XDM_WINDOW_TITLE
 
-        mainMenuBar.isVisible = layout.showMenuBar
+        val customChrome = winCfg?.customTitleBar == true
+        if (customChrome && layout.showMenuBar) {
+            if (jMenuBar === mainMenuBar) jMenuBar = null
+            if (mainMenuBar.parent !== topChromePanel) {
+                topChromePanel.add(mainMenuBar, BorderLayout.SOUTH)
+            }
+            mainMenuBar.isVisible = true
+        } else {
+            if (mainMenuBar.parent === topChromePanel) {
+                topChromePanel.remove(mainMenuBar)
+            }
+            if (jMenuBar !== mainMenuBar) jMenuBar = mainMenuBar
+            mainMenuBar.isVisible = layout.showMenuBar
+        }
         titleBar.updateFromSkin()
         (contentPane as? JComponent)?.border = if ((winCfg?.frameBorderWidth ?: 0) > 0) SkinnedFrameBorder() else null
 
@@ -457,7 +538,8 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
         val activeSidebar = activeSidebarComponent()
         val showSidebar = AppContext.config.showCategoriesSidebar && !layout.sidebarPosition.equals("hidden", ignoreCase = true)
         if (showSidebar) {
-            if (layout.sidebarPosition.equals("right", ignoreCase = true)) {
+            val sidebarOnRight = layout.sidebarPosition.equals("right", ignoreCase = true)
+            if (sidebarOnRight) {
                 splitPane.leftComponent = rightPanel
                 splitPane.rightComponent = activeSidebar
             } else {
@@ -466,12 +548,12 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
             }
             defaultDividerSize = if (upstream) 1 else 5
             splitPane.dividerSize = defaultDividerSize
-            val loc = if (upstream) {
+            val sidebarW = if (upstream) {
                 skin.sidebarWidth.px
             } else {
                 AppContext.config.sidebarDividerLocation.takeIf { it > 50 } ?: skin.sidebarWidth.px
             }
-            splitPane.dividerLocation = loc
+            splitPane.dividerLocation = if (sidebarOnRight && splitPane.width > sidebarW) splitPane.width - sidebarW else sidebarW
         } else {
             splitPane.leftComponent = null
             splitPane.rightComponent = rightPanel
@@ -502,9 +584,22 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
     }
 
     override fun dispose() {
-        ThemeManager.removeThemeListener(themeChangeListener)
-        titleBar.stopStatsTicker()
+        if (!isRecreatingPeer) {
+            ThemeManager.removeThemeListener(themeChangeListener)
+            statusBar.dispose()
+            titleBar.dispose()
+        }
         super.dispose()
+    }
+
+    private fun openSchedulerForSelection() {
+        val stopped = listView.selectedItems.firstOrNull { it.status.isStopped }
+            ?: listView.selectedItems.firstOrNull()
+        if (stopped != null) {
+            AppContext.app.showSchedulerWindow(stopped.id)
+        } else {
+            MessageBox.show(this, "Download Scheduler", "Select a stopped or paused download to schedule.")
+        }
     }
 
     fun updateDownloadInView(index: Int) {
@@ -573,7 +668,7 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
             addSeparator()
             add(JMenuItem("Exit", FontIcon(RemixIcon.CLOSE_CIRCLE_LINE, 16.px)).apply {
                 accelerator = KeyStroke.getKeyStroke(KeyEvent.VK_Q, KeyEvent.CTRL_DOWN_MASK)
-                addActionListener { kotlin.system.exitProcess(0) }
+                addActionListener { AppContext.app.gracefulShutdown() }
             })
         }
 
@@ -598,7 +693,7 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
             })
             addSeparator()
             add(JMenuItem("Download Scheduler...", FontIcon(RemixIcon.LIST_CHECK_2, 16.px)).apply {
-                addActionListener { AppContext.app.showSchedulerWindow(0) }
+                addActionListener { openSchedulerForSelection() }
             })
         }
 
@@ -712,17 +807,7 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
                 addActionListener { openInDefaultBrowser(FORK_WEBSITE_URL) }
             })
             add(JMenuItem("Check for Updates...", FontIcon(RemixIcon.NOTIFICATION_3_LINE, 16.px)).apply {
-                addActionListener {
-                    UpdateChecker.checkForUpdate { info ->
-                        SwingUtilities.invokeLater {
-                            if (info != null) {
-                                updatePanel.showUpdate(info.latestVersion, info.downloadUrl, info.isPreRelease)
-                            } else {
-                                MessageBox.show(this@AppWindow, "Update Check", "You are running the latest version of XDM Enhanced.")
-                            }
-                        }
-                    }
-                }
+                addActionListener { UpdateDialog.open(this@AppWindow, manualCheck = true) }
             })
             addSeparator()
             add(JMenuItem("About XDM Enhanced...", FontIcon(RemixIcon.FILE_SHIELD_LINE, 16.px)).apply {
@@ -748,7 +833,7 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
         get() = listView.selectedItems
 
     fun selectDownloadById(id: Long) {
-        (listView as? DownloadTableView)?.selectById(id)
+        listView.selectByIds(setOf(id))
     }
 }
 

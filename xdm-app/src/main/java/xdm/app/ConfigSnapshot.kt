@@ -91,6 +91,7 @@ class ConfigSnapshot private constructor(private val values: List<Any?>) {
             Prop(IAppConfig::disabledProxyProviders), Prop(IAppConfig::vpnPrerequisiteEnabled),
             Prop(IAppConfig::vpnRequiredProviderId), Prop(IAppConfig::vpnRequiredProfileId),
             Prop(IAppConfig::vpnAutoResumeOnReconnect),
+            Prop(IAppConfig::scheduleDefaults),
         )
 
         /** The names of the properties a snapshot covers; for the test that checks none is missing. */

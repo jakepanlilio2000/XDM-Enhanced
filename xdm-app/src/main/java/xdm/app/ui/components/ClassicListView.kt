@@ -42,7 +42,7 @@ class ClassicListView(
 
         table.addMouseListener(object : MouseAdapter() {
             override fun mousePressed(e: MouseEvent) {
-                if (e.isPopupTrigger || xdm.app.utils.isMacPopupTrigger(e) || SwingUtilities.isRightMouseButton(e)) {
+                if (e.isPopupTrigger || xdm.app.utils.isMacPopupTrigger(e)) {
                     val row = table.rowAtPoint(e.point)
                     if (row != -1) {
                         if (!table.isRowSelected(row)) {
@@ -58,7 +58,7 @@ class ClassicListView(
             }
 
             override fun mouseReleased(e: MouseEvent) {
-                if (e.isPopupTrigger || xdm.app.utils.isMacPopupTrigger(e) || SwingUtilities.isRightMouseButton(e)) {
+                if (e.isPopupTrigger || xdm.app.utils.isMacPopupTrigger(e)) {
                     val row = table.rowAtPoint(e.point)
                     if (row != -1) {
                         if (!table.isRowSelected(row)) {

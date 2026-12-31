@@ -569,6 +569,8 @@ class NewTorrentDownloadWindow(
             )
             TorrentUiBridge.attachTaskListener(task)
 
+            val vpnOk = xdm.app.plugins.VpnPolicyManager.isVpnPrerequisiteMet()
+            val canStart = startNow && vpnOk
             val totalSize = metadata?.totalSize ?: 0L
             val rec = DbRecord(
                 id = id,
@@ -580,16 +582,18 @@ class NewTorrentDownloadWindow(
                 eta = 0L,
                 speed = 0f,
                 selected = false,
-                status = if (startNow) RecordStatus.DOWNLOADING else RecordStatus.PAUSED,
+                status = if (canStart) RecordStatus.DOWNLOADING else RecordStatus.PAUSED,
                 downloadType = DownloadType.Torrent,
                 categoryId = categoryId
             )
             AppContext.db.add(rec)
             AppContext.app.addDownloadInView(id)
 
-            if (startNow) {
+            if (canStart) {
                 task.resume()
                 AppContext.app.showProgressWindow(id, task.name)
+            } else if (startNow) {
+                Logger.info("Torrent task $id paused on creation: VPN prerequisite unmet.")
             }
 
             dispose()

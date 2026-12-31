@@ -64,6 +64,48 @@ object ThemeManager {
     @Volatile
     private var customDefaultsRegistered: Boolean = false
 
+    private val skinAppliedKeys = java.util.Collections.synchronizedSet(mutableSetOf<String>())
+
+    private val KNOWN_SKIN_KEYS = listOf(
+        "defaultFont",
+        "Component.arc", "Button.arc", "TextComponent.arc", "ProgressBar.arc",
+        "CheckBox.arc", "TabbedPane.tabArc", "ScrollBar.thumbArc",
+        "PopupMenu.arc", "PopupMenu.borderColor", "ToolTip.arc",
+        "ToolTip.background", "ToolTip.foreground",
+        "Button.foreground", "Button.disabledBackground", "Button.disabledText",
+        "Panel.background", "Table.background", "OptionPane.background",
+        "Tree.background", "Tree.foreground",
+        "Tree.selectionForeground", "Tree.selectionInactiveForeground",
+        "Tree.selectionBackground", "Tree.selectionInactiveBackground"
+    )
+
+    fun putSkinDefault(key: String, value: Any?) {
+        if (value == null) {
+            UIManager.put(key, null)
+            skinAppliedKeys.remove(key)
+        } else {
+            skinAppliedKeys.add(key)
+            UIManager.put(key, value)
+        }
+    }
+
+    private fun clearSkinDefaults() {
+        val toClear = mutableSetOf<String>()
+        toClear.addAll(KNOWN_SKIN_KEYS)
+        synchronized(skinAppliedKeys) {
+            toClear.addAll(skinAppliedKeys)
+            skinAppliedKeys.clear()
+        }
+        val existing = ArrayList<Any>(UIManager.getDefaults().keys)
+        for (k in existing) {
+            val s = k as? String ?: continue
+            if (s.startsWith("XDM.")) toClear.add(s)
+        }
+        for (k in toClear) {
+            UIManager.put(k, null)
+        }
+    }
+
     var currentTheme: String = "system"
         private set
 
@@ -237,9 +279,12 @@ object ThemeManager {
             }
         }
 
+        // Clear every UIManager key set by the previous skin before re-initializing FlatLaf
+        clearSkinDefaults()
+
         // Font and rendering hints
         val desktop = if (WaylandToolkit.isActive) DesktopFontSettings.read() else null
-        desktop?.font?.let { UIManager.put("defaultFont", FontUIResource(it)) }
+        desktop?.font?.let { putSkinDefault("defaultFont", FontUIResource(it)) }
 
         // Register once: FlatLaf appends duplicate package sources without deduplicating them.
         if (!customDefaultsRegistered) {
@@ -248,7 +293,7 @@ object ThemeManager {
             customDefaultsRegistered = true
         }
 
-        if (zoomPercent != 100) UIScale.setZoomFactor(zoomPercent / 100f)
+        UIScale.setZoomFactor(zoomPercent / 100f)
 
         val resolvedDark = AppMain.resolveDark(theme, SystemTheme::isDark)
         lastResolvedDark = resolvedDark

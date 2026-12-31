@@ -18,7 +18,10 @@ class PluginFilteringClassLoader(
         private val FORBIDDEN_PREFIXES = listOf(
             "xdm.app.",
             "xdm.core.",
-            "xdm.manager."
+            "xdm.manager.",
+            "xdm.torrent.",
+            "xdm.capture.",
+            "xdm.integration."
         )
 
         private val ALLOWED_EXCEPTIONS = listOf(

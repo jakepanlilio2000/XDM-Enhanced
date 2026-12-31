@@ -65,21 +65,25 @@ object ClipboardMonitor {
             } catch (_: Exception) {
             }
 
+            scheduler = Executors.newSingleThreadScheduledExecutor { r ->
+                Thread(r, "XDM-ClipboardMonitor").apply { isDaemon = true }
+            }.apply {
+                scheduleWithFixedDelay({ checkClipboardNow() }, 1000, 1000, TimeUnit.MILLISECONDS)
+            }
+
             try {
                 val clip = Toolkit.getDefaultToolkit().systemClipboard
                 val listener = FlavorListener { _: FlavorEvent ->
-                    checkClipboardNow()
+                    scheduler?.let { exec ->
+                        if (!exec.isShutdown) {
+                            runCatching { exec.execute { checkClipboardNow() } }
+                        }
+                    }
                 }
                 clip.addFlavorListener(listener)
                 flavorListener = listener
             } catch (e: Exception) {
                 Logger.info("PREFLIGHT", "AWT clipboard FlavorListener unavailable, using polling: ${e.message}")
-            }
-
-            scheduler = Executors.newSingleThreadScheduledExecutor { r ->
-                Thread(r, "XDM-ClipboardMonitor").apply { isDaemon = true }
-            }.apply {
-                scheduleWithFixedDelay({ checkClipboardNow() }, 1000, 1000, TimeUnit.MILLISECONDS)
             }
 
             Logger.info("PREFLIGHT", "Clipboard monitor started")

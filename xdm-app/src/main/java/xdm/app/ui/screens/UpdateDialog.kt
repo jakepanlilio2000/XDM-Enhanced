@@ -3,6 +3,7 @@ package xdm.app.ui.screens
 import com.formdev.flatlaf.FlatClientProperties
 import xdm.app.AppContext
 import xdm.app.ui.components.AppTheme
+import xdm.app.ui.components.ThemeManager
 import xdm.app.update.ChecksumResult
 import xdm.app.update.GithubAsset
 import xdm.app.update.ReleaseInfo
@@ -302,7 +303,7 @@ class UpdateDialog internal constructor(
         val btnDownload = JButton("Download & Install").apply {
             putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_ROUND_RECT)
             background = AppTheme.accent
-            foreground = Color.WHITE
+            foreground = ThemeManager.contrastForeground(AppTheme.accent)
             addActionListener { startDownload() }
         }
         rightActions.add(btnRemindLater)
@@ -402,7 +403,7 @@ class UpdateDialog internal constructor(
         val btnInstall = JButton("Install & Restart").apply {
             putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_ROUND_RECT)
             background = AppTheme.accent
-            foreground = Color.WHITE
+            foreground = ThemeManager.contrastForeground(AppTheme.accent)
             addActionListener {
                 downloadedInstallerFile?.let { file ->
                     UpdateInstaller.launchInstallerAndExit(file)
@@ -542,8 +543,17 @@ class UpdateDialog internal constructor(
         activeDownloader = downloader
 
         Thread {
-            val tempDir = UpdateDownloader.getUpdateTempDir()
-            val targetFile = File(tempDir, asset.name)
+            val tempDir = UpdateDownloader.getUpdateTempDir().canonicalFile
+            val safeName = File(asset.name).name
+            val targetFile = File(tempDir, safeName).canonicalFile
+            if (!targetFile.toPath().startsWith(tempDir.toPath())) {
+                SwingUtilities.invokeLater {
+                    lblErrorHeader.text = "Invalid Update Package Name"
+                    lblErrorMessage.text = "<html><center>Refused unsafe asset filename from release metadata.</center></html>"
+                    showCard(CARD_ERROR)
+                }
+                return@Thread
+            }
 
             // Step 1: Download installer
             val downloadResult = downloader.downloadFile(
@@ -578,31 +588,50 @@ class UpdateDialog internal constructor(
             downloadedInstallerFile = downloaded
 
             // Step 2: Fetch and verify checksum if available
+            val checksumAsset = info.checksumAsset
+            val hasChecksumAsset = checksumAsset != null && checksumAsset.browser_download_url.isNotBlank()
             var checksumText: String? = null
-            if (info.checksumAsset != null && info.checksumAsset.browser_download_url.isNotBlank()) {
+            if (hasChecksumAsset) {
                 SwingUtilities.invokeLater {
                     lblDownloadStats.text = "Verifying checksum..."
                 }
-                checksumText = downloader.fetchText(info.checksumAsset.browser_download_url)
+                checksumText = downloader.fetchText(checksumAsset!!.browser_download_url)
+                if (checksumText.isNullOrBlank()) {
+                    SwingUtilities.invokeLater {
+                        lblErrorHeader.text = "Checksum Verification Failed"
+                        lblErrorMessage.text = "<html><center>Failed to download the official SHA-256 checksum file.<br>The update cannot be verified safely.</center></html>"
+                        showCard(CARD_ERROR)
+                    }
+                    return@Thread
+                }
             }
 
             val verifyResult = UpdateChecksumVerifier.verify(
                 file = downloaded,
                 expectedSize = asset.size,
                 sha256SumsContent = checksumText,
-                targetFileName = asset.name
+                targetFileName = safeName
             )
 
             SwingUtilities.invokeLater {
                 when (verifyResult) {
                     is ChecksumResult.Valid -> {
                         lblReadyHeader.text = "Update Ready to Install"
+                        lblChecksumDetails.foreground = Color(16, 185, 129)
                         lblChecksumDetails.text = "✓ SHA-256 Checksum Verified (${verifyResult.sha256.take(12)}...)"
+                        showCard(CARD_READY)
+                    }
+                    is ChecksumResult.Unverified -> {
+                        lblReadyHeader.text = "Update Download Complete"
+                        lblChecksumDetails.foreground = Color(245, 158, 11)
+                        lblChecksumDetails.text = "⚠ SHA-256 not verified (no checksum file)"
+                        lblReadyDetails.text = "<html><center>The update package has been downloaded, but no checksum file was published.<br>Proceed only if you trust the release source.<br>Click <b>Install & Restart</b> to close XDM Enhanced and run the installer.</center></html>"
                         showCard(CARD_READY)
                     }
                     is ChecksumResult.HashNotFoundInSums -> {
                         lblReadyHeader.text = "Update Download Complete"
-                        lblChecksumDetails.text = "Size verified. SHA-256: ${verifyResult.actualHash.take(12)}..."
+                        lblChecksumDetails.foreground = Color(245, 158, 11)
+                        lblChecksumDetails.text = "⚠ Size verified; hash not listed in checksum file (${verifyResult.actualHash.take(12)}...)"
                         showCard(CARD_READY)
                     }
                     is ChecksumResult.Mismatch -> {

@@ -43,7 +43,7 @@ class DefaultAuthenticator : Authenticator() {
 
     override fun getPasswordAuthentication(): PasswordAuthentication? {
         val config = runCatching { AppContext.config }.getOrNull()
-        if (config != null && config.useProxy && isConfiguredProxy(config)) return proxyAuthentication(config)
+        if (config != null && (config.useProxy || config.socksProxy) && isConfiguredProxy(config)) return proxyAuthentication(config)
         val scope = AuthScope(requestorType == RequestorType.PROXY, requestingHost ?: "", requestingPort, requestingPrompt)
         return SwingCredentialPrompt.ask(scope, rejected = false)?.let { PasswordAuthentication(it.user, it.password.toCharArray()) }
     }

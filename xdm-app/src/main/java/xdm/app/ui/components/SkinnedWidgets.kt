@@ -8,7 +8,6 @@ import xdm.app.skins.SkinStyleResolver
 import xdm.app.skins.SkinWidgetsConfig
 import xdm.app.utils.px
 import java.awt.*
-import java.awt.geom.Area
 import java.awt.geom.RoundRectangle2D
 import javax.swing.*
 import javax.swing.border.AbstractBorder
@@ -156,7 +155,7 @@ class SkinnedProgressBarUI : FlatProgressBarUI() {
         if (fillW > 0) {
             val shape = RoundRectangle2D.Float(x.toFloat(), y.toFloat(), fillW.toFloat(), h.toFloat(), arc.toFloat(), arc.toFloat())
             val prevClip = g2.clip
-            g2.clip = Area(shape)
+            g2.clip(shape)
             g2.paint = GradientPaint(x.toFloat(), y.toFloat(), startCol, (x + fillW).toFloat(), y.toFloat(), endCol)
             g2.fill(shape)
             g2.color = Color(255, 255, 255, 64)
@@ -211,7 +210,10 @@ object SkinnedButtonStyler {
         val isDark = FlatLaf.isLafDark()
         val btnArc = SkinStyleResolver.resolveButtonArc(region)
         if (style == "flat") {
-            button.border = null
+            button.background = null
+            button.foreground = null
+            button.isOpaque = false
+            button.border = UIManager.getBorder("Button.border")
             button.putClientProperty("FlatLaf.style", "arc: $btnArc")
             return
         }

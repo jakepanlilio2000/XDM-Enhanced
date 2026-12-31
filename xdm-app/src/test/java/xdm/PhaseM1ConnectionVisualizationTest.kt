@@ -373,7 +373,7 @@ class PhaseM1ConnectionVisualizationTest : DownloadManagerTestBase() {
 
     @Test
     fun captureConnectionVisualScreenshots() {
-        val artifactDir = File("C:/Users/Administrator/.gemini/antigravity/brain/1021f44a-ff70-4fe4-af84-ab35c2654b54")
+        val artifactDir = File("target/test-screenshots")
         artifactDir.mkdirs()
 
         val recId = 9910L

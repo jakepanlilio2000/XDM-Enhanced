@@ -106,20 +106,36 @@ object PluginManifestValidator {
                         errors.add("Archive entry '$name' exceeds maximum size of $MAX_ENTRY_BYTES bytes.")
                     }
 
-                    totalBytes += entry.size.coerceAtLeast(0)
-                    if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
-                        errors.add("Total uncompressed size exceeds maximum limit of $MAX_UNCOMPRESSED_BYTES bytes.")
-                        return ValidationResult(false, errors, warnings, null, sha256)
-                    }
-
                     if (!entry.isDirectory) {
                         val ext = name.substringAfterLast('.', "").lowercase()
                         if (DISALLOWED_EXTENSIONS.contains(ext)) {
                             errors.add("Security violation: native executable or script detected in plugin archive: '$name'")
+                            continue
                         }
-                        if (name == "plugin.json" || name.endsWith("/plugin.json")) {
+                        val isRootManifest = (name == "plugin.json")
+                        val manifestOut = if (isRootManifest) java.io.ByteArrayOutputStream() else null
+                        var entryBytes = 0L
+                        val buf = ByteArray(8192)
+                        zip.getInputStream(entry).use { input ->
+                            while (true) {
+                                val read = input.read(buf)
+                                if (read == -1) break
+                                entryBytes += read
+                                totalBytes += read
+                                if (entryBytes > MAX_ENTRY_BYTES) {
+                                    errors.add("Archive entry '$name' exceeds maximum decompressed size of $MAX_ENTRY_BYTES bytes.")
+                                    return ValidationResult(false, errors, warnings, null, sha256)
+                                }
+                                if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
+                                    errors.add("Total uncompressed size exceeds maximum limit of $MAX_UNCOMPRESSED_BYTES bytes.")
+                                    return ValidationResult(false, errors, warnings, null, sha256)
+                                }
+                                manifestOut?.write(buf, 0, read)
+                            }
+                        }
+                        if (isRootManifest && manifestOut != null) {
                             hasManifest = true
-                            rawManifestBytes = zip.getInputStream(entry).use { it.readBytes() }
+                            rawManifestBytes = manifestOut.toByteArray()
                         }
                     }
                 }
@@ -272,9 +288,10 @@ object PluginManifestValidator {
             else -> "unknown"
         }
         val archName = when {
+            arch.contains("aarch64") || arch.contains("arm64") -> "arm64"
+            arch.contains("arm") -> "arm"
             arch.contains("64") -> "x64"
             arch.contains("86") -> "x86"
-            arch.contains("arm") || arch.contains("aarch") -> "arm64"
             else -> arch
         }
         return "$osName-$archName"

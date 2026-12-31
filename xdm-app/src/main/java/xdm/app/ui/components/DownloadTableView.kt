@@ -453,7 +453,7 @@ class DownloadTableView(
         emptyTextLabel.foreground = UIManager.getColor("Label.disabledForeground") ?: Color.GRAY
         table.tableHeader.updateUI()
         table.tableHeader.font = table.tableHeader.font.deriveFont(Font.BOLD, 11f.px)
-        (table.columnModel.getColumn(DownloadTableModel.COL_PROGRESS).cellRenderer as? DownloadTableRenderers.ProgressCellRenderer)?.updateUI()
+        (allTableColumns[DownloadTableModel.COL_PROGRESS].cellRenderer as? DownloadTableRenderers.ProgressCellRenderer)?.updateUI()
         table.updateUI()
         repaint()
     }

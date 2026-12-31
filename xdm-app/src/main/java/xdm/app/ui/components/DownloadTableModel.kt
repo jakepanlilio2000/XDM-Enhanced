@@ -32,6 +32,12 @@ class DownloadTableModel : AbstractTableModel(), ListChangeListener {
         const val COL_TRANSFER_RATE = 6
         const val COL_DATE_ADDED = 7
         const val COL_SWARM = 8
+
+        private val VIDEO_EXTS = setOf("mp4", "mkv", "avi", "mov", "flv", "webm", "ts")
+        private val AUDIO_EXTS = setOf("mp3", "flac", "wav", "aac", "ogg", "m4a")
+        private val COMPRESSED_EXTS = setOf("zip", "rar", "7z", "tar", "gz", "bz2")
+        private val DOCUMENT_EXTS = setOf("pdf", "doc", "docx", "txt", "epub")
+        private val PROGRAM_EXTS = setOf("exe", "msi", "apk", "jar", "deb", "rpm")
     }
 
     private var rows = AppContext.db.size
@@ -86,12 +92,12 @@ class DownloadTableModel : AbstractTableModel(), ListChangeListener {
             if (cat != null) return cat.name
         }
         val ext = rec.fileName.substringAfterLast('.', "").lowercase()
-        return when {
-            ext in setOf("mp4", "mkv", "avi", "mov", "flv", "webm", "ts") -> "Video"
-            ext in setOf("mp3", "flac", "wav", "aac", "ogg", "m4a") -> "Audio"
-            ext in setOf("zip", "rar", "7z", "tar", "gz", "bz2") -> "Compressed"
-            ext in setOf("pdf", "doc", "docx", "txt", "epub") -> "Document"
-            ext in setOf("exe", "msi", "apk", "jar", "deb", "rpm") -> "Program"
+        return when (ext) {
+            in VIDEO_EXTS -> "Video"
+            in AUDIO_EXTS -> "Audio"
+            in COMPRESSED_EXTS -> "Compressed"
+            in DOCUMENT_EXTS -> "Document"
+            in PROGRAM_EXTS -> "Program"
             else -> "Other"
         }
     }
@@ -101,7 +107,7 @@ class DownloadTableModel : AbstractTableModel(), ListChangeListener {
         return try {
             val task = AppContext.torrentManager.getTask(rec.id)
             if (task != null) {
-                val snap = task.getSnapshot()
+                val snap = task.latestSnapshot()
                 "P: ${snap.numPeers} | S: ${snap.numSeeds}"
             } else {
                 "--"

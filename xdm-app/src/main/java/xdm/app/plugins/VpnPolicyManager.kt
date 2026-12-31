@@ -194,26 +194,31 @@ object VpnPolicyManager {
         if (AppContext.config.vpnAutoResumeOnReconnect) {
             val toResume = ArrayList(vpnPausedTaskIds)
             vpnPausedTaskIds.clear()
+            var resumedCount = 0
             for (id in toResume) {
                 val rec = if (AppContext.hasDb) AppContext.db.getById(id) else null
-                when (rec?.downloadType) {
+                if (rec == null || rec.status == xdm.manager.RecordStatus.FINISHED) continue
+                when (rec.downloadType) {
                     DownloadType.Plugin -> {
                         PluginDownloadBridge.resumeTask(id)
+                        resumedCount++
                     }
                     DownloadType.Torrent -> {
                         runCatching { AppContext.torrentManager.getTask(id)?.resume() }
                         rec.status = xdm.manager.RecordStatus.DOWNLOADING
                         AppContext.db.update(rec)
                         runCatching { AppContext.app.updateDownloadInView(id) }
+                        resumedCount++
                     }
                     else -> {
                         if (AppContext.hasDownloader) {
                             AppContext.downloader.resumeDownload(id)
+                            resumedCount++
                         }
                     }
                 }
             }
-            Logger.info("VPN prerequisite re-established: Auto-resumed ${toResume.size} downloads.")
+            Logger.info("VPN prerequisite re-established: Auto-resumed $resumedCount downloads.")
         } else {
             Logger.info("VPN prerequisite re-established: ${vpnPausedTaskIds.size} downloads remain paused. Awaiting explicit user resumption.")
         }

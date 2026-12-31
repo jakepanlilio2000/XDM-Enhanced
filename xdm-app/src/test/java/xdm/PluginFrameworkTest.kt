@@ -368,7 +368,7 @@ class PluginFrameworkTest : DownloadManagerTestBase() {
 
     @Test
     fun testCapturePluginsScreenshots() {
-        val artifactDir = File("C:/Users/Administrator/.gemini/antigravity/brain/1021f44a-ff70-4fe4-af84-ab35c2654b54")
+        val artifactDir = File("target/test-screenshots")
         if (!artifactDir.exists()) artifactDir.mkdirs()
 
         val samplePackage = resolveSamplePlugin()

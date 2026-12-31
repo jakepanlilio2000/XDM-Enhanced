@@ -301,8 +301,16 @@ class ClassicCardPanel {
         val accent = AppTheme.accent
 
         // Filename
+        lblTitle.foreground = AppTheme.listTitle
         lblTitle.text = ent.fileName
         lblTitle.toolTipText = ent.fileName
+        val mutedFg = UIManager.getColor("Label.disabledForeground") ?: Color.GRAY
+        lblCategoryBadge.foreground = UIManager.getColor("Label.foreground") ?: lblTitle.foreground
+        lblDateAdded.foreground = mutedFg
+        lblSwarm.foreground = mutedFg
+        lblDownloaded.foreground = mutedFg
+        lblSpeed.foreground = mutedFg
+        lblEta.foreground = mutedFg
 
         // Download type pill
         when (ent.downloadType) {
@@ -343,7 +351,7 @@ class ClassicCardPanel {
         lblCategoryBadge.text = catName
 
         val torrentTask = if (ent.downloadType == DownloadType.Torrent) AppContext.torrentManager.getTask(ent.id) else null
-        val torrentSnap = torrentTask?.getSnapshot()
+        val torrentSnap = torrentTask?.latestSnapshot()
 
         // Status text and color
         if (torrentSnap?.state == TorrentTaskState.CHECKING_FILES) {
@@ -489,7 +497,7 @@ class ClassicCardPanel {
         return try {
             val task = AppContext.torrentManager.getTask(rec.id)
             if (task != null) {
-                val snap = task.getSnapshot()
+                val snap = task.latestSnapshot()
                 "Peers: ${snap.numPeers} · Seeds: ${snap.numSeeds}"
             } else ""
         } catch (_: Throwable) {

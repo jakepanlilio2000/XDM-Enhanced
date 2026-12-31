@@ -80,7 +80,7 @@ class ModernListRow(
                 val vr = editRow
                 if (vr == -1) return
                 table.requestFocusInWindow()
-                if (e.isPopupTrigger || isMacPopupTrigger(e) || SwingUtilities.isRightMouseButton(e)) {
+                if (e.isPopupTrigger || isMacPopupTrigger(e)) {
                     showContextMenu(e, vr)
                     return
                 }
@@ -102,7 +102,7 @@ class ModernListRow(
 
             override fun mouseReleased(e: MouseEvent) {
                 val vr = editRow
-                if (vr != -1 && (e.isPopupTrigger || isMacPopupTrigger(e) || SwingUtilities.isRightMouseButton(e))) {
+                if (vr != -1 && (e.isPopupTrigger || isMacPopupTrigger(e))) {
                     showContextMenu(e, vr)
                 }
             }

@@ -56,7 +56,18 @@ object I8N {
         // Bundled files load straight into one Properties, as before: no copies on the startup path.
         val merged = Properties()
         if (!loadInto(merged, bundled(BASE))) Logger.error("I8N: bundled $BASE.txt not found")
-        overrideDir?.let { read(File(it, "$BASE.txt")) }?.let(merged::putAll)
+        overrideDir?.let { read(File(it, "$BASE.txt")) }?.let { previewEn ->
+            val english = Properties().also { loadInto(it, bundled(BASE)) }
+            for (key in previewEn.stringPropertyNames()) {
+                val value = previewEn.getProperty(key)
+                val base = english.getProperty(key)
+                if (base != null && !placeholdersMatch(base, value)) {
+                    Logger.error("I8N: preview $BASE.txt $key has other placeholders than bundled $BASE.txt, not used")
+                } else {
+                    merged[key] = value
+                }
+            }
+        }
 
         var found = code == BASE
         if (!found && isValidCode(code)) {
@@ -67,7 +78,7 @@ object I8N {
                 for (key in preview.stringPropertyNames()) {
                     val value = preview.getProperty(key)
                     val base = english.getProperty(key)
-                    if (base != null && specifiers(base) != specifiers(value)) {
+                    if (base != null && !placeholdersMatch(base, value)) {
                         Logger.error("I8N: preview $code.txt $key has other placeholders than en.txt, not used")
                     } else {
                         merged[key] = value
@@ -108,6 +119,33 @@ object I8N {
         val conversions = specifier.findAll(named.replace(text, "")).map { it.groupValues[3].lowercase() }
             .filter { it != "%" && it != "n" }
         return (names + conversions).sorted()
+    }
+
+    /**
+     * True when [candidate] has the same Formatter conversions (binding each positional index to a
+     * compatible conversion) and named placeholders as [base]. Safe for `String.format` validation.
+     */
+    internal fun placeholdersMatch(base: String, candidate: String): Boolean {
+        if (specifiers(base) != specifiers(candidate)) return false
+        val baseNamed = named.findAll(base).map { it.value }.sorted().toList()
+        val candNamed = named.findAll(candidate).map { it.value }.sorted().toList()
+        if (baseNamed != candNamed) return false
+        val baseSlots = slotConversions(named.replace(base, ""))
+        val candSlots = slotConversions(named.replace(candidate, ""))
+        return baseSlots == candSlots
+    }
+
+    private fun slotConversions(text: String): Map<Int, String> {
+        val slots = LinkedHashMap<Int, String>()
+        var nextPos = 1
+        for (m in specifier.findAll(text)) {
+            val conv = m.groupValues[3].lowercase()
+            if (conv == "%" || conv == "n") continue
+            val explicit = m.groupValues[1].removeSuffix("$").toIntOrNull()
+            val pos = explicit ?: nextPos++
+            slots[pos] = conv
+        }
+        return slots
     }
 
     // A code names a file: ASCII letters, digits, '_' and '-' only, so nothing can leave the folder.

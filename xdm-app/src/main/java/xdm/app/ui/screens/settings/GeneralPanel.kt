@@ -89,12 +89,26 @@ class GeneralPanel : SettingsPanel() {
     private val languages = I8N.languages()
 
     var onLangChanged: ((Int) -> Unit)? = null
+    var onUiScaleChanged: ((Int) -> Unit)? = null
+    var onListModeChanged: ((ListSelectionMode) -> Unit)? = null
 
     fun getLangSelectedIndex(): Int = cmbLang.selectedIndex
 
     fun setLangSelectedIndex(index: Int) {
         if (index in 0 until langModel.size && cmbLang.selectedIndex != index) {
             cmbLang.selectedIndex = index
+        }
+    }
+
+    fun setUiScaleSelectedIndex(index: Int) {
+        if (index in 0 until cmbUiScale.itemCount && cmbUiScale.selectedIndex != index) {
+            cmbUiScale.selectedIndex = index
+        }
+    }
+
+    fun setListModeSelected(mode: ListSelectionMode) {
+        if (optListMode.selected != mode) {
+            optListMode.selected = mode
         }
     }
 
@@ -159,6 +173,8 @@ class GeneralPanel : SettingsPanel() {
 
         langModel.addAll(languages.map { it.name })
         cmbLang.addActionListener { onLangChanged?.invoke(cmbLang.selectedIndex) }
+        cmbUiScale.addActionListener { onUiScaleChanged?.invoke(cmbUiScale.selectedIndex) }
+        optListMode.onChange = { onListModeChanged?.invoke(optListMode.selected) }
 
         add(
             settingsSection(

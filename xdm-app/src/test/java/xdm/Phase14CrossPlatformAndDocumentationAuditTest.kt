@@ -11,6 +11,7 @@ import xdm.app.OS
 import xdm.app.skins.SkinValidatorCli
 import xdm.app.ui.screens.settings.AdvancedConfigPanel
 import xdm.app.utils.WaylandToolkit
+import xdm.app.utils.detectOS
 import java.io.File
 import java.io.FileInputStream
 import java.lang.reflect.Proxy
@@ -95,31 +96,33 @@ class Phase14CrossPlatformAndDocumentationAuditTest {
         }
 
         // 3. UI control states on the current platform (Windows)
-        runOnEdt {
-            val panel = AdvancedConfigPanel()
-            panel.load()
+        if (detectOS() == OS.Windows) {
+            runOnEdt {
+                val panel = AdvancedConfigPanel()
+                panel.load()
 
-            // Wayland control should be disabled on Windows with descriptive tooltip
-            assertFalse(panel.tglWayland.isEnabled, "Wayland toggle must be disabled on Windows")
-            assertEquals(
-                "Native Wayland is only available on Linux desktop systems.",
-                panel.tglWayland.toolTipText
-            )
+                // Wayland control should be disabled on Windows with descriptive tooltip
+                assertFalse(panel.tglWayland.isEnabled, "Wayland toggle must be disabled on Windows")
+                assertEquals(
+                    "Native Wayland is only available on Linux desktop systems.",
+                    panel.tglWayland.toolTipText
+                )
 
-            // Swing file chooser override should be disabled on Windows
-            assertFalse(panel.tglSwingChooser.isEnabled, "Swing file chooser toggle must be disabled on Windows")
-            assertTrue(
-                panel.tglSwingChooser.toolTipText!!.contains("only applicable on Linux"),
-                "Chooser tooltip must document Linux-only applicability"
-            )
+                // Swing file chooser override should be disabled on Windows
+                assertFalse(panel.tglSwingChooser.isEnabled, "Swing file chooser toggle must be disabled on Windows")
+                assertTrue(
+                    panel.tglSwingChooser.toolTipText!!.contains("only applicable on Linux"),
+                    "Chooser tooltip must document Linux-only applicability"
+                )
 
-            // Configuration persistence test: disabled controls must not erase user config values
-            AppContext.config.nativeWayland = true
-            AppContext.config.swingFileChooser = true
-            panel.load()
-            panel.save()
-            assertTrue(AppContext.config.nativeWayland, "nativeWayland must be preserved when disabled")
-            assertTrue(AppContext.config.swingFileChooser, "swingFileChooser must be preserved when disabled")
+                // Configuration persistence test: disabled controls must not erase user config values
+                AppContext.config.nativeWayland = true
+                AppContext.config.swingFileChooser = true
+                panel.load()
+                panel.save()
+                assertTrue(AppContext.config.nativeWayland, "nativeWayland must be preserved when disabled")
+                assertTrue(AppContext.config.swingFileChooser, "swingFileChooser must be preserved when disabled")
+            }
         }
 
         // 4. Wayland session detection with explicit X11 override

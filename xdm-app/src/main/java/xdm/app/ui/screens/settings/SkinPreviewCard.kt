@@ -54,14 +54,18 @@ class SkinPreviewCard(private var skin: Skin = SkinManager.currentSkin) : JCompo
             val cardBorder = (if (isDark) winCfg?.frameBorderDark else winCfg?.frameBorderLight)
                 ?.let { ThemeManager.parseHexColor(it) }
                 ?: if (isDark) Color(0x2D, 0x31, 0x39) else Color(0xD8, 0xDC, 0xE2)
+            val cardShape = RoundRectangle2D.Float(0f, 0f, w.toFloat() - 1, h.toFloat() - 1, arc.toFloat(), arc.toFloat())
             g2.color = cardBg
-            g2.fill(RoundRectangle2D.Float(0f, 0f, w.toFloat() - 1, h.toFloat() - 1, arc.toFloat(), arc.toFloat()))
+            g2.fill(cardShape)
+            val prevClip = g2.clip
+            g2.clip(cardShape)
             skin.paintWallpaper(g2, w, h, isDark)
+            g2.clip = prevClip
             g2.color = cardBorder
             if (outerStroke > 1) {
                 g2.stroke = BasicStroke(outerStroke.toFloat())
             }
-            g2.draw(RoundRectangle2D.Float(0f, 0f, w.toFloat() - 1, h.toFloat() - 1, arc.toFloat(), arc.toFloat()))
+            g2.draw(cardShape)
             g2.stroke = BasicStroke(1f)
 
             // Window Header (Chrome)

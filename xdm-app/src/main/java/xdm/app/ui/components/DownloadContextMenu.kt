@@ -1,6 +1,7 @@
 package xdm.app.ui.components
 
 import xdm.app.AppContext
+import xdm.app.I8N.text
 import xdm.app.utils.FontIcon
 import xdm.app.utils.RemixIcon
 import xdm.app.utils.px
@@ -63,6 +64,29 @@ object DownloadContextMenu {
             })
         }
 
+        val queuedIds = if (AppContext.hasDownloader) {
+            selected.filter { it.status == RecordStatus.READY && AppContext.downloader.queuePosition(it.id) != null }.map { it.id }
+        } else emptyList()
+        if (queuedIds.isNotEmpty()) {
+            menu.addSeparator()
+            menu.add(JMenuItem(text("CTX_DOWNLOAD_NEXT")).apply {
+                name = "CTX_DOWNLOAD_NEXT"
+                addActionListener { AppContext.downloader.downloadNext(queuedIds) }
+            })
+            menu.add(JMenuItem(text("CTX_MOVE_QUEUE_UP")).apply {
+                name = "CTX_MOVE_QUEUE_UP"
+                addActionListener { AppContext.downloader.moveQueueUp(queuedIds) }
+            })
+            menu.add(JMenuItem(text("CTX_MOVE_QUEUE_DOWN")).apply {
+                name = "CTX_MOVE_QUEUE_DOWN"
+                addActionListener { AppContext.downloader.moveQueueDown(queuedIds) }
+            })
+            menu.add(JMenuItem(text("CTX_MOVE_QUEUE_END")).apply {
+                name = "CTX_MOVE_QUEUE_END"
+                addActionListener { AppContext.downloader.moveQueueToEnd(queuedIds) }
+            })
+        }
+
         if (selected.size == 1 && (first.status.isStopped || first.status == RecordStatus.FINISHED) &&
             first.downloadType != DownloadType.Torrent && first.downloadType != DownloadType.Batch
         ) {
@@ -98,6 +122,9 @@ object DownloadContextMenu {
             menu.add(JMenuItem("Copy URL", FontIcon(RemixIcon.FILE_COPY_LINE, 16.px)).apply {
                 addActionListener { AppMenuHandler.copyUrl(first) }
             })
+            menu.add(JMenuItem("Properties...", FontIcon(RemixIcon.SETTINGS_4_LINE, 16.px)).apply {
+                addActionListener { AppContext.app.showPropertiesWindow(first) }
+            })
             menu.addSeparator()
         }
 
@@ -119,14 +146,17 @@ object DownloadContextMenu {
         menu.add(catMenu)
 
         // Plugin actions
-        val infoList = selected.map { toDownloadInfo(it) }
+        val infoList = selected.map { xdm.app.plugins.PluginManager.toDownloadInfo(it) }
         val pluginActions = xdm.app.plugins.PluginManager.getContextMenuActions(infoList)
         if (pluginActions.isNotEmpty()) {
             menu.addSeparator()
             for (action in pluginActions) {
                 menu.add(JMenuItem(action.label).apply {
                     action.tooltip?.let { toolTipText = it }
-                    addActionListener { action.handler.accept(infoList) }
+                    addActionListener {
+                        runCatching { action.handler.accept(infoList) }
+                            .onFailure { xdm.core.util.Logger.error("Plugin context menu action '${action.label}' failed", it) }
+                    }
                 })
             }
         }

@@ -55,14 +55,16 @@ public class ChecksumVerifierPlugin implements XdmPlugin, PostDownloadHook, Cont
         File file = new File(download.getDestinationPath());
         if (!file.exists() || !file.isFile()) return;
 
-        try {
+        context.executeAsync(() -> {
             String sha256 = calculateSha256(file);
             context.logInfo("Download completed: " + file.getName() + " [SHA-256: " + sha256 + "]");
             String prefix = sha256.length() >= 16 ? sha256.substring(0, 16) : sha256;
             context.showNotification("Checksum Verified", file.getName() + "\nSHA-256: " + prefix + "...", NotificationLevel.INFO);
-        } catch (Exception e) {
+            return sha256;
+        }).exceptionally(e -> {
             context.logError("Failed to calculate checksum for " + file.getName(), e);
-        }
+            return null;
+        });
     }
 
     @Override
@@ -80,12 +82,14 @@ public class ChecksumVerifierPlugin implements XdmPlugin, PostDownloadHook, Cont
                 for (DownloadInfo d : downloads) {
                     File file = new File(d.getDestinationPath());
                     if (file.exists() && file.isFile()) {
-                        try {
+                        context.executeAsync(() -> {
                             String sha = calculateSha256(file);
                             context.showNotification("SHA-256 Checksum", file.getName() + ":\n" + sha, NotificationLevel.INFO);
-                        } catch (Exception e) {
+                            return sha;
+                        }).exceptionally(e -> {
                             context.logError("Checksum calculation failed", e);
-                        }
+                            return null;
+                        });
                     }
                 }
             }

@@ -235,7 +235,7 @@ data class PluginCapabilityInfo(
         )
 
         fun forCapability(cap: String): PluginCapabilityInfo {
-            val normalized = cap.trim().uppercase()
+            val normalized = PluginCapability.parse(cap)?.name ?: cap.trim().uppercase()
             return CAPABILITIES_MAP[normalized] ?: PluginCapabilityInfo(
                 key = normalized,
                 displayName = normalized.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() },

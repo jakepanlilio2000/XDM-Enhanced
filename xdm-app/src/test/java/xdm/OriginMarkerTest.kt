@@ -108,4 +108,17 @@ class OriginMarkerTest {
         assertEquals("x", file.readText(), "file contents untouched")
         assertEquals(listOf("a.exe"), dir.list()!!.toList(), "no separate file created")
     }
+
+    @Test
+    @EnabledOnOs(OS.WINDOWS)
+    fun windows_keepsTheModifiedTime() {
+        val file = File(dir, "server-dated.bin").apply { writeText("payload") }
+        val serverTime = 1_700_000_000_000L
+        assertTrue(file.setLastModified(serverTime))
+        val before = file.lastModified()
+
+        assertTrue(OriginMarker.mark(file, DownloadSource("https://h/f", "https://r/")), "mark reported failure")
+
+        assertEquals(before, file.lastModified(), "writing Zone.Identifier must preserve the file's modified time")
+    }
 }

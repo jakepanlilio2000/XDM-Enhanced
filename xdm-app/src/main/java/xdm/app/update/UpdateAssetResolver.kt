@@ -40,74 +40,113 @@ object UpdateAssetResolver {
         }
     }
 
-    private fun resolveWindowsAsset(assets: List<GithubAsset>, isArm: Boolean): GithubAsset? {
-        val nonChecksum = assets.filterNot { isChecksumFile(it.name) }
+    private fun matchesArch(name: String, isArm: Boolean): Boolean {
+        val lower = name.lowercase()
+        val hasArm = lower.contains("arm64") || lower.contains("aarch64") || lower.contains("armhf")
+        val hasX64 = lower.contains("x64") || lower.contains("x86_64") || lower.contains("amd64") || lower.contains("win64")
+        return when {
+            isArm -> hasArm || !hasX64
+            else -> hasX64 || !hasArm
+        }
+    }
 
-        // Prefer arm64 setup if on arm, or x64/x86 setup
-        if (isArm) {
-            nonChecksum.firstOrNull { it.name.contains("arm64", ignoreCase = true) && it.name.endsWith(".exe", ignoreCase = true) }?.let { return it }
+    private fun isExtensionArchive(name: String): Boolean =
+        name.contains("extension-", ignoreCase = true)
+
+    private fun resolveWindowsAsset(assets: List<GithubAsset>, isArm: Boolean): GithubAsset? {
+        val nonChecksum = assets.filterNot { isChecksumFile(it.name) || isExtensionArchive(it.name) }
+        val archMatched = nonChecksum.filter { matchesArch(it.name, isArm) }
+
+        fun pick(list: List<GithubAsset>): GithubAsset? {
+            // 1. Setup executable (e.g. XDM-Enhanced-Setup-v1.0.0-beta.3-win-x64.exe)
+            list.firstOrNull {
+                it.name.contains("setup", ignoreCase = true) && it.name.endsWith(".exe", ignoreCase = true)
+            }?.let { return it }
+
+            // 2. Any executable (.exe)
+            list.firstOrNull { it.name.endsWith(".exe", ignoreCase = true) }?.let { return it }
+
+            // 3. MSI installer (.msi)
+            list.firstOrNull { it.name.endsWith(".msi", ignoreCase = true) }?.let { return it }
+
+            // 4. Windows zip archive (must match OS token)
+            list.firstOrNull {
+                it.name.contains("win", ignoreCase = true) && it.name.endsWith(".zip", ignoreCase = true)
+            }?.let { return it }
+
+            return null
         }
 
-        // 1. Setup executable (e.g. XDM-Enhanced-Setup-v1.0.0-beta.3-win-x64.exe)
-        nonChecksum.firstOrNull {
-            it.name.contains("setup", ignoreCase = true) && it.name.endsWith(".exe", ignoreCase = true)
-        }?.let { return it }
-
-        // 2. Any executable (.exe)
-        nonChecksum.firstOrNull {
-            it.name.endsWith(".exe", ignoreCase = true)
-        }?.let { return it }
-
-        // 3. MSI installer (.msi)
-        nonChecksum.firstOrNull {
-            it.name.endsWith(".msi", ignoreCase = true)
-        }?.let { return it }
-
-        // 4. Windows zip archive
-        nonChecksum.firstOrNull {
-            it.name.contains("win", ignoreCase = true) && it.name.endsWith(".zip", ignoreCase = true)
-        }?.let { return it }
-
-        return nonChecksum.firstOrNull { it.name.endsWith(".zip", ignoreCase = true) }
+        // Prefer exact arch token first, then arch-neutral/compatible, then no cross-arch fallback
+        val exactArch = archMatched.filter {
+            val lower = it.name.lowercase()
+            if (isArm) lower.contains("arm64") || lower.contains("aarch64")
+            else lower.contains("x64") || lower.contains("x86_64") || lower.contains("amd64") || lower.contains("win64")
+        }
+        return pick(exactArch) ?: pick(archMatched)
     }
 
     private fun resolveLinuxAsset(assets: List<GithubAsset>, isArm: Boolean): GithubAsset? {
-        val nonChecksum = assets.filterNot { isChecksumFile(it.name) }
+        val nonChecksum = assets.filterNot { isChecksumFile(it.name) || isExtensionArchive(it.name) }
+        val archMatched = nonChecksum.filter { matchesArch(it.name, isArm) }
 
-        // 1. AppImage
-        nonChecksum.firstOrNull { it.name.endsWith(".AppImage", ignoreCase = true) }?.let { return it }
+        fun pick(list: List<GithubAsset>): GithubAsset? {
+            // 1. AppImage
+            list.firstOrNull { it.name.endsWith(".AppImage", ignoreCase = true) }?.let { return it }
 
-        // 2. Deb package
-        nonChecksum.firstOrNull { it.name.endsWith(".deb", ignoreCase = true) }?.let { return it }
+            // 2. Deb package
+            list.firstOrNull { it.name.endsWith(".deb", ignoreCase = true) }?.let { return it }
 
-        // 3. RPM package
-        nonChecksum.firstOrNull { it.name.endsWith(".rpm", ignoreCase = true) }?.let { return it }
+            // 3. RPM package
+            list.firstOrNull { it.name.endsWith(".rpm", ignoreCase = true) }?.let { return it }
 
-        // 4. Tar.xz / Tar.gz
-        nonChecksum.firstOrNull {
-            it.name.endsWith(".tar.xz", ignoreCase = true) || it.name.endsWith(".tar.gz", ignoreCase = true)
-        }?.let { return it }
+            // 4. Tar.xz / Tar.gz
+            list.firstOrNull {
+                it.name.endsWith(".tar.xz", ignoreCase = true) || it.name.endsWith(".tar.gz", ignoreCase = true)
+            }?.let { return it }
 
-        return nonChecksum.firstOrNull { it.name.endsWith(".zip", ignoreCase = true) }
+            // 5. Linux zip archive (must match OS token)
+            list.firstOrNull {
+                it.name.contains("linux", ignoreCase = true) && it.name.endsWith(".zip", ignoreCase = true)
+            }?.let { return it }
+
+            return null
+        }
+
+        val exactArch = archMatched.filter {
+            val lower = it.name.lowercase()
+            if (isArm) lower.contains("arm64") || lower.contains("aarch64") || lower.contains("armhf")
+            else lower.contains("x64") || lower.contains("x86_64") || lower.contains("amd64")
+        }
+        return pick(exactArch) ?: pick(archMatched)
     }
 
     private fun resolveMacAsset(assets: List<GithubAsset>, isArm: Boolean): GithubAsset? {
-        val nonChecksum = assets.filterNot { isChecksumFile(it.name) }
+        val nonChecksum = assets.filterNot { isChecksumFile(it.name) || isExtensionArchive(it.name) }
+        val archMatched = nonChecksum.filter { matchesArch(it.name, isArm) }
 
-        if (isArm) {
-            nonChecksum.firstOrNull {
-                (it.name.contains("arm64", ignoreCase = true) || it.name.contains("aarch64", ignoreCase = true)) &&
-                        it.name.endsWith(".dmg", ignoreCase = true)
+        fun pick(list: List<GithubAsset>): GithubAsset? {
+            // 1. DMG
+            list.firstOrNull { it.name.endsWith(".dmg", ignoreCase = true) }?.let { return it }
+
+            // 2. PKG
+            list.firstOrNull { it.name.endsWith(".pkg", ignoreCase = true) }?.let { return it }
+
+            // 3. macOS zip archive (must match OS token)
+            list.firstOrNull {
+                val lower = it.name.lowercase()
+                (lower.contains("mac") || lower.contains("darwin") || lower.contains("osx")) && lower.endsWith(".zip")
             }?.let { return it }
+
+            return null
         }
 
-        // 1. DMG
-        nonChecksum.firstOrNull { it.name.endsWith(".dmg", ignoreCase = true) }?.let { return it }
-
-        // 2. PKG
-        nonChecksum.firstOrNull { it.name.endsWith(".pkg", ignoreCase = true) }?.let { return it }
-
-        return nonChecksum.firstOrNull { it.name.endsWith(".zip", ignoreCase = true) }
+        val exactArch = archMatched.filter {
+            val lower = it.name.lowercase()
+            if (isArm) lower.contains("arm64") || lower.contains("aarch64")
+            else lower.contains("x64") || lower.contains("x86_64") || lower.contains("amd64")
+        }
+        return pick(exactArch) ?: pick(archMatched)
     }
 
     private fun isChecksumFile(name: String): Boolean {

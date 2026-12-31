@@ -15,7 +15,9 @@ import java.io.File;
 public class YtDlpSettingsPanel implements SettingsPanelContributor {
 
     private final YtDlpConfig config;
+    private PluginContext context;
     private JTextField txtExecutable;
+    private JButton btnTest;
     private JComboBox<String> cmbFormat;
     private JCheckBox chkExtractAudio;
     private JTextField txtOutputDir;
@@ -33,6 +35,7 @@ public class YtDlpSettingsPanel implements SettingsPanelContributor {
 
     @Override
     public JComponent createPanel(PluginContext context) {
+        this.context = context;
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBorder(new EmptyBorder(12, 16, 12, 16));
@@ -58,7 +61,7 @@ public class YtDlpSettingsPanel implements SettingsPanelContributor {
         execRow.setAlignmentX(Component.LEFT_ALIGNMENT);
         txtExecutable = new JTextField(config.getExecutablePath());
         JButton btnBrowseExec = new JButton("Browse...");
-        JButton btnTest = new JButton("Test");
+        btnTest = new JButton("Test");
 
         btnBrowseExec.addActionListener(e -> {
             JFileChooser chooser = new JFileChooser();
@@ -157,14 +160,46 @@ public class YtDlpSettingsPanel implements SettingsPanelContributor {
     }
 
     private void testExecutable() {
-        String path = txtExecutable.getText();
-        YtDlpExecutableValidator.ValidationResult result = YtDlpExecutableValidator.validate(path);
-        if (result.isValid()) {
-            lblStatus.setText("Valid: " + result.getVersion());
-            lblStatus.setForeground(new Color(0x2E, 0x7D, 0x32)); // Dark green
+        final String path = txtExecutable.getText();
+        lblStatus.setText("Validating yt-dlp executable...");
+        lblStatus.setForeground(Color.GRAY);
+        if (btnTest != null) btnTest.setEnabled(false);
+
+        final Runnable applyUi = () -> {
+            if (btnTest != null) btnTest.setEnabled(true);
+        };
+
+        if (context != null) {
+            context.executeAsync(() -> YtDlpExecutableValidator.validate(path))
+                    .whenComplete((result, err) -> SwingUtilities.invokeLater(() -> {
+                        applyUi.run();
+                        if (err != null) {
+                            lblStatus.setText("Error: " + err.getMessage());
+                            lblStatus.setForeground(new Color(0xD3, 0x2F, 0x2F));
+                        } else if (result.isValid()) {
+                            lblStatus.setText("Valid: " + result.getVersion());
+                            lblStatus.setForeground(new Color(0x2E, 0x7D, 0x32));
+                        } else {
+                            lblStatus.setText("Error: " + result.getErrorMessage());
+                            lblStatus.setForeground(new Color(0xD3, 0x2F, 0x2F));
+                        }
+                    }));
         } else {
-            lblStatus.setText("Error: " + result.getErrorMessage());
-            lblStatus.setForeground(new Color(0xD3, 0x2F, 0x2F)); // Red
+            Thread t = new Thread(() -> {
+                YtDlpExecutableValidator.ValidationResult result = YtDlpExecutableValidator.validate(path);
+                SwingUtilities.invokeLater(() -> {
+                    applyUi.run();
+                    if (result.isValid()) {
+                        lblStatus.setText("Valid: " + result.getVersion());
+                        lblStatus.setForeground(new Color(0x2E, 0x7D, 0x32));
+                    } else {
+                        lblStatus.setText("Error: " + result.getErrorMessage());
+                        lblStatus.setForeground(new Color(0xD3, 0x2F, 0x2F));
+                    }
+                });
+            }, "YtDlpSettings-Validate");
+            t.setDaemon(true);
+            t.start();
         }
     }
 

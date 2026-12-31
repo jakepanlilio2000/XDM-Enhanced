@@ -77,22 +77,44 @@ object SkinPackageValidator {
                         errors.add("Archive entry '$name' exceeds maximum size of $MAX_ENTRY_BYTES bytes.")
                     }
 
-                    totalBytes += entry.size.coerceAtLeast(0)
-                    if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
-                        errors.add("Total uncompressed size exceeds maximum limit of $MAX_UNCOMPRESSED_BYTES bytes.")
-                        return ValidationResult(false, errors)
-                    }
-
                     if (!entry.isDirectory) {
                         val norm = name.trim().trimStart('/', '\\').replace('\\', '/')
                         entryNames.add(norm)
                         val ext = name.substringAfterLast('.', "").lowercase()
                         if (DISALLOWED_EXTENSIONS.contains(ext)) {
-                            errors.add("Security violation: executable or script file detected in archive: '$name'")
+                            errors.add("Security violation: archive contains disallowed executable or script file: '$name'")
+                            continue
                         }
-                        if (name == "skin.json") {
+                        if (!ALLOWED_EXTENSIONS.contains(ext)) {
+                            errors.add("Security violation: disallowed file extension in archive: '$name'")
+                            continue
+                        }
+
+                        // Measure actual decompressed bytes to defend against spoofed/unknown zip entry sizes
+                        var entryBytes = 0L
+                        val buf = ByteArray(8192)
+                        val captureManifest = (name == "skin.json")
+                        val manifestOut = if (captureManifest) java.io.ByteArrayOutputStream() else null
+                        zip.getInputStream(entry).use { input ->
+                            while (true) {
+                                val read = input.read(buf)
+                                if (read == -1) break
+                                entryBytes += read
+                                totalBytes += read
+                                if (entryBytes > MAX_ENTRY_BYTES) {
+                                    errors.add("Archive entry '$name' exceeds maximum decompressed size of $MAX_ENTRY_BYTES bytes.")
+                                    return ValidationResult(false, errors)
+                                }
+                                if (totalBytes > MAX_UNCOMPRESSED_BYTES) {
+                                    errors.add("Total uncompressed size exceeds maximum limit of $MAX_UNCOMPRESSED_BYTES bytes.")
+                                    return ValidationResult(false, errors)
+                                }
+                                manifestOut?.write(buf, 0, read)
+                            }
+                        }
+                        if (captureManifest && manifestOut != null) {
                             hasManifest = true
-                            rawManifestBytes = zip.getInputStream(entry).use { it.readBytes() }
+                            rawManifestBytes = manifestOut.toByteArray()
                         }
                     }
                 }
@@ -284,9 +306,12 @@ object SkinPackageValidator {
             }
             listOfNotNull(
                 r.background?.let { "background" to it },
+                r.backgroundLight?.let { "backgroundLight" to it },
                 r.foreground?.let { "foreground" to it },
+                r.foregroundLight?.let { "foregroundLight" to it },
                 r.mutedForeground?.let { "mutedForeground" to it },
                 r.border?.let { "border" to it },
+                r.borderColorLight?.let { "borderColorLight" to it },
                 r.selectionBackground?.let { "selectionBackground" to it },
                 r.selectionForeground?.let { "selectionForeground" to it },
                 r.hoverBackground?.let { "hoverBackground" to it }
@@ -301,9 +326,14 @@ object SkinPackageValidator {
         if (archiveEntries != null || (skinRoot != null && skinRoot.isDirectory)) {
             fun checkAssetFile(relPath: String?, description: String) {
                 if (relPath.isNullOrBlank()) return
-                val norm = relPath.trim().trimStart('/', '\\').replace('\\', '/')
+                val raw = relPath.trim()
+                if (raw.contains("..") || raw.startsWith("/") || raw.startsWith("\\") || raw.contains(":")) {
+                    errors.add("Security violation: unsafe path in declared $description '$relPath'.")
+                    return
+                }
+                val norm = raw.replace('\\', '/')
                 val ext = norm.substringAfterLast('.', "").lowercase()
-                if (DISALLOWED_EXTENSIONS.contains(ext)) {
+                if (DISALLOWED_EXTENSIONS.contains(ext) || !ALLOWED_EXTENSIONS.contains(ext)) {
                     errors.add("Security violation: declared $description '$relPath' has disallowed extension.")
                     return
                 }
@@ -312,7 +342,11 @@ object SkinPackageValidator {
                         errors.add("Declared $description file not found: '$relPath'")
                     }
                 } else if (skinRoot != null && skinRoot.isDirectory) {
-                    val file = File(skinRoot, norm)
+                    val file = File(skinRoot, norm).canonicalFile
+                    if (!file.toPath().startsWith(skinRoot.canonicalFile.toPath())) {
+                        errors.add("Security violation: declared $description '$relPath' escapes skin directory.")
+                        return
+                    }
                     if (!file.exists() || !file.isFile) {
                         errors.add("Declared $description file not found: '$relPath'")
                     }

@@ -203,6 +203,10 @@ class SettingsWindow : JFrame() {
 
         languagePanel.onLangChanged = { idx -> generalPanel.setLangSelectedIndex(idx) }
         generalPanel.onLangChanged = { idx -> languagePanel.setLangSelectedIndex(idx) }
+        generalPanel.onUiScaleChanged = { idx -> appearancePanel.setUiScaleSelectedIndex(idx) }
+        appearancePanel.onUiScaleChanged = { idx -> generalPanel.setUiScaleSelectedIndex(idx) }
+        generalPanel.onListModeChanged = { mode -> appearancePanel.setListModeSelected(mode) }
+        appearancePanel.onListModeChanged = { mode -> generalPanel.setListModeSelected(mode) }
 
         addWindowListener(object : WindowAdapter() {
             // Every page opens at its top. Layout passes run around the first show (wrapping text
@@ -246,6 +250,9 @@ class SettingsWindow : JFrame() {
         loaded = ConfigSnapshot.of(config)
         if (config.lang != oldLang) {
             I8N.loadTexts(config.lang)
+        }
+        if (config.skinId.isNotBlank() && config.skinId != xdm.app.skins.SkinManager.currentSkin.id) {
+            xdm.app.skins.SkinManager.applySkin(config.skinId, saveConfig = false)
         }
         TorrentUiBridge.applyTorrentConfig()
         // The browser-monitor panel writes the three fields the extension gates capture on -

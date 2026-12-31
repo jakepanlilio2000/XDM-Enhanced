@@ -514,7 +514,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
             )
         ) {
             JOptionPane.YES_OPTION -> scheduleDownload()
-            JOptionPane.NO_OPTION -> addDownload(now = false)
+            JOptionPane.NO_OPTION -> if (createDownload(now = false) != null) dispose()
             else -> Unit
         }
     }
@@ -527,7 +527,11 @@ class NewDownloadWindow : JDialog(null as Window?) {
         val id = createDownload(now = false) ?: return
         val scheduled = ScheduleWindow(this, id).showDialog()
         if (!scheduled) {
-            AppContext.downloader.deleteDownload(id, false)
+            if (AppContext.db.getById(id)?.downloadType == DownloadType.Plugin) {
+                xdm.app.plugins.PluginDownloadBridge.deleteTask(id, false)
+            } else {
+                AppContext.downloader.deleteDownload(id, false)
+            }
             return
         }
         dispose()
@@ -579,7 +583,13 @@ class NewDownloadWindow : JDialog(null as Window?) {
                 cookieMap.ifEmpty { null },
                 null
             )
-            val pluginTask = provider.createDownloadTask(req)
+            val pluginTask = try {
+                provider.createDownloadTask(req)
+            } catch (t: Throwable) {
+                Logger.error("Plugin provider '${loadedPlugin.manifest.id}' failed to create download task", t)
+                MessageBox.show(this, null, t.message ?: "Plugin failed to start download.")
+                return null
+            }
             if (pluginTask != null) {
                 val taskId = xdm.app.plugins.PluginDownloadBridge.registerPluginTask(
                     loadedPlugin,

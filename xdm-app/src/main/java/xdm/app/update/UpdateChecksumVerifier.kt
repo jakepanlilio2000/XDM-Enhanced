@@ -9,6 +9,7 @@ sealed class ChecksumResult {
     data class Mismatch(val expected: String, val actual: String) : ChecksumResult()
     data class SizeMismatch(val expected: Long, val actual: Long) : ChecksumResult()
     data class HashNotFoundInSums(val actualHash: String) : ChecksumResult()
+    data class Unverified(val sha256: String, val reason: String) : ChecksumResult()
     data class Error(val message: String, val cause: Throwable? = null) : ChecksumResult()
 }
 
@@ -80,9 +81,9 @@ object UpdateChecksumVerifier {
             return ChecksumResult.Error("Failed to calculate SHA-256: ${e.message}", e)
         }
 
-        // 3. If no checksums content provided, size verification is sufficient
+        // 3. If no checksums content provided, mark result as unverified
         if (sha256SumsContent.isNullOrBlank()) {
-            return ChecksumResult.Valid(actualHash)
+            return ChecksumResult.Unverified(actualHash, "No SHA-256 checksum file provided")
         }
 
         // 4. Parse checksums and match

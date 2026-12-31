@@ -10,11 +10,17 @@ import java.io.BufferedReader;
 import java.io.File;
 import java.io.InputStreamReader;
 import java.net.URI;
+import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -38,6 +44,8 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
     private Process process = null;
     private Thread workerThread = null;
     private final AtomicBoolean isCancelled = new AtomicBoolean(false);
+    private final AtomicBoolean isPaused = new AtomicBoolean(false);
+    private final AtomicBoolean timedOut = new AtomicBoolean(false);
 
     public YtDlpDownloadTask(PluginContext context, YtDlpConfig config, PluginDownloadRequest request) {
         this.context = context;
@@ -51,6 +59,8 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
 
         state = TaskState.DOWNLOADING;
         isCancelled.set(false);
+        isPaused.set(false);
+        timedOut.set(false);
 
         workerThread = new Thread(this::runProcess, "YtDlpTask-" + System.currentTimeMillis());
         workerThread.setDaemon(true);
@@ -118,24 +128,55 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
 
         ProcessBuilder pb = new ProcessBuilder(command);
         pb.redirectErrorStream(true);
+        applyProxyEnvironment(pb.environment(), proxyRes);
+
+        int timeoutSeconds = Math.max(30, config.getTimeoutSeconds());
+        ScheduledExecutorService timeoutExecutor = Executors.newSingleThreadScheduledExecutor(r -> {
+            Thread t = new Thread(r, "YtDlpTimeout");
+            t.setDaemon(true);
+            return t;
+        });
+        ScheduledFuture<?> timeoutTask = null;
 
         try {
             process = pb.start();
+            final Process startedProc = process;
+            timeoutTask = timeoutExecutor.schedule(() -> {
+                if (startedProc.isAlive() && !isCancelled.get() && !isPaused.get()) {
+                    timedOut.set(true);
+                    startedProc.destroy();
+                    try {
+                        if (!startedProc.waitFor(2, TimeUnit.SECONDS)) {
+                            startedProc.destroyForcibly();
+                        }
+                    } catch (InterruptedException ignored) {
+                        startedProc.destroyForcibly();
+                    }
+                }
+            }, timeoutSeconds, TimeUnit.SECONDS);
 
             try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
                 String line;
                 while ((line = reader.readLine()) != null) {
-                    if (isCancelled.get()) break;
+                    if (isCancelled.get() || isPaused.get() || timedOut.get()) break;
                     parseOutputLine(line.trim(), targetDir);
                 }
             }
 
             int exitCode = process.waitFor();
 
-            if (isCancelled.get()) {
+            if (isPaused.get()) {
+                state = TaskState.PAUSED;
+                notifyProgress("Paused by user.");
+            } else if (isCancelled.get()) {
                 state = TaskState.CANCELED;
                 errorMessage = "Download canceled by user.";
                 notifyProgress("Download canceled.");
+            } else if (timedOut.get()) {
+                state = TaskState.FAILED;
+                errorMessage = "yt-dlp timed out after " + timeoutSeconds + " seconds.";
+                notifyProgress("Download failed: " + errorMessage);
+                context.logError("yt-dlp timeout: " + errorMessage, null);
             } else if (exitCode == 0) {
                 state = TaskState.FINISHED;
                 downloadedBytes = totalBytes > 0 ? totalBytes : downloadedBytes;
@@ -152,14 +193,27 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
                 context.logError("yt-dlp error: " + errorMessage, null);
             }
         } catch (InterruptedException e) {
-            state = TaskState.CANCELED;
-            errorMessage = "Operation interrupted.";
-            notifyProgress("Download canceled.");
+            if (isPaused.get()) {
+                state = TaskState.PAUSED;
+                notifyProgress("Paused by user.");
+            } else {
+                state = TaskState.CANCELED;
+                errorMessage = "Operation interrupted.";
+                notifyProgress("Download canceled.");
+            }
         } catch (Exception e) {
-            if (isCancelled.get()) {
+            if (isPaused.get()) {
+                state = TaskState.PAUSED;
+                notifyProgress("Paused by user.");
+            } else if (isCancelled.get()) {
                 state = TaskState.CANCELED;
                 errorMessage = "Download canceled by user.";
                 notifyProgress("Download canceled.");
+            } else if (timedOut.get()) {
+                state = TaskState.FAILED;
+                errorMessage = "yt-dlp timed out after " + timeoutSeconds + " seconds.";
+                notifyProgress("Download failed: " + errorMessage);
+                context.logError("yt-dlp timeout: " + errorMessage, null);
             } else {
                 state = TaskState.FAILED;
                 errorMessage = "Failed to start yt-dlp: " + e.getMessage();
@@ -167,6 +221,10 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
                 context.logError("Process execution error: " + errorMessage, e);
             }
         } finally {
+            if (timeoutTask != null) {
+                timeoutTask.cancel(false);
+            }
+            timeoutExecutor.shutdownNow();
             cleanupProcess();
         }
     }
@@ -187,27 +245,7 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
         cmd.add("--no-colors");
         cmd.add("--no-playlist");
 
-        // Proxy routing support
-        if (proxyRes != null && proxyRes.getHost() != null && proxyRes.getPort() > 0) {
-            String scheme = "http";
-            if (proxyRes.getType() == xdm.plugin.api.network.ProxyResolution.Type.SOCKS5) {
-                scheme = "socks5";
-            } else if (proxyRes.getType() == xdm.plugin.api.network.ProxyResolution.Type.SOCKS4) {
-                scheme = "socks4";
-            }
-            StringBuilder proxyUrl = new StringBuilder();
-            proxyUrl.append(scheme).append("://");
-            if (proxyRes.getUsername() != null && !proxyRes.getUsername().isEmpty()) {
-                proxyUrl.append(proxyRes.getUsername());
-                if (proxyRes.getPassword() != null && !proxyRes.getPassword().isEmpty()) {
-                    proxyUrl.append(":").append(proxyRes.getPassword());
-                }
-                proxyUrl.append("@");
-            }
-            proxyUrl.append(proxyRes.getHost()).append(":").append(proxyRes.getPort());
-            cmd.add("--proxy");
-            cmd.add(proxyUrl.toString());
-        }
+        // Proxy settings are passed via environment variables (HTTP_PROXY/HTTPS_PROXY) to avoid exposing credentials in argv.
 
         // Format selection with whitelist validation against argument injection
         String format = config.getFormatPreference();
@@ -238,7 +276,7 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
         String fn = request.getFileName();
         String template;
         if (fn != null && !fn.trim().isEmpty() && !fn.equalsIgnoreCase("watch") && !fn.endsWith(".html") && !fn.endsWith(".htm") && fn.contains(".")) {
-            template = fn.trim();
+            template = sanitizeOutputFilename(fn.trim());
         } else {
             template = "%(title)s.%(ext)s";
         }
@@ -254,6 +292,60 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
         cmd.add(request.getUrl());
 
         return cmd;
+    }
+
+    private static String sanitizeOutputFilename(String rawName) {
+        String normalized = rawName.replace('\\', '/');
+        int lastSlash = normalized.lastIndexOf('/');
+        String leaf = lastSlash >= 0 ? normalized.substring(lastSlash + 1) : normalized;
+        leaf = leaf.replace("..", "").replace("%", "%%").trim();
+        if (leaf.isEmpty() || leaf.equals(".")) {
+            return "%(title)s.%(ext)s";
+        }
+        return leaf;
+    }
+
+    private static void applyProxyEnvironment(Map<String, String> env, xdm.plugin.api.network.ProxyResolution proxyRes) {
+        if (proxyRes == null || proxyRes.getHost() == null || proxyRes.getPort() <= 0) {
+            return;
+        }
+        if (proxyRes.getType() == xdm.plugin.api.network.ProxyResolution.Type.DIRECT
+                || proxyRes.getType() == xdm.plugin.api.network.ProxyResolution.Type.SYSTEM_DEFAULT) {
+            return;
+        }
+        String scheme = "http";
+        if (proxyRes.getType() == xdm.plugin.api.network.ProxyResolution.Type.SOCKS5) {
+            scheme = "socks5";
+        } else if (proxyRes.getType() == xdm.plugin.api.network.ProxyResolution.Type.SOCKS4) {
+            scheme = "socks4";
+        }
+        StringBuilder proxyUrl = new StringBuilder();
+        proxyUrl.append(scheme).append("://");
+        if (proxyRes.getUsername() != null && !proxyRes.getUsername().isEmpty()) {
+            proxyUrl.append(urlEncode(proxyRes.getUsername()));
+            if (proxyRes.getPassword() != null && !proxyRes.getPassword().isEmpty()) {
+                proxyUrl.append(":").append(urlEncode(proxyRes.getPassword()));
+            }
+            proxyUrl.append("@");
+        }
+        proxyUrl.append(proxyRes.getHost()).append(":").append(proxyRes.getPort());
+        String value = proxyUrl.toString();
+        env.put("HTTP_PROXY", value);
+        env.put("HTTPS_PROXY", value);
+        env.put("http_proxy", value);
+        env.put("https_proxy", value);
+        if (scheme.startsWith("socks")) {
+            env.put("ALL_PROXY", value);
+            env.put("all_proxy", value);
+        }
+    }
+
+    private static String urlEncode(String value) {
+        try {
+            return URLEncoder.encode(value, "UTF-8").replace("+", "%20");
+        } catch (Exception e) {
+            return value;
+        }
     }
 
     /**
@@ -370,7 +462,7 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
     @Override
     public synchronized void pause() {
         if (state == TaskState.DOWNLOADING) {
-            isCancelled.set(true);
+            isPaused.set(true);
             state = TaskState.PAUSED;
             cleanupProcess();
             if (workerThread != null && workerThread.isAlive()) {
@@ -391,6 +483,7 @@ public class YtDlpDownloadTask implements PluginDownloadTask {
     public synchronized void cancel() {
         if (state == TaskState.FINISHED || state == TaskState.CANCELED) return;
 
+        isPaused.set(false);
         isCancelled.set(true);
         state = TaskState.CANCELED;
 

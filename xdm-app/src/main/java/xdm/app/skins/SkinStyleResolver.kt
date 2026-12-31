@@ -70,7 +70,8 @@ object SkinStyleResolver {
     fun resolveBackground(region: SkinRegion, isDark: Boolean = FlatLaf.isLafDark(), skin: Skin = SkinManager.currentSkin): Color? {
         if (isHighContrastActive()) return if (isDark) Color.BLACK else Color.WHITE
         val cfg = skin.getRegionConfig(region)
-        cfg?.background?.let { ThemeManager.parseHexColor(it) }?.let { return it }
+        val bgHex = if (!isDark) cfg?.backgroundLight ?: cfg?.background else cfg?.background
+        bgHex?.let { ThemeManager.parseHexColor(it) }?.let { return it }
 
         // Region-to-global fallback mappings
         return when (region) {
@@ -90,7 +91,8 @@ object SkinStyleResolver {
     fun resolveForeground(region: SkinRegion, isDark: Boolean = FlatLaf.isLafDark(), skin: Skin = SkinManager.currentSkin): Color? {
         if (isHighContrastActive()) return if (isDark) Color.WHITE else Color.BLACK
         val cfg = skin.getRegionConfig(region)
-        cfg?.foreground?.let { ThemeManager.parseHexColor(it) }?.let { return it }
+        val fgHex = if (!isDark) cfg?.foregroundLight ?: cfg?.foreground else cfg?.foreground
+        fgHex?.let { ThemeManager.parseHexColor(it) }?.let { return it }
 
         return when (region) {
             SkinRegion.SIDEBAR -> UIManager.getColor("XDM.sidebar.foreground") ?: UIManager.getColor("Label.foreground")
@@ -116,7 +118,8 @@ object SkinStyleResolver {
     fun resolveBorderColor(region: SkinRegion, isDark: Boolean = FlatLaf.isLafDark(), skin: Skin = SkinManager.currentSkin): Color? {
         if (isHighContrastActive()) return if (isDark) Color.WHITE else Color.BLACK
         val cfg = skin.getRegionConfig(region)
-        cfg?.border?.let { ThemeManager.parseHexColor(it) }?.let { return it }
+        val borderHex = if (!isDark) cfg?.borderColorLight ?: cfg?.border else cfg?.border
+        borderHex?.let { ThemeManager.parseHexColor(it) }?.let { return it }
 
         return when (region) {
             SkinRegion.SIDEBAR -> UIManager.getColor("XDM.sidebar.borderColor")

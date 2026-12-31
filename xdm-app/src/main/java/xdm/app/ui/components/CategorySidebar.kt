@@ -214,24 +214,41 @@ class CategorySidebar(
                 })
                 menu.addSeparator()
                 menu.add(JMenuItem("Open Scheduler...", FontIcon(RemixIcon.LIST_CHECK_2, 16.px)).apply {
-                    addActionListener { AppContext.app.showSchedulerWindow(0) }
+                    addActionListener {
+                        val stopped = (SwingUtilities.getWindowAncestor(this@CategorySidebar) as? xdm.app.ui.screens.AppWindow)
+                            ?.selectedDownloads?.firstOrNull { it.status.isStopped }
+                            ?: AppContext.db.filter { it.status.isStopped }.firstOrNull()
+                        if (stopped != null) {
+                            AppContext.app.showSchedulerWindow(stopped.id)
+                        } else {
+                            MessageBox.show(this@CategorySidebar, "Download Scheduler", "Select a stopped or paused download to schedule.")
+                        }
+                    }
                 })
             }
             else -> {
+                val categoryIds = AppContext.config.categories.map { it.id }.toSet()
                 val cat = if (data.isOther) OTHER_CATEGORY else data.categoryId?.let { id ->
                     AppContext.config.categories.firstOrNull { it.id == id }
+                }
+                val matchesCategory: (DbRecord) -> Boolean = { rec ->
+                    when {
+                        data.isOther -> rec.categoryId == null || rec.categoryId !in categoryIds
+                        cat == null -> true
+                        else -> rec.categoryId == cat.id
+                    }
                 }
                 menu.add(JMenuItem("Resume All in Category", FontIcon(RemixIcon.PLAY_CIRCLE_LINE, 16.px)).apply {
                     addActionListener {
                         AppContext.db.filter { rec ->
-                            (cat == null || rec.categoryId == cat.id) && rec.status.isStopped
+                            matchesCategory(rec) && rec.status.isStopped
                         }.forEach { AppMenuHandler.resumeDownload(it) }
                     }
                 })
                 menu.add(JMenuItem("Pause All in Category", FontIcon(RemixIcon.PAUSE_CIRCLE_LINE, 16.px)).apply {
                     addActionListener {
                         AppContext.db.filter { rec ->
-                            (cat == null || rec.categoryId == cat.id) && rec.status == RecordStatus.DOWNLOADING
+                            matchesCategory(rec) && rec.status == RecordStatus.DOWNLOADING
                         }.forEach { AppMenuHandler.pauseDownload(it) }
                     }
                 })

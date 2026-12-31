@@ -50,6 +50,9 @@ class SkinnedTitleBar(
     }
     private val btnMax = ChromeControlButton("maximize") {
         val maximized = (frame.extendedState and Frame.MAXIMIZED_BOTH) != 0
+        if (!maximized) {
+            SkinnedFrameChromeHelper.updateMaximizedBounds(frame)
+        }
         frame.extendedState = if (maximized) Frame.NORMAL else (frame.extendedState or Frame.MAXIMIZED_BOTH)
     }
     private val btnClose = ChromeControlButton("close") {
@@ -58,6 +61,7 @@ class SkinnedTitleBar(
 
     private var dragOffset: Point? = null
     private val statsTimer = Timer(500) { updateStats() }
+    private val windowStateListener = java.awt.event.WindowStateListener { updateMaximizeButton() }
 
     init {
         isOpaque = true
@@ -86,6 +90,12 @@ class SkinnedTitleBar(
         val dragAdapter = object : MouseAdapter() {
             override fun mousePressed(e: MouseEvent) {
                 if (SwingUtilities.isLeftMouseButton(e)) {
+                    if (frame.isUndecorated && (frame.extendedState and Frame.MAXIMIZED_BOTH) == 0 &&
+                        SkinnedFrameChromeHelper.hitTestResizeEdge(frame, e) != 0
+                    ) {
+                        dragOffset = null
+                        return
+                    }
                     dragOffset = e.locationOnScreen.let { pt ->
                         Point(pt.x - frame.x, pt.y - frame.y)
                     }
@@ -115,8 +125,26 @@ class SkinnedTitleBar(
         addMouseMotionListener(dragAdapter)
         lblTitle.addMouseListener(dragAdapter)
         lblTitle.addMouseMotionListener(dragAdapter)
+        frame.addWindowStateListener(windowStateListener)
+        updateMaximizeButton()
 
         updateFromSkin()
+    }
+
+    fun updateMaximizeButton() {
+        val maximized = (frame.extendedState and Frame.MAXIMIZED_BOTH) != 0
+        val newKind = if (maximized) "restore" else "maximize"
+        if (btnMax.kind != newKind) {
+            btnMax.kind = newKind
+            btnMax.toolTipText = if (maximized) "Restore" else "Maximize"
+            btnMax.customIcon = SkinManager.currentSkin.getWindowControlIcon(newKind, 12.px)
+            btnMax.repaint()
+        }
+    }
+
+    fun dispose() {
+        stopStatsTicker()
+        frame.removeWindowStateListener(windowStateListener)
     }
 
     fun toggleShade() {
@@ -144,22 +172,17 @@ class SkinnedTitleBar(
     fun updateStats() {
         val cfg = SkinManager.currentSkin.windowConfig ?: return
         if (!cfg.showStatsTicker) return
-        val records = AppContext.db.filter { true }
-        var active = 0
-        var speed = 0f
-        for (r in records) {
-            if (r.status == RecordStatus.DOWNLOADING || r.status == RecordStatus.READY || r.status == RecordStatus.ASSEMBLING) {
-                active++
-                if (r.status == RecordStatus.DOWNLOADING) speed += r.speed
-            }
-        }
-        val speedStr = if (speed > 0f) "${FormatHelper.formatSize(speed.toDouble())}/s" else "0 B/s"
-        tickerPanel.text = if (active > 0) {
-            "▶ $speedStr  •  $active ACT  •  ${records.size} TOT"
+        val metrics = AppContext.db.computeMetrics()
+        val speedStr = if (metrics.totalSpeed > 0f) "${FormatHelper.formatSize(metrics.totalSpeed.toDouble())}/s" else "0 B/s"
+        val newText = if (metrics.activeCount > 0) {
+            "▶ $speedStr  •  ${metrics.activeCount} ACT  •  ${metrics.totalCount} TOT"
         } else {
-            "■ IDLE  •  ${records.size} FILES"
+            "■ IDLE  •  ${metrics.totalCount} FILES"
         }
-        tickerPanel.repaint()
+        if (tickerPanel.text != newText) {
+            tickerPanel.text = newText
+            tickerPanel.repaint()
+        }
     }
 
     fun updateFromSkin() {
@@ -210,6 +233,7 @@ class SkinnedTitleBar(
         }
 
         val btnSize = Dimension(18.px, 16.px)
+        updateMaximizeButton()
         listOf(btnMin, btnShade, btnMax, btnClose).forEach { btn ->
             btn.preferredSize = btnSize
             btn.minimumSize = btnSize
@@ -316,7 +340,7 @@ class SkinnedTitleBar(
     }
 
     private inner class ChromeControlButton(
-        val kind: String,
+        var kind: String,
         val onClick: () -> Unit
     ) : JButton() {
         var styleName: String = "mac"
@@ -442,6 +466,10 @@ class SkinnedTitleBar(
                 "maximize" -> {
                     g2.drawRect(mx - 3, my - 3, 6, 6)
                 }
+                "restore" -> {
+                    g2.drawRect(mx - 1, my - 4, 5, 5)
+                    g2.drawRect(mx - 4, my - 1, 5, 5)
+                }
                 "shade" -> {
                     g2.drawLine(mx - 4, my - 2, mx + 4, my - 2)
                     g2.drawLine(mx - 4, my + 2, mx + 4, my + 2)
@@ -527,13 +555,138 @@ class SkinnedFrameBorder : AbstractBorder() {
 }
 
 /**
- * Configures undecorated frame state prior to display when a skin requests [SkinWindowConfig.hideNativeTitleBar].
+ * Configures undecorated frame state prior to display when a skin requests [SkinWindowConfig.hideNativeTitleBar],
+ * computes usable monitor maximize bounds, and installs 8-direction resize handling for undecorated frames.
  */
 object SkinnedFrameChromeHelper {
+    private const val DIR_NONE = 0
+    private const val DIR_N = 1
+    private const val DIR_S = 2
+    private const val DIR_W = 4
+    private const val DIR_E = 8
+
     fun configurePreDisplay(frame: JFrame, skin: Skin = SkinManager.currentSkin) {
         val cfg = skin.windowConfig ?: return
         if (cfg.customTitleBar && cfg.hideNativeTitleBar && !frame.isDisplayable) {
             runCatching { frame.isUndecorated = true }
+        }
+    }
+
+    fun updateMaximizedBounds(frame: JFrame) {
+        val gc = frame.graphicsConfiguration ?: return
+        val bounds = gc.bounds
+        val insets = Toolkit.getDefaultToolkit().getScreenInsets(gc)
+        frame.maximizedBounds = Rectangle(
+            bounds.x + insets.left,
+            bounds.y + insets.top,
+            (bounds.width - insets.left - insets.right).coerceAtLeast(100),
+            (bounds.height - insets.top - insets.bottom).coerceAtLeast(100)
+        )
+    }
+
+    fun hitTestResizeEdge(frame: JFrame, e: MouseEvent): Int {
+        val comp = e.component ?: return DIR_NONE
+        val pt = SwingUtilities.convertPoint(comp, e.point, frame)
+        val margin = maxOf(6.px, SkinManager.currentSkin.windowConfig?.frameBorderWidth?.px ?: 0)
+        val w = frame.width
+        val h = frame.height
+        var dir = DIR_NONE
+        if (pt.y <= margin) dir = dir or DIR_N
+        else if (pt.y >= h - margin) dir = dir or DIR_S
+        if (pt.x <= margin) dir = dir or DIR_W
+        else if (pt.x >= w - margin) dir = dir or DIR_E
+        return dir
+    }
+
+    private fun cursorForDirection(dir: Int): Int = when (dir) {
+        DIR_N or DIR_W -> Cursor.NW_RESIZE_CURSOR
+        DIR_N or DIR_E -> Cursor.NE_RESIZE_CURSOR
+        DIR_S or DIR_W -> Cursor.SW_RESIZE_CURSOR
+        DIR_S or DIR_E -> Cursor.SE_RESIZE_CURSOR
+        DIR_N -> Cursor.N_RESIZE_CURSOR
+        DIR_S -> Cursor.S_RESIZE_CURSOR
+        DIR_W -> Cursor.W_RESIZE_CURSOR
+        DIR_E -> Cursor.E_RESIZE_CURSOR
+        else -> Cursor.DEFAULT_CURSOR
+    }
+
+    fun installResizeSupport(frame: JFrame, vararg surfaces: Component) {
+        val adapter = object : MouseAdapter() {
+            private var activeDir = DIR_NONE
+            private var startScreen: Point? = null
+            private var startBounds: Rectangle? = null
+
+            override fun mouseMoved(e: MouseEvent) {
+                if (!frame.isUndecorated || (frame.extendedState and Frame.MAXIMIZED_BOTH) != 0) {
+                    e.component.cursor = Cursor.getDefaultCursor()
+                    return
+                }
+                val dir = hitTestResizeEdge(frame, e)
+                e.component.cursor = Cursor.getPredefinedCursor(cursorForDirection(dir))
+            }
+
+            override fun mouseExited(e: MouseEvent) {
+                if (activeDir == DIR_NONE) {
+                    e.component.cursor = Cursor.getDefaultCursor()
+                }
+            }
+
+            override fun mousePressed(e: MouseEvent) {
+                if (!SwingUtilities.isLeftMouseButton(e) || !frame.isUndecorated || (frame.extendedState and Frame.MAXIMIZED_BOTH) != 0) {
+                    return
+                }
+                val dir = hitTestResizeEdge(frame, e)
+                if (dir != DIR_NONE) {
+                    activeDir = dir
+                    startScreen = e.locationOnScreen
+                    startBounds = Rectangle(frame.bounds)
+                }
+            }
+
+            override fun mouseDragged(e: MouseEvent) {
+                val dir = activeDir
+                val start = startScreen ?: return
+                val orig = startBounds ?: return
+                if (dir == DIR_NONE) return
+                val cur = e.locationOnScreen
+                val dx = cur.x - start.x
+                val dy = cur.y - start.y
+                val minW = maxOf(frame.minimumSize.width, 320.px)
+                val minH = maxOf(frame.minimumSize.height, 200.px)
+
+                var x = orig.x
+                var y = orig.y
+                var w = orig.width
+                var h = orig.height
+
+                if ((dir and DIR_E) != 0) {
+                    w = (orig.width + dx).coerceAtLeast(minW)
+                }
+                if ((dir and DIR_S) != 0) {
+                    h = (orig.height + dy).coerceAtLeast(minH)
+                }
+                if ((dir and DIR_W) != 0) {
+                    val newW = (orig.width - dx).coerceAtLeast(minW)
+                    x = orig.x + (orig.width - newW)
+                    w = newW
+                }
+                if ((dir and DIR_N) != 0) {
+                    val newH = (orig.height - dy).coerceAtLeast(minH)
+                    y = orig.y + (orig.height - newH)
+                    h = newH
+                }
+                frame.setBounds(x, y, w, h)
+            }
+
+            override fun mouseReleased(e: MouseEvent) {
+                activeDir = DIR_NONE
+                startScreen = null
+                startBounds = null
+            }
+        }
+        surfaces.forEach { surface ->
+            surface.addMouseListener(adapter)
+            surface.addMouseMotionListener(adapter)
         }
     }
 }

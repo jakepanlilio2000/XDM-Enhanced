@@ -230,6 +230,21 @@ class AppearancePanel : SettingsPanel() {
         )
     )
 
+    var onUiScaleChanged: ((Int) -> Unit)? = null
+    var onListModeChanged: ((ListSelectionMode) -> Unit)? = null
+
+    fun setUiScaleSelectedIndex(index: Int) {
+        if (index in 0 until cmbUiScale.itemCount && cmbUiScale.selectedIndex != index) {
+            cmbUiScale.selectedIndex = index
+        }
+    }
+
+    fun setListModeSelected(mode: ListSelectionMode) {
+        if (optListMode.selected != mode) {
+            optListMode.selected = mode
+        }
+    }
+
     private val skinListener = SkinManager.SkinChangeListener { skin ->
         loadSkinList(skin.id)
         updateSkinDetails(skin)
@@ -339,6 +354,8 @@ class AppearancePanel : SettingsPanel() {
 
         SkinManager.addSkinListener(skinListener)
         ThemeManager.addThemeListener(themeListener)
+        cmbUiScale.addActionListener { onUiScaleChanged?.invoke(cmbUiScale.selectedIndex) }
+        optListMode.onChange = { onListModeChanged?.invoke(optListMode.selected) }
     }
 
     private fun loadSkinList(targetSkinId: String?) {

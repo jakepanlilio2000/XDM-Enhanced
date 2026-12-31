@@ -20,7 +20,7 @@ import javax.swing.SwingUtilities
 
 class PhaseB4CategoryIconsVisualTest : DownloadManagerTestBase() {
 
-    private val artifactDir = File("C:/Users/Administrator/.gemini/antigravity/brain/1021f44a-ff70-4fe4-af84-ab35c2654b54")
+    private val artifactDir = File("target/test-screenshots")
 
     @BeforeEach
     fun initBase() {

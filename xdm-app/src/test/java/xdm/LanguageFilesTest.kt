@@ -36,12 +36,12 @@ class LanguageFilesTest {
     @Test
     fun englishIsComplete() {
         assertTrue(english.duplicates.isEmpty(), "duplicate keys in en.txt: ${english.duplicates}")
-        assertTrue(english.getProperty(I8N.NAME_KEY).isNotBlank(), "en.txt has no ${I8N.NAME_KEY}")
+        assertTrue(!english.getProperty(I8N.NAME_KEY).isNullOrBlank(), "en.txt has no ${I8N.NAME_KEY}")
     }
 
     @Test
     fun everyFileParsesAsUtf8() {
-        for (file in translations) {
+        for (file in listOf(File(dir, "${I8N.BASE}.txt")) + translations) {
             val bytes = file.readBytes()
             val decoded = StandardCharsets.UTF_8.newDecoder().runCatching { decode(java.nio.ByteBuffer.wrap(bytes)) }
             assertTrue(decoded.isSuccess, "${file.name} is not valid UTF-8")
@@ -65,11 +65,32 @@ class LanguageFilesTest {
             p.stringPropertyNames().mapNotNull { key ->
                 val base = english.getProperty(key) ?: return@mapNotNull null
                 val value = p.getProperty(key)
-                if (I8N.specifiers(base) == I8N.specifiers(value)) null
+                if (I8N.placeholdersMatch(base, value)) null
                 else "${file.name}: $key has ${I8N.specifiers(value)}, en.txt has ${I8N.specifiers(base)}"
             }
         }
         assertTrue(problems.isEmpty(), problems.joinToString("\n"))
+    }
+
+    @Test
+    fun literalKeysInSourcesExistInEnglish() {
+        val srcDir = File("src/main/java")
+        val blockComment = Regex("""/\*.*?\*/""", RegexOption.DOT_MATCHES_ALL)
+        val lineComment = Regex("""^\s*//.*$""", RegexOption.MULTILINE)
+        val keyCall = Regex("""\b(?:I8N\.)?text\(\s*"([^"$]+)"\s*\)""")
+        val missing = sortedSetOf<String>()
+        srcDir.walkTopDown()
+            .filter { it.isFile && (it.extension == "kt" || it.extension == "java") }
+            .forEach { file ->
+                val stripped = lineComment.replace(blockComment.replace(file.readText(StandardCharsets.UTF_8), ""), "")
+                for (m in keyCall.findAll(stripped)) {
+                    val key = m.groupValues[1]
+                    if (english.getProperty(key) == null) {
+                        missing += "${file.name}: $key"
+                    }
+                }
+            }
+        assertTrue(missing.isEmpty(), "Missing i18n keys in en.txt:\n${missing.joinToString("\n")}")
     }
 
     @Test

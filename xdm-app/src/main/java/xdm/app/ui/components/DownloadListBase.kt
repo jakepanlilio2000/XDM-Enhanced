@@ -41,8 +41,8 @@ abstract class DownloadListBase(final override val filter: MainListViewFilter) :
     override var bulkSelectionCallback: ((Boolean) -> Unit)? = null
 
     private val sorter: TableRowSorter<MainListViewModel>
-    private val emptyListIcon = createIcon(RemixIcon.BOOK_SHELF_LINE, 96, AppTheme.emptyIconColor)
-    private val noMatchIcon = createIcon(RemixIcon.SEARCH_LINE, 96, AppTheme.emptyIconColor)
+    private var emptyListIcon = createIcon(RemixIcon.BOOK_SHELF_LINE, 96, AppTheme.emptyIconColor)
+    private var noMatchIcon = createIcon(RemixIcon.SEARCH_LINE, 96, AppTheme.emptyIconColor)
     private val emptyLabel = JLabel("", SwingConstants.CENTER)
     private val emptyPanel = JPanel(BorderLayout()).apply {
         background = AppTheme.listBackground
@@ -254,6 +254,10 @@ abstract class DownloadListBase(final override val filter: MainListViewFilter) :
         cardPanel.background = AppTheme.listBackground
         table.background = AppTheme.listBackground
         emptyPanel.background = AppTheme.listBackground
+        emptyListIcon = createIcon(RemixIcon.BOOK_SHELF_LINE, 96, AppTheme.emptyIconColor)
+        noMatchIcon = createIcon(RemixIcon.SEARCH_LINE, 96, AppTheme.emptyIconColor)
+        emptyLabel.foreground = UIManager.getColor("Label.disabledForeground") ?: Color.GRAY
+        updateCard()
         table.updateUI()
         table.repaint()
     }

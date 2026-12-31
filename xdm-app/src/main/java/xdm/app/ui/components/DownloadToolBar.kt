@@ -62,7 +62,7 @@ class DownloadToolBar(
     private val txtSearch: JTextField
 
     private val sortMenu: JPopupMenu
-    private val pluginButtons = mutableListOf<Component>()
+    private val pluginComponents = mutableListOf<Component>()
 
     init {
         isOpaque = false
@@ -135,25 +135,30 @@ class DownloadToolBar(
     }
 
     fun refreshPluginButtons() {
-        pluginButtons.forEach { toolbar.remove(it) }
-        pluginButtons.clear()
+        pluginComponents.forEach { toolbar.remove(it) }
+        pluginComponents.clear()
 
         val actions = xdm.app.plugins.PluginManager.getToolbarActions()
         if (actions.isNotEmpty()) {
-            toolbar.addSeparator(Dimension(8.px, 28.px))
+            val sep = JToolBar.Separator(Dimension(8.px, 28.px))
+            toolbar.add(sep)
+            pluginComponents.add(sep)
             for (action in actions) {
                 val btn = JButton(action.label).apply {
                     action.tooltip?.let { toolTipText = it }
                     putClientProperty(FlatClientProperties.BUTTON_TYPE, FlatClientProperties.BUTTON_TYPE_TOOLBAR_BUTTON)
                     isFocusable = false
-                    addActionListener { action.handler.accept(emptyList()) }
+                    addActionListener {
+                        runCatching { action.handler.accept(emptyList()) }
+                            .onFailure { Logger.error("Plugin toolbar action '${action.label}' failed", it) }
+                    }
                 }
                 toolbar.add(btn)
-                pluginButtons.add(btn)
+                pluginComponents.add(btn)
             }
-            toolbar.revalidate()
-            toolbar.repaint()
         }
+        toolbar.revalidate()
+        toolbar.repaint()
     }
 
     fun updateTheme() {

@@ -307,7 +307,10 @@ class NewVideoDownloadWindow : JDialog(null as Window?) {
         }
 
         try {
-            val name = FileUtils.sanitizeFileName(file)!!
+            val name = FileUtils.sanitizeFileName(file)?.takeIf { it.isNotBlank() } ?: run {
+                MessageBox.show(this, null, text("MSG_NO_FILE"))
+                return
+            }
             //TODO: Check FFmpeg required
 
             val convertToSrt = chkSaveAsSrt.isVisible && chkSaveAsSrt.isSelected
@@ -380,7 +383,7 @@ class NewVideoDownloadWindow : JDialog(null as Window?) {
     fun showWindow(vid: Long, fileName: String, fileSize: Long?, contentType: String?) {
         this.videoId = vid
         spnSegments.count = AppContext.config.maxSegments
-        txtFileName.text = FileUtils.sanitizeFileName(fileName)
+        txtFileName.text = FileUtils.sanitizeFileName(fileName) ?: ""
         val tracker = AppContext.videoTracker
         val http = tracker.getHttpVideo(vid)
         val stream = tracker.getHlsVideo(vid) ?: tracker.getDashVideo(vid)

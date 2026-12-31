@@ -9,6 +9,16 @@ import java.util.Collections
 
 enum class ScheduleType { ONE_TIME, WEEKLY }
 
+data class ScheduleDefaults(
+    val weekly: Boolean,
+    val hour: Int,
+    val minute: Int,
+    val hasStopTime: Boolean,
+    val stopHour: Int,
+    val stopMinute: Int,
+    val daysOfWeek: Set<Int>,
+)
+
 data class ScheduleEntry(
     val downloadId: Long,
     val scheduleType: ScheduleType,
@@ -36,7 +46,9 @@ class DownloadScheduler(private val appDB: AppDB, private val configDir: String)
         loadEntries()
     }
 
+    @Synchronized
     fun start() {
+        if (running) return
         Logger.info("Starting scheduler")
         running = true
         thread = Thread {
@@ -57,6 +69,7 @@ class DownloadScheduler(private val appDB: AppDB, private val configDir: String)
         }
     }
 
+    @Synchronized
     fun stop() {
         running = false
         thread?.interrupt()
@@ -84,12 +97,11 @@ class DownloadScheduler(private val appDB: AppDB, private val configDir: String)
         entries.find { it.downloadId == downloadId }
     }
 
-    internal fun tick() {
-        val cal = Calendar.getInstance()
+    internal fun tick(nowMillis: Long = System.currentTimeMillis()) {
+        val cal = Calendar.getInstance().apply { timeInMillis = nowMillis }
         val nowHour = cal.get(Calendar.HOUR_OF_DAY)
         val nowMinute = cal.get(Calendar.MINUTE)
         val nowDay = cal.get(Calendar.DAY_OF_WEEK)
-        val nowMillis = System.currentTimeMillis()
         val nowMinuteBucket = nowMillis / 60_000
 
         val toRemove = mutableListOf<ScheduleEntry>()
@@ -120,6 +132,11 @@ class DownloadScheduler(private val appDB: AppDB, private val configDir: String)
                                 || record.status == RecordStatus.READY)
                     ) {
                         Logger.info("Scheduler: download ${entry.downloadId} already running, skipping")
+                    } else if (entry.scheduleType == ScheduleType.WEEKLY
+                        && record?.status == RecordStatus.FINISHED
+                        && record.downloadType == DownloadType.Http
+                    ) {
+                        repeatScheduledDownload(entry.downloadId)
                     } else {
                         triggerScheduledDownload(entry.downloadId)
                     }
@@ -148,6 +165,11 @@ class DownloadScheduler(private val appDB: AppDB, private val configDir: String)
         if (!wrapsMidnight) return nowDay in entry.daysOfWeek
         val previousDay = if (nowDay == Calendar.SUNDAY) Calendar.SATURDAY else nowDay - 1
         return previousDay in entry.daysOfWeek
+    }
+
+    private fun repeatScheduledDownload(id: Long) {
+        Logger.info("Scheduler: repeating finished weekly download id=$id")
+        runCatching { AppContext.downloader.repeatScheduledDownload(id) }
     }
 
     private fun triggerScheduledDownload(id: Long) {

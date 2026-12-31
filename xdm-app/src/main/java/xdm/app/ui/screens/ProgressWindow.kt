@@ -760,6 +760,7 @@ class ProgressWindow(val id: Long) : JFrame() {
     }
 
     fun showCompleted() {
+        val wasCompleted = dialogState == DialogState.COMPLETED
         dialogState = DialogState.COMPLETED
         val rec = AppContext.db.getById(id)
         lblStat.text = "Status: " + text("STAT_FINISHED")
@@ -804,6 +805,17 @@ class ProgressWindow(val id: Long) : JFrame() {
         btnHide.text = text("LBL_CLOSE")
         btnHide.isVisible = true
         btnHide.isEnabled = true
+
+        if (!wasCompleted) {
+            if (chkShutdownOnFinish.isSelected) {
+                AppContext.platform.shutdownPC()
+            }
+            if (chkCloseOnFinish.isSelected) {
+                SwingUtilities.invokeLater {
+                    if (isDisplayable) hideWindow()
+                }
+            }
+        }
     }
 
     fun onRecordUpdated(rec: DbRecord) {
@@ -876,9 +888,7 @@ class ProgressWindow(val id: Long) : JFrame() {
 
     private fun cancelDownload() {
         val rec = AppContext.db.getById(id) ?: return
-        val confirmed = MessageBox.confirm(this, text("DEL_TITLE"), "Cancel and remove this download?")
-        if (confirmed) {
-            AppMenuHandler.deleteDownload(rec, this)
+        if (AppMenuHandler.deleteDownloadAndConfirm(rec, this)) {
             hideWindow()
         }
     }

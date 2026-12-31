@@ -1,5 +1,6 @@
 package xdm.app.skins
 
+import xdm.app.ui.components.ThemeManager
 import java.awt.Color
 import javax.swing.Icon
 import javax.swing.UIManager
@@ -54,26 +55,27 @@ class BuiltInEnhancedSkin : Skin {
     override fun getToolbarIcon(actionKey: String, size: Int): Icon? = null
 
     override fun applyCustomDefaults(isDark: Boolean) {
-        UIManager.put("Component.arc", componentArc)
-        UIManager.put("Button.arc", buttonArc)
-        UIManager.put("TextComponent.arc", componentArc)
-        UIManager.put("ProgressBar.arc", componentArc)
-        UIManager.put("CheckBox.arc", componentArc)
-        UIManager.put("TabbedPane.tabArc", componentArc)
-        UIManager.put("ScrollBar.thumbArc", componentArc)
-        UIManager.put("PopupMenu.arc", componentArc)
-        UIManager.put("ToolTip.arc", componentArc)
+        fun put(key: String, value: Any?) = ThemeManager.putSkinDefault(key, value)
+        put("Component.arc", componentArc)
+        put("Button.arc", buttonArc)
+        put("TextComponent.arc", componentArc)
+        put("ProgressBar.arc", componentArc)
+        put("CheckBox.arc", componentArc)
+        put("TabbedPane.tabArc", componentArc)
+        put("ScrollBar.thumbArc", componentArc)
+        put("PopupMenu.arc", componentArc)
+        put("ToolTip.arc", componentArc)
 
-        UIManager.put("XDM.skin.id", id)
-        UIManager.put("XDM.skin.rowHeight", rowHeight)
-        UIManager.put("XDM.skin.sidebarWidth", sidebarWidth)
-        UIManager.put("XDM.skin.useClassicIcons", false)
+        put("XDM.skin.id", id)
+        put("XDM.skin.rowHeight", rowHeight)
+        put("XDM.skin.sidebarWidth", sidebarWidth)
+        put("XDM.skin.useClassicIcons", false)
 
         enhancedRegions.forEach { (region, cfg) ->
-            UIManager.put("XDM.region.${region.slotId}.cornerArc", cfg.cornerArc ?: 8)
-            UIManager.put("XDM.region.${region.slotId}.buttonArc", cfg.buttonArc ?: 8)
-            cfg.cardArc?.let { UIManager.put("XDM.region.${region.slotId}.cardArc", it) }
-            cfg.progressBarArc?.let { UIManager.put("XDM.region.${region.slotId}.progressBarArc", it) }
+            put("XDM.region.${region.slotId}.cornerArc", cfg.cornerArc ?: 8)
+            put("XDM.region.${region.slotId}.buttonArc", cfg.buttonArc ?: 8)
+            cfg.cardArc?.let { put("XDM.region.${region.slotId}.cardArc", it) }
+            cfg.progressBarArc?.let { put("XDM.region.${region.slotId}.progressBarArc", it) }
         }
     }
 }

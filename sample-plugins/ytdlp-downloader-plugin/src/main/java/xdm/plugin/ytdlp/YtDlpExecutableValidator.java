@@ -73,32 +73,48 @@ public class YtDlpExecutableValidator {
         command.add("--version");
 
         Process process = null;
+        Thread drainThread = null;
         try {
             ProcessBuilder pb = new ProcessBuilder(command);
             pb.redirectErrorStream(true);
             process = pb.start();
 
-            StringBuilder output = new StringBuilder();
-            try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream(), StandardCharsets.UTF_8))) {
-                String line;
-                while ((line = reader.readLine()) != null) {
-                    if (output.length() > 0) output.append("\n");
-                    output.append(line.trim());
+            final Process started = process;
+            final StringBuilder output = new StringBuilder();
+            drainThread = new Thread(() -> {
+                try (BufferedReader reader = new BufferedReader(new InputStreamReader(started.getInputStream(), StandardCharsets.UTF_8))) {
+                    String line;
+                    while ((line = reader.readLine()) != null) {
+                        synchronized (output) {
+                            if (output.length() > 0) output.append("\n");
+                            if (output.length() < 4096) {
+                                output.append(line.trim());
+                            }
+                        }
+                    }
+                } catch (Exception ignored) {
                 }
-            }
+            }, "YtDlpValidator-Drain");
+            drainThread.setDaemon(true);
+            drainThread.start();
 
             boolean finished = process.waitFor(5, TimeUnit.SECONDS);
             if (!finished) {
                 process.destroyForcibly();
+                drainThread.join(1000);
                 return new ValidationResult(false, null, "Timeout waiting for yt-dlp --version");
             }
+            drainThread.join(1000);
 
+            String text;
+            synchronized (output) {
+                text = output.toString().trim();
+            }
             int exitCode = process.exitValue();
             if (exitCode == 0) {
-                String version = output.toString().trim();
-                return new ValidationResult(true, version, null);
+                return new ValidationResult(true, text, null);
             } else {
-                return new ValidationResult(false, null, "yt-dlp exited with code " + exitCode + ": " + output);
+                return new ValidationResult(false, null, "yt-dlp exited with code " + exitCode + ": " + text);
             }
         } catch (Exception e) {
             return new ValidationResult(false, null, "Failed to execute yt-dlp: " + e.getMessage());

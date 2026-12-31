@@ -129,7 +129,7 @@ class PhaseM3NsisLicenseAuditTest {
         val makensis = File("C:\\Program Files (x86)\\NSIS\\makensis.exe")
         if (!makensis.exists()) return
 
-        val inspectScript = File("C:\\Users\\Administrator\\.gemini\\antigravity\\brain\\1021f44a-ff70-4fe4-af84-ab35c2654b54\\scratch\\inspect_nsis_license.ps1")
+        val inspectScript = File("target/test-screenshots/inspect_nsis_license.ps1")
         if (!inspectScript.exists()) return
 
         val pb = ProcessBuilder("powershell", "-ExecutionPolicy", "Bypass", "-File", inspectScript.absolutePath)

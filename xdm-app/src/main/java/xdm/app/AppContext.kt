@@ -4,6 +4,7 @@ import xdm.app.recording.RecordingSession
 import xdm.app.ui.components.ThemeManager
 import xdm.app.utils.AppLauncher
 import xdm.app.utils.AutoStart
+import xdm.app.utils.DownloadsFolder
 import xdm.app.utils.WaylandToolkit
 import xdm.app.utils.linux.X11UiScale
 import xdm.capture.CaptureContext
@@ -111,8 +112,7 @@ object AppContext {
     fun init(args: Array<String>, configDir: String, tempDir: String) {
         this.configDir = configDir
         this.tempDir = tempDir
-        val f = File(System.getProperty("user.home"), "Downloads")
-        defaultDownloadFolder = if (f.exists()) f.absolutePath else System.getProperty("user.home")
+        defaultDownloadFolder = DownloadsFolder.resolve().absolutePath
 
         if (::db.isInitialized
             && ::app.isInitialized
@@ -177,12 +177,6 @@ object AppContext {
             I8N.loadTexts(config.lang)
 
             val safeMode = args.contains("--safe-mode") || args.contains("--no-plugins") || config.safeMode
-            xdm.app.plugins.PluginManager.init(safeMode = safeMode)
-            runCatching {
-                Runtime.getRuntime().addShutdownHook(Thread({
-                    runCatching { xdm.app.plugins.PluginManager.shutdown() }
-                }, "XDM-Plugin-ShutdownHook"))
-            }
 
             // Taking the integration port is also how XDM decides it is the only instance, so this
             // happens before the UI exists - but after the theme and translations, so both paths
@@ -194,8 +188,25 @@ object AppContext {
                         Logger.info("XDM", "--shutdown called but no primary instance was running.")
                         exitProcess(0)
                     }
+                    xdm.app.plugins.PluginManager.init(safeMode = safeMode)
+                    runCatching {
+                        Runtime.getRuntime().addShutdownHook(Thread({
+                            runCatching { xdm.app.plugins.PluginManager.shutdown() }
+                        }, "XDM-Plugin-ShutdownHook"))
+                    }
                     db.loadRecords()
                     app.run(args)
+                    // Mark startup healthy shortly after the UI and services finish coming up,
+                    // rather than only during clean shutdown (which a hard kill never hits).
+                    Thread {
+                        runCatching {
+                            Thread.sleep(5_000L)
+                            xdm.app.plugins.PluginManager.markStartupSuccessful()
+                        }
+                    }.apply {
+                        isDaemon = true
+                        name = "XDM-Plugin-StartupHealthy"
+                    }.start()
                     // Class-list recording only (packaging/recording); the class isn't touched otherwise.
                     System.getProperty(RecordingSession.PROPERTY)?.let { RecordingSession.start(it) }
                     BrowserIntegration.serve()
@@ -208,9 +219,10 @@ object AppContext {
 
                 BrowserIntegration.Acquired.PortTaken -> {
                     Logger.error("Port ${BrowserIntegration.PORT} is in use by another program")
+                    val raw = I8N.text("ERR_PORT_IN_USE")
                     app.showFatalError(
-                        I8N.text("ERR_PORT_IN_USE")?.replace("%s", "${BrowserIntegration.PORT}")
-                            ?: "Another program is using port ${BrowserIntegration.PORT}, which XDM needs." +
+                        if (!raw.isNullOrBlank()) String.format(raw, BrowserIntegration.PORT.toString())
+                        else "Another program is using port ${BrowserIntegration.PORT}, which XDM needs." +
                             " Please close that program and start XDM again."
                     )
                     exitProcess(1)

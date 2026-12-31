@@ -33,9 +33,18 @@ object WindowGeometry {
 
     /** Guarded by itself; written on the EDT, read by the writer thread and the shutdown hook. */
     private val records = HashMap<String, SavedGeometry>()
+    private val shadedFrames = java.util.Collections.synchronizedSet(
+        java.util.Collections.newSetFromMap(java.util.WeakHashMap<Frame, Boolean>())
+    )
     private var loaded = false
     @Volatile
     private var dirty = false
+
+    fun setShaded(frame: Frame, shaded: Boolean) {
+        if (shaded) shadedFrames.add(frame) else shadedFrames.remove(frame)
+    }
+
+    fun isShaded(frame: Frame): Boolean = shadedFrames.contains(frame)
 
     private val writer = Executors.newSingleThreadExecutor { Thread(it, "window-geometry").apply { isDaemon = true } }
     private val saveTimer = Timer(SAVE_DELAY_MS) { flush() }.apply { isRepeats = false }
@@ -104,7 +113,7 @@ object WindowGeometry {
 
     /** Records [frame]'s current geometry under [key]. EDT. */
     private fun capture(frame: Frame, key: String) {
-        if (!frame.isShowing) return
+        if (!frame.isShowing || isShaded(frame)) return
         val state = frame.extendedState
         // A minimized window keeps the geometry it had before; only remember whether it was maximized.
         val maximized = state and Frame.MAXIMIZED_BOTH == Frame.MAXIMIZED_BOTH

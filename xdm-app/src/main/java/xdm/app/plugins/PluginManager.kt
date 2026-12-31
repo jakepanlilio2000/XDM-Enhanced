@@ -479,6 +479,8 @@ object PluginManager {
 
             val pluginClass = Class.forName(plugin.manifest.entryPoint, true, classLoader)
             if (!XdmPlugin::class.java.isAssignableFrom(pluginClass)) {
+                runCatching { classLoader.close() }
+                plugin.classLoader = null
                 plugin.status = PluginStatus.FAULTED
                 plugin.faultReason = "Entry point class '${plugin.manifest.entryPoint}' does not implement XdmPlugin."
                 Logger.error("Plugin ${plugin.manifest.id} faulted: ${plugin.faultReason}")
@@ -617,27 +619,16 @@ object PluginManager {
         }
 
         val manifest = validation.manifest
-        val targetDir = File(pluginsDir, manifest.id)
-        val dataDir = File(targetDir, "data")
-        val dataBackup = if (dataDir.exists() && dataDir.isDirectory) {
-            val tmp = File.createTempFile("xdm-plugin-data-${manifest.id}", ".bak")
-            tmp.delete()
-            tmp.mkdirs()
-            dataDir.copyRecursively(tmp, overwrite = true)
-            tmp
-        } else null
-
-        if (targetDir.exists()) {
-            // If already installed, shut it down before overwriting
-            installedPlugins.firstOrNull { it.manifest.id == manifest.id }?.let { existing ->
-                deactivatePlugin(existing)
-                installedPlugins.remove(existing)
-            }
-            targetDir.deleteRecursively()
+        if (manifest.id.isBlank() || manifest.id.contains("..") || manifest.id.contains('/') || manifest.id.contains('\\') || manifest.id.contains(':')) {
+            return PluginManifestValidator.ValidationResult(false, listOf("Invalid plugin ID: '${manifest.id}'"))
         }
-        targetDir.mkdirs()
+        pluginsDir.mkdirs()
+        val targetDir = File(pluginsDir, manifest.id)
+        val stagingDir = java.nio.file.Files.createTempDirectory(pluginsDir.toPath(), ".staging-${manifest.id}-").toFile()
+        var backupDir: File? = null
+        var previousPlugin: LoadedPlugin? = null
 
-        // Extract archive contents into target directory with Zip Slip, symlink, and Zip bomb protection
+        // Extract archive contents into staging directory first with Zip Slip, symlink, and Zip bomb protection
         try {
             var extractedTotalBytes = 0L
             ZipFile(archiveFile).use { zip ->
@@ -649,8 +640,8 @@ object PluginManager {
                         throw SecurityException("Zip Slip attack detected in archive entry: ${entry.name}")
                     }
 
-                    val destFile = File(targetDir, normalizedName).canonicalFile
-                    if (!destFile.toPath().startsWith(targetDir.canonicalFile.toPath())) {
+                    val destFile = File(stagingDir, normalizedName).canonicalFile
+                    if (!destFile.toPath().startsWith(stagingDir.canonicalFile.toPath())) {
                         throw SecurityException("Zip Slip attack detected in archive entry: ${entry.name}")
                     }
                     if (java.nio.file.Files.isSymbolicLink(destFile.toPath()) ||
@@ -694,27 +685,74 @@ object PluginManager {
                 }
             }
 
-            // Restore preserved configuration and plugin data directory on upgrade or re-installation
+            // Extraction succeeded: deactivate existing plugin and swap atomically while preserving data/
+            previousPlugin = installedPlugins.firstOrNull { it.manifest.id == manifest.id }
+            previousPlugin?.let { existing ->
+                deactivatePlugin(existing)
+                installedPlugins.remove(existing)
+            }
+
+            val existingData = File(targetDir, "data")
             val preservedDir = File(pluginsDir, "$PRESERVED_DATA_DIR/${manifest.id}")
-            if (dataBackup != null && dataBackup.exists()) {
-                val restoredData = File(targetDir, "data")
-                restoredData.mkdirs()
-                dataBackup.copyRecursively(restoredData, overwrite = true)
+            if (existingData.exists() && existingData.isDirectory) {
+                val stagedData = File(stagingDir, "data")
+                stagedData.mkdirs()
+                existingData.copyRecursively(stagedData, overwrite = true)
             } else if (preservedDir.exists() && preservedDir.isDirectory) {
-                val restoredData = File(targetDir, "data")
-                restoredData.mkdirs()
-                preservedDir.copyRecursively(restoredData, overwrite = true)
+                val stagedData = File(stagingDir, "data")
+                stagedData.mkdirs()
+                preservedDir.copyRecursively(stagedData, overwrite = true)
+            }
+
+            if (targetDir.exists()) {
+                val bak = File(pluginsDir, ".backup-${manifest.id}-${System.currentTimeMillis()}")
+                try {
+                    java.nio.file.Files.move(
+                        targetDir.toPath(),
+                        bak.toPath(),
+                        java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                    )
+                } catch (_: Exception) {
+                    java.nio.file.Files.move(targetDir.toPath(), bak.toPath())
+                }
+                backupDir = bak
+            }
+
+            try {
+                java.nio.file.Files.move(
+                    stagingDir.toPath(),
+                    targetDir.toPath(),
+                    java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                )
+            } catch (_: Exception) {
+                java.nio.file.Files.move(stagingDir.toPath(), targetDir.toPath())
+            }
+
+            if (preservedDir.exists()) {
                 preservedDir.deleteRecursively()
                 Logger.info("Restored preserved data for plugin '${manifest.id}'")
             }
+            backupDir?.deleteRecursively()
+            backupDir = null
         } catch (e: Exception) {
-            targetDir.deleteRecursively()
+            // Roll back to previous plugin directory if swap failed
+            if (backupDir != null && backupDir!!.exists() && !targetDir.exists()) {
+                runCatching {
+                    java.nio.file.Files.move(backupDir!!.toPath(), targetDir.toPath())
+                }
+            }
+            previousPlugin?.let { prev ->
+                if (!installedPlugins.contains(prev) && targetDir.exists()) {
+                    installedPlugins.add(prev)
+                }
+            }
             return PluginManifestValidator.ValidationResult(
                 false,
                 listOf("Failed to extract plugin package: ${e.message}")
             )
         } finally {
-            dataBackup?.deleteRecursively()
+            if (stagingDir.exists()) stagingDir.deleteRecursively()
+            backupDir?.takeIf { it.exists() && targetDir.exists() }?.deleteRecursively()
         }
 
         val loaded = LoadedPlugin(
@@ -1229,13 +1267,22 @@ object PluginManager {
      * Converts a database record into a public DownloadInfo snapshot.
      */
     fun toDownloadInfo(rec: xdm.manager.DbRecord): xdm.plugin.api.models.DownloadInfo {
-        val taskInfo = runCatching { AppContext.taskInfoDB.getHttpTask(rec.id) }.getOrNull()
-        val destPath = if (taskInfo != null) {
-            File(taskInfo.targetFolder, rec.fileName).absolutePath
+        val (url, folder) = runCatching {
+            val db = AppContext.taskInfoDB
+            when (rec.downloadType) {
+                xdm.core.downloaders.DownloadType.Http -> db.getHttpTask(rec.id)?.let { it.url to it.targetFolder }
+                xdm.core.downloaders.DownloadType.Hls -> db.getHlsTask(rec.id)?.let { it.url to it.targetFolder }
+                xdm.core.downloaders.DownloadType.Dash -> db.getDashTask(rec.id)?.let { it.url to it.targetFolder }
+                xdm.core.downloaders.DownloadType.Torrent -> db.getTorrentTask(rec.id)?.let { it.sourceUri to it.targetFolder }
+                xdm.core.downloaders.DownloadType.Plugin -> db.getPluginTask(rec.id)?.let { it.url to it.targetFolder }
+                else -> db.getHttpTask(rec.id)?.let { it.url to it.targetFolder }
+            }
+        }.getOrNull() ?: ("" to null)
+        val destPath = if (!folder.isNullOrBlank()) {
+            File(folder, rec.fileName).absolutePath
         } else {
             rec.fileName
         }
-        val url = taskInfo?.url ?: ""
         return xdm.plugin.api.models.DownloadInfo(
             rec.id,
             url,

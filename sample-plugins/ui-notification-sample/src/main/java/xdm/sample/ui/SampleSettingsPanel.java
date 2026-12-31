@@ -13,6 +13,7 @@ import java.awt.Component;
 
 public class SampleSettingsPanel implements SettingsPanelContributor {
 
+    private PluginContext context;
     private JCheckBox chkNotifications;
 
     @Override
@@ -22,6 +23,7 @@ public class SampleSettingsPanel implements SettingsPanelContributor {
 
     @Override
     public Component createPanel(PluginContext context) {
+        this.context = context;
         JPanel panel = new JPanel();
         panel.setLayout(new BoxLayout(panel, BoxLayout.Y_AXIS));
         panel.setBorder(BorderFactory.createEmptyBorder(12, 12, 12, 12));
@@ -29,7 +31,9 @@ public class SampleSettingsPanel implements SettingsPanelContributor {
         JLabel titleLabel = new JLabel("Sample UI Plugin Settings");
         titleLabel.setFont(titleLabel.getFont().deriveFont(14.0f));
 
-        chkNotifications = new JCheckBox("Show desktop notifications on task events", true);
+        boolean enabled = context == null || context.getConfig() == null
+                || context.getConfig().getBoolean("ui.notifications.enabled", true);
+        chkNotifications = new JCheckBox("Show desktop notifications on task events", enabled);
 
         panel.add(titleLabel);
         panel.add(Box.createVerticalStrut(8));
@@ -40,5 +44,9 @@ public class SampleSettingsPanel implements SettingsPanelContributor {
 
     @Override
     public void saveSettings() {
+        if (chkNotifications != null && context != null && context.getConfig() != null) {
+            context.getConfig().setBoolean("ui.notifications.enabled", chkNotifications.isSelected());
+            context.getConfig().save();
+        }
     }
 }

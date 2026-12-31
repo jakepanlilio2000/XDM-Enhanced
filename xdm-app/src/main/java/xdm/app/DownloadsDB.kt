@@ -39,6 +39,16 @@ private const val R_RETIRED_IGNORE_CERT_ERRORS = 10
  * paused, finished), each rewritten whole when one of its records changes. Also the Swing list's model:
  * rows are read by index on the EDT.
  */
+/** Single-pass aggregate metrics for status bar and ticker displays (zero list allocation). */
+data class DbMetrics(
+    val totalCount: Int,
+    val activeCount: Int,
+    val queuedCount: Int,
+    val totalSpeed: Float,
+    val pausedCount: Int = 0,
+    val finishedCount: Int = 0,
+)
+
 class AppDB(private val configDir: String) : DownloadStore {
     private val activeFileName: String = "active-downloads.dat"
     private val pausedFileName: String = "paused-downloads.dat"
@@ -83,6 +93,41 @@ class AppDB(private val configDir: String) : DownloadStore {
     /** How many records match [predicate]. */
     @Synchronized
     fun count(predicate: (DbRecord) -> Boolean): Int = synchronized(records) { records.count(predicate) }
+
+    /** Single-pass aggregate metrics over [records] with no intermediate list allocation. */
+    @Synchronized
+    fun computeMetrics(): DbMetrics = synchronized(records) {
+        var total = 0
+        var active = 0
+        var queued = 0
+        var paused = 0
+        var finished = 0
+        var speed = 0f
+        for (rec in records) {
+            total++
+            when (rec.status) {
+                RecordStatus.DOWNLOADING -> {
+                    active++
+                    speed += rec.speed
+                }
+                RecordStatus.READY -> {
+                    active++
+                    queued++
+                }
+                RecordStatus.ASSEMBLING -> active++
+                RecordStatus.FINISHED -> finished++
+                else -> if (rec.status.isStopped) paused++
+            }
+        }
+        DbMetrics(
+            totalCount = total,
+            activeCount = active,
+            queuedCount = queued,
+            totalSpeed = speed,
+            pausedCount = paused,
+            finishedCount = finished,
+        )
+    }
 
     /** The records matching [predicate], copied out under the list's lock. */
     override fun filter(predicate: (DbRecord) -> Boolean): List<DbRecord> = synchronized(records) { records.filter(predicate) }

@@ -318,7 +318,7 @@ class PhaseM5ModernCardsContextMenuTest : DownloadManagerTestBase() {
         assertEquals(tableLabels, cardsLabels, "Table View and Modern Cards View must have identical context menu items")
     }
 
-    private val artifactDir = File("C:/Users/Administrator/.gemini/antigravity/brain/1021f44a-ff70-4fe4-af84-ab35c2654b54")
+    private val artifactDir = File("target/test-screenshots")
 
     @Test
     fun testCaptureVisualScreenshotsLightAndDark() {

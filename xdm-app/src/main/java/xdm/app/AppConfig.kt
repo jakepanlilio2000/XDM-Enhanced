@@ -3,6 +3,7 @@ package xdm.app
 import xdm.app.power.CompletionAction
 import xdm.app.rules.PostDownloadRule
 import xdm.app.ui.components.SortKey
+import xdm.app.utils.DownloadsFolder
 import xdm.capture.MediaFilter
 import xdm.core.CoreConfig
 import xdm.core.util.AtomicIO
@@ -105,7 +106,7 @@ interface IAppConfig : EngineConfig {
     var defVideoExtensions: List<String>
     override var blockedHosts: List<String>
     var defBlockedHosts: List<String>
-    var getServerTime: Boolean
+    override var getServerTime: Boolean
     override var maxSegments: Int
     override var maxRetries: Int
     override var useProxy: Boolean
@@ -210,6 +211,7 @@ interface IAppConfig : EngineConfig {
     var vpnRequiredProviderId: String
     var vpnRequiredProfileId: String
     var vpnAutoResumeOnReconnect: Boolean
+    var scheduleDefaults: ScheduleDefaults?
 
     fun applyAuthConfig()
 
@@ -324,6 +326,16 @@ private const val F_VPN_REQUIRED_PROFILE_ID = 95
 private const val F_VPN_AUTO_RESUME_ON_RECONNECT = 96
 private const val F_FORCE_IPV4 = 97
 private const val F_SAVE_STREAMS_AS_MP4 = 98
+private const val F_SCHEDULE_DEFAULTS = 99
+
+// Inside F_SCHEDULE_DEFAULTS
+private const val SD_WEEKLY = 1
+private const val SD_HOUR = 2
+private const val SD_MINUTE = 3
+private const val SD_HAS_STOP_TIME = 4
+private const val SD_STOP_HOUR = 5
+private const val SD_STOP_MINUTE = 6
+private const val SD_DAYS_OF_WEEK = 7
 
 // Inside F_POST_DOWNLOAD_RULES: one F_RULE record per rule, in order.
 private const val F_RULE = 1
@@ -426,7 +438,7 @@ class AppConfig(private val configDir: String) : IAppConfig {
     override var runVirusScan: Boolean = false
     override var runCommand: Boolean = false
     override var showDownloadProgressWindow: Boolean = true
-    override var defaultDownloadFolder: String = File(System.getProperty("user.home"), "Downloads").absolutePath
+    override var defaultDownloadFolder: String = DownloadsFolder.resolve().absolutePath
         set(value) {
             if (field == value) return
             field = value
@@ -562,6 +574,7 @@ class AppConfig(private val configDir: String) : IAppConfig {
     override var vpnRequiredProviderId: String = ""
     override var vpnRequiredProfileId: String = ""
     override var vpnAutoResumeOnReconnect: Boolean = false
+    override var scheduleDefaults: ScheduleDefaults? = null
 
     override fun applyAuthConfig() {
         Authenticator.setDefault(DefaultAuthenticator())
@@ -700,6 +713,17 @@ class AppConfig(private val configDir: String) : IAppConfig {
         w.bool(F_VPN_AUTO_RESUME_ON_RECONNECT, vpnAutoResumeOnReconnect)
         w.bool(F_FORCE_IPV4, forceIpv4)
         w.bool(F_SAVE_STREAMS_AS_MP4, saveStreamsAsMp4)
+        scheduleDefaults?.let { sd ->
+            w.message(F_SCHEDULE_DEFAULTS) {
+                bool(SD_WEEKLY, sd.weekly)
+                int(SD_HOUR, sd.hour)
+                int(SD_MINUTE, sd.minute)
+                bool(SD_HAS_STOP_TIME, sd.hasStopTime)
+                int(SD_STOP_HOUR, sd.stopHour)
+                int(SD_STOP_MINUTE, sd.stopMinute)
+                strings(SD_DAYS_OF_WEEK, sd.daysOfWeek.sorted().map { it.toString() })
+            }
+        }
         w.raw(unknownFields)
     }
 
@@ -818,6 +842,7 @@ class AppConfig(private val configDir: String) : IAppConfig {
                 F_VPN_AUTO_RESUME_ON_RECONNECT -> vpnAutoResumeOnReconnect = r.bool()
                 F_FORCE_IPV4 -> forceIpv4 = r.bool()
                 F_SAVE_STREAMS_AS_MP4 -> saveStreamsAsMp4 = r.bool()
+                F_SCHEDULE_DEFAULTS -> scheduleDefaults = readScheduleDefaults(r.message())
                 else -> unknown.raw(r.rawField())
             }
         }
@@ -825,6 +850,38 @@ class AppConfig(private val configDir: String) : IAppConfig {
         noneFolder = none
         categories = cats ?: DownloadCategory.defaults(defaultDownloadFolder)
         unknownFields = unknown.toByteArray()
+    }
+
+    private fun readScheduleDefaults(r: TagReader): ScheduleDefaults {
+        var weekly = false
+        var hour = 0
+        var minute = 0
+        var hasStopTime = false
+        var stopHour = 0
+        var stopMinute = 0
+        var days = emptySet<Int>()
+        while (true) {
+            when (r.next()) {
+                -1 -> break
+                SD_WEEKLY -> weekly = r.bool()
+                SD_HOUR -> hour = r.int().coerceIn(0, 23)
+                SD_MINUTE -> minute = r.int().coerceIn(0, 59)
+                SD_HAS_STOP_TIME -> hasStopTime = r.bool()
+                SD_STOP_HOUR -> stopHour = r.int().coerceIn(0, 23)
+                SD_STOP_MINUTE -> stopMinute = r.int().coerceIn(0, 59)
+                SD_DAYS_OF_WEEK -> days = r.strings().mapNotNull { it.toIntOrNull() }.toSet()
+                else -> r.skip()
+            }
+        }
+        return ScheduleDefaults(
+            weekly = weekly,
+            hour = hour,
+            minute = minute,
+            hasStopTime = hasStopTime,
+            stopHour = stopHour,
+            stopMinute = stopMinute,
+            daysOfWeek = days,
+        )
     }
 
     private fun writeCategory(w: TagWriter, cat: DownloadCategory) = w.message(F_CATEGORY) {
@@ -946,7 +1003,7 @@ class AppConfig(private val configDir: String) : IAppConfig {
     }
 
     override fun toProxy(): Proxy? {
-        if (!useProxy) return null
+        if ((!useProxy && !socksProxy) || proxyHost.isBlank()) return null
         if (socksProxy) {
             return Proxy(Proxy.Type.SOCKS, java.net.InetSocketAddress(proxyHost, proxyPort))
         } else {

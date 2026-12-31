@@ -18,6 +18,7 @@ public class FixedProxyProvider implements ProxyProvider {
     private final int proxyPort;
     private final ProxyResolution.Type protocol;
     private final ProxyResolution.FallbackPolicy fallbackPolicy;
+    private volatile boolean enabled = true;
 
     public FixedProxyProvider(String proxyHost, int proxyPort,
                               ProxyResolution.Type protocol,
@@ -30,6 +31,14 @@ public class FixedProxyProvider implements ProxyProvider {
 
     public FixedProxyProvider() {
         this("127.0.0.1", 1080, ProxyResolution.Type.SOCKS5, ProxyResolution.FallbackPolicy.FAIL_CLOSED);
+    }
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
     }
 
     @Override
@@ -59,7 +68,7 @@ public class FixedProxyProvider implements ProxyProvider {
 
     @Override
     public ProxyResolution resolveProxy(URI targetUri, ProxyResolution.NetworkEngine engine) {
-        if (targetUri == null || targetUri.getHost() == null) {
+        if (!enabled || targetUri == null || targetUri.getHost() == null) {
             return null;
         }
 

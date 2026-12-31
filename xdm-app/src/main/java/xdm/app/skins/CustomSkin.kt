@@ -72,11 +72,11 @@ class CustomSkin(
     private val rawWallpaperCache = ConcurrentHashMap<String, BufferedImage>()
     private var cachedCustomFont: Font? = null
 
-    // Scaled wallpaper cache
-    private var cachedScaledWallpaper: BufferedImage? = null
-    private var cachedWallpaperKey: String = ""
-    private var cachedWallpaperWidth: Int = -1
-    private var cachedWallpaperHeight: Int = -1
+    // Bounded scaled wallpaper cache keyed by (scope, relPath, width, height)
+    private val scaledWallpaperCache = object : LinkedHashMap<String, BufferedImage>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, BufferedImage>?): Boolean =
+            size > 12
+    }
 
     init {
         loadCustomFont()
@@ -84,7 +84,7 @@ class CustomSkin(
 
     private fun loadCustomFont() {
         val fontPath = manifest.font?.resolvedFile ?: return
-        val fontFile = File(skinDir, fontPath)
+        val fontFile = resolveAssetFile(fontPath) ?: return
         if (fontFile.exists() && fontFile.isFile) {
             runCatching {
                 val f = Font.createFont(Font.TRUETYPE_FONT, fontFile)
@@ -105,9 +105,12 @@ class CustomSkin(
 
     override fun getCategoryIcon(categoryId: String?, size: Int): Icon? {
         if (categoryId.isNullOrBlank()) return null
-        val alias = CATEGORY_ICON_ALIASES[categoryId.uppercase()]
-        val relPath = manifest.icons.categories[categoryId]
-            ?: (alias?.let { manifest.icons.categories[it] })
+        val categories = manifest.icons.categories
+        fun findIgnoreCase(key: String): String? =
+            categories[key] ?: categories.entries.firstOrNull { it.key.equals(key, ignoreCase = true) }?.value
+
+        val relPath = findIgnoreCase(categoryId)
+            ?: CATEGORY_ICON_ALIASES[categoryId.uppercase()]?.firstNotNullOfOrNull { findIgnoreCase(it) }
             ?: return null
         return loadCachedIcon(relPath, size)
     }
@@ -128,7 +131,8 @@ class CustomSkin(
         val file = File(skinDir, normalized)
         return runCatching {
             val canonical = file.canonicalFile
-            if (canonical.path.startsWith(skinDir.canonicalPath)) canonical else null
+            val rootPath = skinDir.canonicalFile.toPath()
+            if (canonical.toPath().startsWith(rootPath)) canonical else null
         }.getOrNull()
     }
 
@@ -257,19 +261,19 @@ class CustomSkin(
                     }
                 }
                 else -> { // "fill"
-                    val key = "$cacheScope@$relPath"
-                    if (cachedScaledWallpaper == null || cachedWallpaperWidth != width || cachedWallpaperHeight != height || cachedWallpaperKey != key) {
-                        val scaled = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
-                        val sg = scaled.createGraphics()
-                        sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
-                        sg.drawImage(rawImage, 0, 0, width, height, null)
-                        sg.dispose()
-                        cachedScaledWallpaper = scaled
-                        cachedWallpaperWidth = width
-                        cachedWallpaperHeight = height
-                        cachedWallpaperKey = key
+                    val key = "$cacheScope@$relPath@${width}x${height}"
+                    val scaled = synchronized(scaledWallpaperCache) {
+                        scaledWallpaperCache[key] ?: run {
+                            val img = BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB)
+                            val sg = img.createGraphics()
+                            sg.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR)
+                            sg.drawImage(rawImage, 0, 0, width, height, null)
+                            sg.dispose()
+                            scaledWallpaperCache[key] = img
+                            img
+                        }
                     }
-                    g2.drawImage(cachedScaledWallpaper, 0, 0, null)
+                    g2.drawImage(scaled, 0, 0, null)
                 }
             }
             return true
@@ -279,111 +283,115 @@ class CustomSkin(
     }
 
     override fun applyCustomDefaults(isDark: Boolean) {
-        UIManager.put("Component.arc", componentArc)
-        UIManager.put("Button.arc", buttonArc)
-        UIManager.put("TextComponent.arc", componentArc)
-        UIManager.put("ProgressBar.arc", componentArc)
-        UIManager.put("CheckBox.arc", componentArc)
-        UIManager.put("TabbedPane.tabArc", componentArc)
-        UIManager.put("ScrollBar.thumbArc", componentArc)
+        fun put(key: String, value: Any?) = ThemeManager.putSkinDefault(key, value)
+        put("Component.arc", componentArc)
+        put("Button.arc", buttonArc)
+        put("TextComponent.arc", componentArc)
+        put("ProgressBar.arc", componentArc)
+        put("CheckBox.arc", componentArc)
+        put("TabbedPane.tabArc", componentArc)
+        put("ScrollBar.thumbArc", componentArc)
 
-        UIManager.put("XDM.skin.id", id)
-        UIManager.put("XDM.skin.rowHeight", rowHeight)
-        UIManager.put("XDM.skin.sidebarWidth", sidebarWidth)
-        UIManager.put("XDM.skin.useClassicIcons", useClassicIcons)
+        put("XDM.skin.id", id)
+        put("XDM.skin.rowHeight", rowHeight)
+        put("XDM.skin.sidebarWidth", sidebarWidth)
+        put("XDM.skin.useClassicIcons", useClassicIcons)
 
         val colors = if (isDark) manifest.colors.dark else manifest.colors.light
 
         colors.windowBackground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.window.background", it)
+            put("XDM.window.background", it)
         }
         colors.panelBackground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("Panel.background", it)
+            put("Panel.background", it)
         }
         colors.sidebarBackground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.sidebar.background", it)
-            UIManager.put("Tree.background", it)
+            put("XDM.sidebar.background", it)
+            put("Tree.background", it)
         }
         colors.sidebarBorder?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.sidebar.borderColor", it)
+            put("XDM.sidebar.borderColor", it)
         }
         colors.sidebarForeground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.sidebar.foreground", it)
-            UIManager.put("Tree.foreground", it)
+            put("XDM.sidebar.foreground", it)
+            put("Tree.foreground", it)
         }
         colors.sidebarSelectedForeground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.sidebar.selectedForeground", it)
-            UIManager.put("Tree.selectionForeground", it)
-            UIManager.put("Tree.selectionInactiveForeground", it)
+            put("XDM.sidebar.selectedForeground", it)
+            put("Tree.selectionForeground", it)
+            put("Tree.selectionInactiveForeground", it)
         }
         colors.sidebarSelectionBackground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.sidebar.selectionBackground", it)
-            UIManager.put("Tree.selectionBackground", it)
-            UIManager.put("Tree.selectionInactiveBackground", it)
+            put("XDM.sidebar.selectionBackground", it)
+            put("Tree.selectionBackground", it)
+            put("Tree.selectionInactiveBackground", it)
         }
         colors.sidebarHoverBackground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.sidebar.hoverBackground", it)
+            put("XDM.sidebar.hoverBackground", it)
         }
         colors.listBackground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.list.background", it)
-            UIManager.put("Table.background", it)
+            put("XDM.list.background", it)
+            put("Table.background", it)
         }
         colors.listTitleForeground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.list.titleForeground", it)
+            put("XDM.list.titleForeground", it)
         }
         colors.listSelectionBackground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.list.selectionBackground", it)
+            put("XDM.list.selectionBackground", it)
         }
         colors.listHoverBackground?.let { ThemeManager.parseHexColor(it) }?.let {
-            UIManager.put("XDM.list.hoverBackground", it)
+            put("XDM.list.hoverBackground", it)
         }
 
         colors.categories.forEach { (cat, hex) ->
-            ThemeManager.parseHexColor(hex)?.let { UIManager.put("XDM.category.$cat", it) }
+            ThemeManager.parseHexColor(hex)?.let { put("XDM.category.$cat", it) }
         }
 
         // Apply region overrides to UIManager tokens
         manifest.regions.forEach { (regionKey, regCfg) ->
-            regCfg.background?.let { ThemeManager.parseHexColor(it) }?.let {
-                UIManager.put("XDM.region.$regionKey.background", it)
+            val bgHex = if (!isDark) regCfg.backgroundLight ?: regCfg.background else regCfg.background
+            val fgHex = if (!isDark) regCfg.foregroundLight ?: regCfg.foreground else regCfg.foreground
+            val borderHex = if (!isDark) regCfg.borderColorLight ?: regCfg.border else regCfg.border
+            bgHex?.let { ThemeManager.parseHexColor(it) }?.let {
+                put("XDM.region.$regionKey.background", it)
             }
-            regCfg.foreground?.let { ThemeManager.parseHexColor(it) }?.let {
-                UIManager.put("XDM.region.$regionKey.foreground", it)
+            fgHex?.let { ThemeManager.parseHexColor(it) }?.let {
+                put("XDM.region.$regionKey.foreground", it)
             }
-            regCfg.border?.let { ThemeManager.parseHexColor(it) }?.let {
-                UIManager.put("XDM.region.$regionKey.border", it)
+            borderHex?.let { ThemeManager.parseHexColor(it) }?.let {
+                put("XDM.region.$regionKey.border", it)
             }
             regCfg.cornerArc?.let {
-                UIManager.put("XDM.region.$regionKey.cornerArc", it)
+                put("XDM.region.$regionKey.cornerArc", it)
             }
             regCfg.buttonArc?.let {
-                UIManager.put("XDM.region.$regionKey.buttonArc", it)
+                put("XDM.region.$regionKey.buttonArc", it)
             }
             regCfg.cardArc?.let {
-                UIManager.put("XDM.region.$regionKey.cardArc", it)
+                put("XDM.region.$regionKey.cardArc", it)
             }
             regCfg.progressBarArc?.let {
-                UIManager.put("XDM.region.$regionKey.progressBarArc", it)
+                put("XDM.region.$regionKey.progressBarArc", it)
             }
 
             // Region-specific UIManager standard keys
             if (regionKey.equals("dialogs", ignoreCase = true)) {
-                regCfg.background?.let { ThemeManager.parseHexColor(it) }?.let {
-                    UIManager.put("OptionPane.background", it)
+                bgHex?.let { ThemeManager.parseHexColor(it) }?.let {
+                    put("OptionPane.background", it)
                 }
                 regCfg.cornerArc?.let {
-                    UIManager.put("PopupMenu.arc", it)
+                    put("PopupMenu.arc", it)
                 }
             } else if (regionKey.equals("tooltips_popups", ignoreCase = true)) {
-                regCfg.background?.let { ThemeManager.parseHexColor(it) }?.let {
-                    UIManager.put("ToolTip.background", it)
+                bgHex?.let { ThemeManager.parseHexColor(it) }?.let {
+                    put("ToolTip.background", it)
                 }
-                regCfg.foreground?.let { ThemeManager.parseHexColor(it) }?.let {
-                    UIManager.put("ToolTip.foreground", it)
+                fgHex?.let { ThemeManager.parseHexColor(it) }?.let {
+                    put("ToolTip.foreground", it)
                 }
                 regCfg.cornerArc?.let {
-                    UIManager.put("ToolTip.arc", it)
-                    UIManager.put("PopupMenu.arc", it)
+                    put("ToolTip.arc", it)
+                    put("PopupMenu.arc", it)
                 }
             }
         }
@@ -391,15 +399,15 @@ class CustomSkin(
         // Apply raw uiDefaults from manifest
         manifest.uiDefaults.forEach { (k, v) ->
             when (v.lowercase()) {
-                "true" -> UIManager.put(k, true)
-                "false" -> UIManager.put(k, false)
+                "true" -> put(k, true)
+                "false" -> put(k, false)
                 else -> {
                     val intVal = v.toIntOrNull()
                     if (intVal != null) {
-                        UIManager.put(k, intVal)
+                        put(k, intVal)
                     } else {
                         val col = ThemeManager.parseHexColor(v)
-                        UIManager.put(k, col ?: v)
+                        put(k, col ?: v)
                     }
                 }
             }
@@ -407,17 +415,16 @@ class CustomSkin(
 
         // Custom font override
         cachedCustomFont?.let { font ->
-            UIManager.put("defaultFont", FontUIResource(font.deriveFont(12f)))
+            put("defaultFont", FontUIResource(font.deriveFont(12f)))
         }
     }
 
     override fun dispose() {
         iconCache.clear()
         rawWallpaperCache.clear()
-        cachedScaledWallpaper = null
-        cachedWallpaperKey = ""
-        cachedWallpaperWidth = -1
-        cachedWallpaperHeight = -1
+        synchronized(scaledWallpaperCache) {
+            scaledWallpaperCache.clear()
+        }
         cachedCustomFont = null
     }
 
@@ -444,13 +451,14 @@ class CustomSkin(
     companion object {
         private val json = Json { ignoreUnknownKeys = true; isLenient = true }
         private val CATEGORY_ICON_ALIASES = mapOf(
-            "CAT_DOCUMENTS" to "documents",
-            "CAT_COMPRESSED" to "compressed",
-            "CAT_MUSIC" to "music",
-            "CAT_VIDEOS" to "video",
-            "CAT_PROGRAMS" to "programs",
-            "CAT_IMAGES" to "images",
-            "CAT_TORRENTS" to "torrents"
+            "ALL" to listOf("all"),
+            "CAT_DOCUMENTS" to listOf("documents"),
+            "CAT_COMPRESSED" to listOf("compressed"),
+            "CAT_MUSIC" to listOf("music"),
+            "CAT_VIDEOS" to listOf("videos", "video"),
+            "CAT_PROGRAMS" to listOf("programs"),
+            "CAT_IMAGES" to listOf("images"),
+            "CAT_TORRENTS" to listOf("torrents")
         )
 
         fun loadFromDir(skinDir: File): CustomSkin? {

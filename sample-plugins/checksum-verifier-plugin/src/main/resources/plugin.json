@@ -1,7 +1,7 @@
 {
   "id": "checksum-verifier",
   "name": "Checksum Verifier",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "author": "XDM Enhanced Team",
   "description": "Calculates cryptographic SHA-256 hashes for completed downloads and provides right-click checksum inspection.",
   "minAppVersion": "1.0.0-beta.4",

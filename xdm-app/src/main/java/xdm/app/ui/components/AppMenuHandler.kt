@@ -165,6 +165,10 @@ object AppMenuHandler {
     fun resumeDownload(ent: DbRecord?) {
         if (ent == null) return
         if (ent.downloadType == DownloadType.Torrent) {
+            if (!xdm.app.plugins.VpnPolicyManager.isVpnPrerequisiteMet()) {
+                Logger.info("Cannot resume torrent ${ent.id}: VPN prerequisite unmet.")
+                return
+            }
             AppContext.torrentManager.getTask(ent.id)?.resume()
             ent.status = RecordStatus.DOWNLOADING
             AppContext.db.update(ent)
@@ -210,22 +214,33 @@ object AppMenuHandler {
         MessageBox.show(window, text("CAT_DELETE"), text("MSG_DELETE_SKIPPED_MOVING"))
 
     fun deleteDownload(ent: DbRecord?, window: Window?) {
-        if (ent == null) return
-        if (downloader.isMoving(ent.id)) return warnMovingSkipped(window)
+        deleteDownloadAndConfirm(ent, window)
+    }
+
+    internal fun deleteDownloadAndConfirm(ent: DbRecord?, window: Window?): Boolean {
+        if (ent == null) return false
+        if (downloader.isMoving(ent.id)) {
+            warnMovingSkipped(window)
+            return false
+        }
         val (approve, deleteFromDisk) = showConfirmDeleteDialog(window)
         if (approve) {
             Logger.info("XDM", "Deleting ${ent.id}")
             if (ent.downloadType == DownloadType.Torrent) {
                 AppContext.torrentManager.removeTask(ent.id, deleteFromDisk)
                 AppContext.db.removeItem(ent.id)
+                xdm.app.DesktopPlatformHooks.downloadDeleted(ent.id)
                 AppContext.app.downloadsRemovedInView()
             } else if (ent.downloadType == DownloadType.Plugin) {
                 xdm.app.plugins.PluginDownloadBridge.deleteTask(ent.id, deleteFromDisk)
+                xdm.app.DesktopPlatformHooks.downloadDeleted(ent.id)
                 AppContext.app.downloadsRemovedInView()
             } else {
                 downloader.deleteDownload(ent.id, deleteFromDisk)
             }
+            return true
         }
+        return false
     }
 
     fun deleteSelectedDownloads(selectedItems: List<DbRecord>, window: Window?) {
@@ -238,9 +253,11 @@ object AppMenuHandler {
             for (t in torrents) {
                 AppContext.torrentManager.removeTask(t.id, deleteFromDisk)
                 AppContext.db.removeItem(t.id)
+                xdm.app.DesktopPlatformHooks.downloadDeleted(t.id)
             }
             for (p in plugins) {
                 xdm.app.plugins.PluginDownloadBridge.deleteTask(p.id, deleteFromDisk)
+                xdm.app.DesktopPlatformHooks.downloadDeleted(p.id)
             }
             val (moving, rest) = http.partition { downloader.isMoving(it.id) }
             if (rest.isNotEmpty()) {
@@ -407,9 +424,11 @@ object AppMenuHandler {
             for (t in torrents) {
                 AppContext.torrentManager.removeTask(t.id, false)
                 AppContext.db.removeItem(t.id)
+                xdm.app.DesktopPlatformHooks.downloadDeleted(t.id)
             }
             for (p in plugins) {
                 xdm.app.plugins.PluginDownloadBridge.deleteTask(p.id, false)
+                xdm.app.DesktopPlatformHooks.downloadDeleted(p.id)
             }
             if (http.isNotEmpty()) {
                 downloader.deleteDownloads(http.map { it.id }, false)

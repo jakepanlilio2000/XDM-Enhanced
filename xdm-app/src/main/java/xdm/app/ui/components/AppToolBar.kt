@@ -282,7 +282,7 @@ class AppToolBar(
                 }
 
                 "MENU_EXIT" -> {
-                    exitProcess(0)
+                    AppContext.app.gracefulShutdown()
                 }
             }
         }

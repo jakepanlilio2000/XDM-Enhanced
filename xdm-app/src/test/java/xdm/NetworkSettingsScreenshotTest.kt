@@ -28,7 +28,7 @@ import javax.swing.SwingUtilities
 
 class NetworkSettingsScreenshotTest : DownloadManagerTestBase() {
 
-    private val artifactDir = File(System.getProperty("user.home"), ".gemini/antigravity/brain/1021f44a-ff70-4fe4-af84-ab35c2654b54")
+    private val artifactDir = File("target/test-screenshots")
     private lateinit var testPluginsDir: File
 
     @BeforeEach

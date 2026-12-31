@@ -9,6 +9,7 @@ import java.io.File
 interface IPlatformInvoke {
     fun runVirusScan(file: String)
     fun runCustomCommand(file: String)
+    fun runCustomCommand(file: String, id: Long) = runCustomCommand(file)
     fun shutdownPC()
 
     /** Marks [file] as downloaded from the internet (see [OriginMarker]). Blocking; never throws. */
@@ -30,7 +31,11 @@ class PlatformInvoke : IPlatformInvoke {
     }
 
     override fun runCustomCommand(file: String) {
-        PostDownloadActionEngine.execute(File(file))
+        PostDownloadActionEngine.execute(File(file), -1L)
+    }
+
+    override fun runCustomCommand(file: String, id: Long) {
+        PostDownloadActionEngine.execute(File(file), id)
     }
 
     override fun shutdownPC() {

@@ -133,7 +133,7 @@ class ClearDownloadsDialog(owner: Window?) : JDialog(owner, text("CLR_TITLE"), M
         val c = criteria()
         val now = System.currentTimeMillis()
         val n = AppContext.db.count { c.matches(it, now) }
-        lblCount.text = text("CLR_COUNT").replace("%d", n.toString())
+        lblCount.text = String.format(text("CLR_COUNT"), n)
         btnClear.isEnabled = n > 0
     }
 
@@ -153,7 +153,7 @@ class ClearDownloadsDialog(owner: Window?) : JDialog(owner, text("CLR_TITLE"), M
         if (fromDisk) {
             val files = AppContext.db.count { c.matches(it, now) }
             if (files > 0 && JOptionPane.showConfirmDialog(
-                    this, text("CLR_CONFIRM_FILES").replace("%d", files.toString()), text("CLR_TITLE"),
+                    this, String.format(text("CLR_CONFIRM_FILES"), files), text("CLR_TITLE"),
                     JOptionPane.OK_CANCEL_OPTION, JOptionPane.WARNING_MESSAGE
                 ) != JOptionPane.OK_OPTION
             ) return

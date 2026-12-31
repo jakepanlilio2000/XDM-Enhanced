@@ -175,9 +175,12 @@ data class SkinIconsConfig(
 @Serializable
 data class SkinRegionConfig(
     val background: String? = null,
+    val backgroundLight: String? = null,
     val foreground: String? = null,
+    val foregroundLight: String? = null,
     val mutedForeground: String? = null,
     val border: String? = null,
+    val borderColorLight: String? = null,
     val borderWidth: Int? = null,
     val cornerArc: Int? = null,
     val buttonArc: Int? = null,

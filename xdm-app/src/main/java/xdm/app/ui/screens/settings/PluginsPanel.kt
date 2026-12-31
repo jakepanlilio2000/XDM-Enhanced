@@ -66,6 +66,8 @@ class PluginsPanel : SettingsPanel() {
     private val workerExecutor = Executors.newCachedThreadPool { r ->
         Thread(r, "PluginsPanel-Worker").apply { isDaemon = true }
     }
+    @Volatile
+    private var refreshGeneration = 0
 
     private val stateListener = PluginManager.PluginStateChangeListener {
         SwingUtilities.invokeLater { refreshPluginsList() }
@@ -106,7 +108,7 @@ class PluginsPanel : SettingsPanel() {
             }
 
             val securityModelNotice = JLabel(
-                "Security Notice: In-process plugins run with your full user account privileges. Manifest capability declarations help coordinate features but cannot provide JVM sandboxing. Only install plugins from trusted sources."
+                "<html>Security Notice: In-process plugins run with your full user account privileges. Manifest capability declarations help coordinate features but cannot provide JVM sandboxing. Only install plugins from trusted sources.</html>"
             ).apply {
                 font = font.deriveFont(Font.PLAIN, 11f.px)
                 foreground = settingsMutedColor()
@@ -222,6 +224,7 @@ class PluginsPanel : SettingsPanel() {
     }
 
     private fun refreshPluginsList() {
+        val gen = ++refreshGeneration
         pluginsListContainer.removeAll()
 
         val plugins = PluginManager.installedPlugins
@@ -266,7 +269,7 @@ class PluginsPanel : SettingsPanel() {
             pluginsListContainer.add(emptyCard)
         } else {
             for (plugin in plugins) {
-                pluginsListContainer.add(createPluginCard(plugin))
+                pluginsListContainer.add(createPluginCard(plugin, gen))
                 pluginsListContainer.add(Box.createRigidArea(Dimension(0, 10.px)))
             }
         }
@@ -275,7 +278,7 @@ class PluginsPanel : SettingsPanel() {
         pluginsListContainer.repaint()
     }
 
-    private fun createPluginCard(plugin: LoadedPlugin): JPanel {
+    private fun createPluginCard(plugin: LoadedPlugin, generation: Int): JPanel {
         return SettingsCard().apply {
             layout = BoxLayout(this, BoxLayout.Y_AXIS)
             border = ScaledEmptyBorder(14, 18, 14, 18)
@@ -442,27 +445,43 @@ class PluginsPanel : SettingsPanel() {
                 add(restartCard)
             }
 
-            // Check for missing external tools (e.g. yt-dlp) without blocking EDT
-            if (plugin.manifest.id == "ytdlp-downloader" || plugin.manifest.capabilities.contains("DOWNLOAD_PROVIDER")) {
-                val ytdlpStatus = PluginDiagnosticsExport.checkYtDlpToolStatus(queryVersion = false)
-                if (!ytdlpStatus.detected && plugin.status == PluginStatus.ACTIVE) {
-                    add(Box.createRigidArea(Dimension(0, 8.px)))
-                    val warnCard = JPanel(BorderLayout(8.px, 0)).apply {
-                        isOpaque = false
-                        alignmentX = Component.LEFT_ALIGNMENT
-                        border = BorderFactory.createCompoundBorder(
-                            BorderFactory.createLineBorder(Color(0xF5, 0x7C, 0x00), 1),
-                            ScaledEmptyBorder(6, 10, 6, 10)
-                        )
-                        val lbl = JLabel("External Tool Missing: 'yt-dlp' executable was not found on system PATH.").apply {
-                            font = font.deriveFont(Font.PLAIN, 11f.px)
-                            foreground = Color(0xF5, 0x7C, 0x00)
-                            icon = FontIcon(RemixIcon.ERROR_WARNING_FILL, 14.px, Color(0xF5, 0x7C, 0x00))
-                            iconTextGap = 6.px
+            // Check for missing external tool (yt-dlp) off the EDT, restricted strictly to ytdlp-downloader
+            if (plugin.manifest.id == "ytdlp-downloader" && plugin.status == PluginStatus.ACTIVE) {
+                val warnPlaceholder = JPanel(BorderLayout()).apply {
+                    isOpaque = false
+                    alignmentX = Component.LEFT_ALIGNMENT
+                    isVisible = false
+                }
+                add(warnPlaceholder)
+                workerExecutor.submit {
+                    val ytdlpStatus = runCatching {
+                        PluginDiagnosticsExport.checkYtDlpToolStatus(queryVersion = false)
+                    }.getOrNull()
+                    if (ytdlpStatus != null && !ytdlpStatus.detected) {
+                        SwingUtilities.invokeLater {
+                            if (generation != refreshGeneration) return@invokeLater
+                            warnPlaceholder.removeAll()
+                            warnPlaceholder.add(Box.createRigidArea(Dimension(0, 8.px)), BorderLayout.NORTH)
+                            val warnCard = JPanel(BorderLayout(8.px, 0)).apply {
+                                isOpaque = false
+                                border = BorderFactory.createCompoundBorder(
+                                    BorderFactory.createLineBorder(Color(0xF5, 0x7C, 0x00), 1),
+                                    ScaledEmptyBorder(6, 10, 6, 10)
+                                )
+                                val lbl = JLabel("External Tool Missing: 'yt-dlp' executable was not found on system PATH.").apply {
+                                    font = font.deriveFont(Font.PLAIN, 11f.px)
+                                    foreground = Color(0xF5, 0x7C, 0x00)
+                                    icon = FontIcon(RemixIcon.ERROR_WARNING_FILL, 14.px, Color(0xF5, 0x7C, 0x00))
+                                    iconTextGap = 6.px
+                                }
+                                add(lbl, BorderLayout.CENTER)
+                            }
+                            warnPlaceholder.add(warnCard, BorderLayout.CENTER)
+                            warnPlaceholder.isVisible = true
+                            warnPlaceholder.revalidate()
+                            warnPlaceholder.repaint()
                         }
-                        add(lbl, BorderLayout.CENTER)
                     }
-                    add(warnCard)
                 }
             }
 

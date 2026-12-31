@@ -1,5 +1,6 @@
 package xdm.app.ui.components
 
+import xdm.app.AppContext
 import xdm.app.I8N.text
 import xdm.app.ui.screens.moveText
 import xdm.app.ui.screens.retryAtText
@@ -260,6 +261,8 @@ class DownloadRowPanel(val root: JPanel = JPanel()) {
 
     /** Shows [ent]'s texts, progress and buttons; the tile is left to the caller ([showFileIcon]). */
     fun update(ent: DbRecord, showButtons: Boolean) {
+        lblTitle.foreground = AppTheme.listTitle
+        lblInfo.foreground = if (selected) AppTheme.listSelectedInfoForeground else AppTheme.listInfoForeground
         lblProgress.pill = when (ent.status) {
             RecordStatus.PAUSED -> StatusPill.PAUSED
             RecordStatus.ERROR -> StatusPill.FAILED
@@ -303,10 +306,15 @@ class DownloadRowPanel(val root: JPanel = JPanel()) {
                 }
                 prg.isVisible = false
             } else if (ent.status == RecordStatus.READY) {
-                prgText = if (ent.progress > 0) {
-                    String.format("%s %d%s", text("MSG_WAIT"), ent.progress, "%")
+                val waitLabel = if (AppContext.hasDownloader) {
+                    AppContext.downloader.queuePosition(ent.id)?.let { "${text("MSG_WAIT")} (#$it)" } ?: text("MSG_WAIT")
                 } else {
                     text("MSG_WAIT")
+                }
+                prgText = if (ent.progress > 0) {
+                    String.format("%s %d%s", waitLabel, ent.progress, "%")
+                } else {
+                    waitLabel
                 }
                 prg.isVisible = true
             } else if (ent.status == RecordStatus.ASSEMBLING) {
@@ -362,8 +370,6 @@ class DownloadRowPanel(val root: JPanel = JPanel()) {
      * when paused, red when failed), otherwise as plain text.
      */
     private class StatusLabel(private val plainFont: Font) : JLabel() {
-        private val plainForeground = foreground
-
         init {
             font = plainFont
         }
@@ -378,15 +384,17 @@ class DownloadRowPanel(val root: JPanel = JPanel()) {
 
         var pill: StatusPill? = null
             set(value) {
-                if (field == value) return
+                val changed = field != value
                 field = value
                 foreground = when (value) {
                     StatusPill.PAUSED -> AppTheme.pausedForeground
                     StatusPill.FAILED -> AppTheme.failedForeground
-                    null -> plainForeground
+                    null -> UIManager.getColor("Label.foreground") ?: Color.GRAY
                 }
-                horizontalAlignment = if (value != null) CENTER else LEADING
-                border = if (value != null) ScaledEmptyBorder(0, 10, 0, 10) else null
+                if (changed) {
+                    horizontalAlignment = if (value != null) CENTER else LEADING
+                    border = if (value != null) ScaledEmptyBorder(0, 10, 0, 10) else null
+                }
             }
 
         override fun paintComponent(g: Graphics) {

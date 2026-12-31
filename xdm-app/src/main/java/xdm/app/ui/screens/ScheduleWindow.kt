@@ -2,6 +2,7 @@ package xdm.app.ui.screens
 
 import xdm.app.AppContext
 import xdm.app.I8N.text
+import xdm.app.ScheduleDefaults
 import xdm.app.ScheduleEntry
 import xdm.app.ScheduleType
 import xdm.app.ui.components.MessageBox
@@ -360,9 +361,33 @@ class ScheduleWindow(parent: Window, private val downloadId: Long, modal: Boolea
         stopLabelsWeekly.forEach { it.isEnabled = weeklyEnabled }
     }
 
-    /** If a schedule entry already exists for this download, pre-populate the UI. */
+    /** If a schedule entry already exists for this download, pre-populate the UI; otherwise apply saved defaults. */
     private fun populateExistingEntry() {
-        val entry = AppContext.scheduler.getEntryFor(downloadId) ?: return
+        val entry = AppContext.scheduler.getEntryFor(downloadId)
+        if (entry == null) {
+            val defaults = if (AppContext.hasConfig) AppContext.config.scheduleDefaults else null
+            if (defaults != null) {
+                if (defaults.weekly) {
+                    radioWeekly.isSelected = true
+                    cardLayout.show(cardPanel, CARD_WEEKLY)
+                    hourSpinnerWeekly.value = defaults.hour.coerceIn(0, 23)
+                    minuteSpinnerWeekly.value = defaults.minute.coerceIn(0, 59)
+                    chkStopWeekly.isSelected = defaults.hasStopTime
+                    stopHourSpinnerWeekly.value = defaults.stopHour.coerceIn(0, 23)
+                    stopMinuteSpinnerWeekly.value = defaults.stopMinute.coerceIn(0, 59)
+                    dayCheckBoxes.forEachIndexed { i, cb -> cb.isSelected = dayConstants[i] in defaults.daysOfWeek }
+                } else {
+                    radioOneTime.isSelected = true
+                    cardLayout.show(cardPanel, CARD_ONE_TIME)
+                    hourSpinnerOneTime.value = defaults.hour.coerceIn(0, 23)
+                    minuteSpinnerOneTime.value = defaults.minute.coerceIn(0, 59)
+                    chkStopOneTime.isSelected = defaults.hasStopTime
+                    stopHourSpinnerOneTime.value = defaults.stopHour.coerceIn(0, 23)
+                    stopMinuteSpinnerOneTime.value = defaults.stopMinute.coerceIn(0, 59)
+                }
+            }
+            return
+        }
 
         when (entry.scheduleType) {
             ScheduleType.ONE_TIME -> {
@@ -466,6 +491,20 @@ class ScheduleWindow(parent: Window, private val downloadId: Long, modal: Boolea
                 stopHour = stopHour,
                 stopMinute = stopMinute,
             )
+        }
+
+        // Remember last confirmed schedule preferences for unscheduled downloads
+        if (AppContext.hasConfig) {
+            AppContext.config.scheduleDefaults = ScheduleDefaults(
+                weekly = entry.scheduleType == ScheduleType.WEEKLY,
+                hour = entry.hour,
+                minute = entry.minute,
+                hasStopTime = entry.hasStopTime,
+                stopHour = if (entry.scheduleType == ScheduleType.WEEKLY) entry.stopHour else (stopHourSpinnerOneTime.value as Int),
+                stopMinute = if (entry.scheduleType == ScheduleType.WEEKLY) entry.stopMinute else (stopMinuteSpinnerOneTime.value as Int),
+                daysOfWeek = entry.daysOfWeek,
+            )
+            AppContext.config.save()
         }
 
         // Remove old entry (if any) then add the new one

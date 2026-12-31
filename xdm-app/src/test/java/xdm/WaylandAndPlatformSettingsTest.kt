@@ -258,7 +258,7 @@ class WaylandAndPlatformSettingsTest : DownloadManagerTestBase() {
 
     @Test
     fun testCaptureAdvancedSettingsPanels() {
-        val artifactDir = File("C:/Users/Administrator/.gemini/antigravity/brain/1021f44a-ff70-4fe4-af84-ab35c2654b54")
+        val artifactDir = File("target/test-screenshots")
         runOnEdt {
             // Dark Theme
             AppContext.config.theme = "dark"

@@ -52,6 +52,13 @@ class DownloadRowMenu(private val withPrimaryActions: Boolean) {
         if (ent.downloadType == DownloadType.Batch && ent.status == RecordStatus.FINISHED && ent.failedFiles > 0) {
             menu.item("CTX_RETRY_FAILED") { AppContext.downloader.retryFailedFiles(ent.id) }
         }
+        if (ent.status == RecordStatus.READY && AppContext.hasDownloader && AppContext.downloader.queuePosition(ent.id) != null) {
+            menu.addSeparator()
+            menu.item("CTX_DOWNLOAD_NEXT") { AppContext.downloader.downloadNext(listOf(ent.id)) }
+            menu.item("CTX_MOVE_QUEUE_UP") { AppContext.downloader.moveQueueUp(listOf(ent.id)) }
+            menu.item("CTX_MOVE_QUEUE_DOWN") { AppContext.downloader.moveQueueDown(listOf(ent.id)) }
+            menu.item("CTX_MOVE_QUEUE_END") { AppContext.downloader.moveQueueToEnd(listOf(ent.id)) }
+        }
         // Change folder: stopped single-file downloads only, never while one is being moved.
         if (ent.status.isStopped && ent.downloadType != DownloadType.Batch && !AppContext.downloader.isMoving(ent.id)) {
             menu.item("CTX_CHANGE_FOLDER") { AppMenuHandler.changeFolder(ent, window()) }
@@ -63,14 +70,17 @@ class DownloadRowMenu(private val withPrimaryActions: Boolean) {
         menu.item("MENU_PROPERTIES") { AppContext.app.showPropertiesWindow(ent) }
 
         // Plugin actions
-        val infoList = listOf(toDownloadInfo(ent))
+        val infoList = listOf(xdm.app.plugins.PluginManager.toDownloadInfo(ent))
         val pluginActions = xdm.app.plugins.PluginManager.getContextMenuActions(infoList)
         if (pluginActions.isNotEmpty()) {
             menu.addSeparator()
             for (action in pluginActions) {
                 menu.add(JMenuItem(action.label).apply {
                     action.tooltip?.let { toolTipText = it }
-                    addActionListener { action.handler.accept(infoList) }
+                    addActionListener {
+                        runCatching { action.handler.accept(infoList) }
+                            .onFailure { xdm.core.util.Logger.error("Plugin context menu action '${action.label}' failed", it) }
+                    }
                 })
             }
         }
@@ -94,16 +104,29 @@ class DownloadRowMenu(private val withPrimaryActions: Boolean) {
         if (entries.any { it.canRestart }) {
             menu.item("MENU_RESTART") { entries.filter { it.canRestart }.forEach { AppMenuHandler.restartDownload(it) } }
         }
+        val queuedIds = if (AppContext.hasDownloader) {
+            entries.filter { it.status == RecordStatus.READY && AppContext.downloader.queuePosition(it.id) != null }.map { it.id }
+        } else emptyList()
+        if (queuedIds.isNotEmpty()) {
+            menu.addSeparator()
+            menu.item("CTX_DOWNLOAD_NEXT") { AppContext.downloader.downloadNext(queuedIds) }
+            menu.item("CTX_MOVE_QUEUE_UP") { AppContext.downloader.moveQueueUp(queuedIds) }
+            menu.item("CTX_MOVE_QUEUE_DOWN") { AppContext.downloader.moveQueueDown(queuedIds) }
+            menu.item("CTX_MOVE_QUEUE_END") { AppContext.downloader.moveQueueToEnd(queuedIds) }
+        }
 
         // Plugin actions for bulk selection
-        val infoList = entries.map { toDownloadInfo(it) }
+        val infoList = entries.map { xdm.app.plugins.PluginManager.toDownloadInfo(it) }
         val pluginActions = xdm.app.plugins.PluginManager.getContextMenuActions(infoList)
         if (pluginActions.isNotEmpty()) {
             menu.addSeparator()
             for (action in pluginActions) {
                 menu.add(JMenuItem(action.label).apply {
                     action.tooltip?.let { toolTipText = it }
-                    addActionListener { action.handler.accept(infoList) }
+                    addActionListener {
+                        runCatching { action.handler.accept(infoList) }
+                            .onFailure { xdm.core.util.Logger.error("Plugin context menu action '${action.label}' failed", it) }
+                    }
                 })
             }
         }

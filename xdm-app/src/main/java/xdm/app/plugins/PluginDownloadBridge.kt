@@ -59,6 +59,16 @@ object PluginDownloadBridge {
         }
     }
 
+    private fun sanitizeFileName(rawName: String?, fallbackUrl: String): String {
+        val candidate = rawName?.takeIf { it.isNotBlank() } ?: FileUtils.getFileName(fallbackUrl)
+        val leaf = candidate
+            .replace('\\', '/')
+            .substringAfterLast('/')
+            .replace("..", "")
+        val sanitized = FileUtils.sanitizeFileName(leaf)?.replace('/', '_')?.replace('\\', '_')?.trim()?.trim('.')
+        return sanitized?.takeIf { it.isNotBlank() } ?: "download"
+    }
+
     /**
      * Bridges an active [PluginDownloadTask] into XDM Enhanced's central download store and UI.
      */
@@ -74,7 +84,7 @@ object PluginDownloadBridge {
         val id = if (raw == 0L) 1L else raw
         val defaultFolder = AppContext.config.defaultDownloadFolder
         val reqFolder = request.destinationFolder?.ifBlank { null } ?: defaultFolder
-        val reqFile = request.fileName?.ifBlank { null } ?: FileUtils.getFileName(request.url)
+        val reqFile = sanitizeFileName(request.fileName, request.url)
 
         val recognizerCat = runCatching {
             val raw = PluginManager.findUrlRecognizer(request.url)?.second?.analyze(request.url)?.suggestedCategory
@@ -102,7 +112,8 @@ object PluginDownloadBridge {
         val initialSize = task.totalBytes.coerceAtLeast(0)
         val initialProgress = if (initialSize > 0) ((initialDownloaded * 100) / initialSize).toInt().coerceIn(0, 100) else 0
 
-        val initialStatus = if (startNow) RecordStatus.DOWNLOADING else RecordStatus.PAUSED
+        val vpnOk = VpnPolicyManager.isVpnPrerequisiteMet()
+        val initialStatus = if (startNow && vpnOk) RecordStatus.DOWNLOADING else RecordStatus.PAUSED
 
         val record = DbRecord(
             id = id,
@@ -122,7 +133,7 @@ object PluginDownloadBridge {
         AppContext.downloader.store.add(record)
         EngineContext.ui.downloadAdded(id)
 
-        if (startNow && AppContext.config.showDownloadProgressWindow) {
+        if (startNow && vpnOk && AppContext.config.showDownloadProgressWindow) {
             AppContext.app.showProgressWindow(id, reqFile)
         }
 
@@ -139,7 +150,6 @@ object PluginDownloadBridge {
             }
         })
 
-        val vpnOk = VpnPolicyManager.isVpnPrerequisiteMet()
         if (startNow && !vpnOk) {
             record.status = RecordStatus.PAUSED
             AppContext.db.update(record)
@@ -243,6 +253,7 @@ object PluginDownloadBridge {
                         xdm.manager.DownloadCompleteNotification.NONE -> {}
                     }
                     EngineContext.hooks.downloadFinished(resolvedFile.absolutePath, id)
+                    EngineContext.hooks.allDownloadsDone()
                 }
                 TaskState.FAILED -> {
                     if (!failedTasks.add(id)) {
@@ -292,9 +303,15 @@ object PluginDownloadBridge {
         }
         completedTasks.remove(id)
         failedTasks.remove(id)
+        var started = false
         val task = activeTasks[id]
         if (task != null) {
-            task.resume()
+            try {
+                task.resume()
+                started = true
+            } catch (t: Throwable) {
+                Logger.error("Failed to resume plugin task $id", t)
+            }
         } else {
             val meta = taskMetadata[id] ?: AppContext.taskInfoDB.getPluginTask(id)
             if (meta != null) {
@@ -310,18 +327,21 @@ object PluginDownloadBridge {
                     try {
                         val req = PluginDownloadRequest(meta.url, meta.targetFolder, meta.fileName)
                         val newTask = provider.createDownloadTask(req)
-                        val adapter = PluginTaskAdapter(id, newTask, meta.targetFolder, meta.fileName)
-                        activeTasks[id] = newTask
-                        activeAdapters[id] = adapter
-                        val record = AppContext.db.getById(id)
-                        if (record != null) {
-                            newTask.addProgressListener(object : DownloadProgressListener {
-                                override fun onProgress(event: DownloadProgressEvent) {
-                                    handleProgress(id, record, event, meta.targetFolder)
-                                }
-                            })
+                        if (newTask != null) {
+                            val adapter = PluginTaskAdapter(id, newTask, meta.targetFolder, meta.fileName)
+                            activeTasks[id] = newTask
+                            activeAdapters[id] = adapter
+                            val record = AppContext.db.getById(id)
+                            if (record != null) {
+                                newTask.addProgressListener(object : DownloadProgressListener {
+                                    override fun onProgress(event: DownloadProgressEvent) {
+                                        handleProgress(id, record, event, meta.targetFolder)
+                                    }
+                                })
+                            }
+                            newTask.start()
+                            started = true
                         }
-                        newTask.start()
                     } catch (t: Throwable) {
                         Logger.error("Failed to recreate resumed plugin task $id", t)
                     }
@@ -330,10 +350,12 @@ object PluginDownloadBridge {
                 }
             }
         }
-        AppContext.db.getById(id)?.let { rec ->
-            rec.status = RecordStatus.DOWNLOADING
-            AppContext.db.update(rec)
-            EngineContext.ui.downloadUpdated(id)
+        if (started) {
+            AppContext.db.getById(id)?.let { rec ->
+                rec.status = RecordStatus.DOWNLOADING
+                AppContext.db.update(rec)
+                EngineContext.ui.downloadUpdated(id)
+            }
         }
     }
 
@@ -383,7 +405,12 @@ object PluginDownloadBridge {
         } else {
             cleanup()
         }
-        EngineContext.ui.downloadRemoved(id, 0)
+        EngineContext.ui.hideProgress(id)
+        EngineContext.ui.downloadsRemoved()
+    }
+
+    fun hasActiveTasks(): Boolean = activeTasks.values.any {
+        it.state == TaskState.DOWNLOADING || it.state == TaskState.READY
     }
 
     fun getTaskUrl(id: Long): String? = taskMetadata[id]?.url ?: AppContext.taskInfoDB.getPluginTask(id)?.url

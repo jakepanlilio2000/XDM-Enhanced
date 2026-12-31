@@ -470,10 +470,7 @@ object BrowserIntegration {
             enabled = true,
             fileExts = AppContext.config.fileExtensions,
             blockedHosts = AppContext.config.blockedHosts,
-            // The extension matches these against the path's end: subtitles carry their dot, so
-            // "SRT" cannot match a path like "/insert".
-            requestFileExts = AppContext.config.videoExtensions +
-                (if (AppContext.config.detectSubtitles) MediaFilter.SUBTITLE_EXTENSIONS.map { ".$it" } else emptyList()),
+            requestFileExts = requestFileExts(AppContext.config.videoExtensions, AppContext.config.detectSubtitles),
             mediaTypes = MediaFilter.MEDIA_TYPES +
                 (if (AppContext.config.detectSubtitles) MediaFilter.SUBTITLE_TYPES else emptyList()),
             matchingHosts = emptyList(),
@@ -509,6 +506,14 @@ object BrowserIntegration {
         }.sendResponse()
     }
 }
+
+/**
+ * Extensions sent to the browser extension in `/sync` as `requestFileExts`.
+ * Subtitle extensions are sent without a leading dot to match the format of [videoExtensions]
+ * (the extension checks the path extension segment directly).
+ */
+fun requestFileExts(videoExtensions: List<String>, detectSubtitles: Boolean): List<String> =
+    videoExtensions + if (detectSubtitles) MediaFilter.SUBTITLE_EXTENSIONS else emptyList()
 
 @Serializable
 data class ConfigDto(

@@ -121,7 +121,6 @@ object LinkPreflightService {
         callRef: AtomicReference<Call?>? = null,
         customClient: OkHttpClient? = null
     ): PreflightResult {
-        val okClient = customClient ?: defaultClient
         val parsedUrl = url.toHttpUrlOrNull()
         if (parsedUrl == null) {
             val fallbackName = FileUtils.sanitizeFileName(FileUtils.getFileName(url)) ?: "download"
@@ -140,6 +139,82 @@ object LinkPreflightService {
         }
 
         if (isCancelled()) return cancelledResult(url)
+
+        val okClient = if (customClient != null) {
+            customClient
+        } else {
+            if (!xdm.app.plugins.VpnPolicyManager.isVpnPrerequisiteMet()) {
+                val fallbackName = FileUtils.sanitizeFileName(FileUtils.getFileName(url)) ?: "download"
+                return PreflightResult(
+                    originalUrl = url,
+                    finalUrl = url,
+                    fileName = fallbackName,
+                    fileSize = null,
+                    contentType = null,
+                    contentDisposition = null,
+                    etag = null,
+                    statusCode = 0,
+                    isDownloadable = false,
+                    errorMessage = "VPN prerequisite not met"
+                )
+            }
+            val builder = defaultClient.newBuilder()
+            val pluginProxy = runCatching {
+                xdm.app.plugins.PluginManager.resolveProxy(
+                    parsedUrl.toUri(),
+                    xdm.plugin.api.network.ProxyResolution.NetworkEngine.HTTP
+                )
+            }.getOrNull()
+            if (pluginProxy != null) {
+                if (pluginProxy.isBlocked ||
+                    (pluginProxy.toJavaProxy() == null &&
+                        pluginProxy.fallbackPolicy == xdm.plugin.api.network.ProxyResolution.FallbackPolicy.FAIL_CLOSED)
+                ) {
+                    val fallbackName = FileUtils.sanitizeFileName(FileUtils.getFileName(url)) ?: "download"
+                    return PreflightResult(
+                        originalUrl = url,
+                        finalUrl = url,
+                        fileName = fallbackName,
+                        fileSize = null,
+                        contentType = null,
+                        contentDisposition = null,
+                        etag = null,
+                        statusCode = 0,
+                        isDownloadable = false,
+                        errorMessage = pluginProxy.blockedReason ?: "Proxy routing blocked by policy"
+                    )
+                }
+                pluginProxy.toJavaProxy()?.let { builder.proxy(it) }
+                if (!pluginProxy.username.isNullOrBlank()) {
+                    val user = pluginProxy.username!!
+                    val pass = pluginProxy.password ?: ""
+                    builder.proxyAuthenticator { _, response ->
+                        if (response.request.header("Proxy-Authorization") != null) return@proxyAuthenticator null
+                        val cred = okhttp3.Credentials.basic(user, pass)
+                        response.request.newBuilder().header("Proxy-Authorization", cred).build()
+                    }
+                }
+            } else if (AppContext.hasConfig) {
+                val cfg = AppContext.config
+                cfg.toProxy()?.let { builder.proxy(it) }
+                if (cfg.proxyUser.isNotBlank()) {
+                    val user = cfg.proxyUser
+                    val pass = cfg.proxyPass
+                    builder.proxyAuthenticator { _, response ->
+                        if (response.request.header("Proxy-Authorization") != null) return@proxyAuthenticator null
+                        val cred = okhttp3.Credentials.basic(user, pass)
+                        response.request.newBuilder().header("Proxy-Authorization", cred).build()
+                    }
+                }
+            }
+            if (AppContext.hasConfig && AppContext.config.ignoreCertErrors) {
+                xdm.app.InsecureTrust.ifEnabled(true)?.let { trust ->
+                    builder.sslSocketFactory(trust.socketFactory, trust.trustManager)
+                    builder.hostnameVerifier(trust.hostnameVerifier)
+                }
+            }
+            builder.build()
+        }
 
         // Step 1: Attempt non-destructive HEAD request
         val headReqBuilder = Request.Builder().url(parsedUrl).head()

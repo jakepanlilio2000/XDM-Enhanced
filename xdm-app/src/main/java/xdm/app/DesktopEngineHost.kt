@@ -207,7 +207,7 @@ object DesktopPlatformHooks : PlatformHooks {
             AppContext.platform.runVirusScan(filePath)
         }
         if (AppContext.config.runCommand) {
-            AppContext.platform.runCustomCommand(filePath)
+            AppContext.platform.runCustomCommand(filePath, id)
         }
         xdm.app.plugins.PluginManager.notifyDownloadCompleted(filePath, id)
     }

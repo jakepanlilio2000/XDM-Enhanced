@@ -210,8 +210,8 @@ class NetworkConfigPanel : SettingsPanel() {
     fun load() {
         val config = AppContext.config
         optProxy.selected = when {
+            config.useProxy && config.socksProxy -> ProxyMode.SOCKS
             config.useProxy -> ProxyMode.HTTP
-            config.socksProxy -> ProxyMode.SOCKS
             else -> ProxyMode.NONE
         }
         updateProxySettings()
@@ -314,8 +314,8 @@ class NetworkConfigPanel : SettingsPanel() {
 
     fun save() {
         val config = AppContext.config
-        val hasHost = txtProxyHost.text.isNotEmpty()
-        config.useProxy = optProxy.selected == ProxyMode.HTTP && hasHost
+        val hasHost = txtProxyHost.text.isNotBlank()
+        config.useProxy = optProxy.selected != ProxyMode.NONE && hasHost
         config.socksProxy = optProxy.selected == ProxyMode.SOCKS && hasHost
         config.proxyHost = txtProxyHost.text
         config.proxyPort = spProxyPort.value as Int

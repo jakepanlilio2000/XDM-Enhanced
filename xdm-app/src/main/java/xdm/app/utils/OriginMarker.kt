@@ -76,9 +76,12 @@ object OriginMarker {
     // java.io (not NIO, whose Path rejects the ':') opens "file:stream" as an alternate data stream;
     // this relies on jdk.io.File.enableADS, which is true by default. Replaces any existing stream.
     private fun markWindows(file: File, source: DownloadSource): Boolean {
+        val modified = file.lastModified()
         FileOutputStream(file.absolutePath + ":Zone.Identifier").use {
             it.write(zoneIdentifier(source).toByteArray(StandardCharsets.UTF_8))
         }
+        // Writing an alternate data stream on NTFS updates the file's last-modified time.
+        if (modified > 0) file.setLastModified(modified)
         return true
     }
 

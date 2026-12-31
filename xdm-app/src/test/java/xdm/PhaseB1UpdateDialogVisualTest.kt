@@ -18,7 +18,7 @@ import javax.swing.*
 
 class PhaseB1UpdateDialogVisualTest : DownloadManagerTestBase() {
 
-    private val artifactDir = File("C:/Users/Administrator/.gemini/antigravity/brain/1021f44a-ff70-4fe4-af84-ab35c2654b54")
+    private val artifactDir = File("target/test-screenshots")
 
     private val sampleRelease = ReleaseInfo(
         version = "1.0.0-beta.5",

@@ -33,7 +33,9 @@ object SkinPackager {
 
         val tempStaging = Files.createTempDirectory("xdm-skin-staging-").toFile()
         try {
-            // 2. Safe extraction with Zip Slip protection
+            // 2. Safe extraction with Zip Slip protection and bounded stream copy
+            var totalWritten = 0L
+            val buf = ByteArray(8192)
             ZipFile(archiveFile).use { zip ->
                 val entries = zip.entries()
                 while (entries.hasMoreElements()) {
@@ -47,9 +49,22 @@ object SkinPackager {
                         targetFile.mkdirs()
                     } else {
                         targetFile.parentFile?.mkdirs()
+                        var entryWritten = 0L
                         zip.getInputStream(entry).use { input ->
                             FileOutputStream(targetFile).use { output ->
-                                input.copyTo(output)
+                                while (true) {
+                                    val read = input.read(buf)
+                                    if (read == -1) break
+                                    entryWritten += read
+                                    totalWritten += read
+                                    if (entryWritten > SkinPackageValidator.MAX_ENTRY_BYTES) {
+                                        throw SecurityException("Archive entry '${entry.name}' exceeds maximum decompressed size.")
+                                    }
+                                    if (totalWritten > SkinPackageValidator.MAX_UNCOMPRESSED_BYTES) {
+                                        throw SecurityException("Archive exceeds maximum total decompressed size.")
+                                    }
+                                    output.write(buf, 0, read)
+                                }
                             }
                         }
                     }

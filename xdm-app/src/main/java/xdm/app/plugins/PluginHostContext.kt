@@ -268,6 +268,8 @@ class PluginHostContext(
         return reg
     }
 
+    private val themeListenerRegistrations = java.util.concurrent.ConcurrentHashMap<PluginThemeListener, Registration>()
+
     private val hostTheme: PluginTheme = object : PluginTheme {
         override fun isDark(): Boolean = ThemeManager.isDark
         override fun getAccentColor(): java.awt.Color = ThemeManager.currentAccent ?: ThemeManager.defaultAccentColor
@@ -279,6 +281,7 @@ class PluginHostContext(
 
         override fun addThemeListener(listener: PluginThemeListener?): Registration {
             if (listener == null) return Registration { }
+            themeListenerRegistrations.remove(listener)?.unregister()
             val themeListener = ThemeManager.ThemeChangeListener {
                 SwingUtilities.invokeLater {
                     runCatching { listener.onThemeChanged(this) }
@@ -294,13 +297,16 @@ class PluginHostContext(
             val reg = Registration {
                 ThemeManager.removeThemeListener(themeListener)
                 SkinManager.removeSkinListener(skinListener)
+                themeListenerRegistrations.remove(listener)
             }
+            themeListenerRegistrations[listener] = reg
             registrations.add(reg)
             return reg
         }
 
         override fun removeThemeListener(listener: PluginThemeListener?) {
-            // Supported via Registration handle
+            if (listener == null) return
+            themeListenerRegistrations.remove(listener)?.unregister()
         }
     }
 
@@ -370,28 +376,7 @@ class PluginHostContext(
             return emptyList()
         }
         val records = AppContext.db.findAll { true }
-        return records.map { rec ->
-            val taskInfo = AppContext.taskInfoDB.getHttpTask(rec.id)
-            val destPath = if (taskInfo != null) {
-                File(taskInfo.targetFolder, rec.fileName).absolutePath
-            } else {
-                rec.fileName
-            }
-            val url = taskInfo?.url ?: ""
-            DownloadInfo(
-                rec.id,
-                url,
-                rec.fileName,
-                destPath,
-                rec.size,
-                rec.downloaded,
-                rec.progress,
-                rec.speed,
-                rec.status.name,
-                rec.categoryId ?: "None",
-                rec.date
-            )
-        }
+        return records.map { PluginManager.toDownloadInfo(it) }
     }
 
     override fun submitDownload(request: PluginDownloadRequest?) {

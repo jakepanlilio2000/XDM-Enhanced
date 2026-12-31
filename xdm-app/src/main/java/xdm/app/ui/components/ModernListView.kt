@@ -48,7 +48,7 @@ class ModernListView(
                 handleTablePopup(e)
             }
             private fun handleTablePopup(e: MouseEvent) {
-                if (e.isPopupTrigger || isMacPopupTrigger(e) || SwingUtilities.isRightMouseButton(e)) {
+                if (e.isPopupTrigger || isMacPopupTrigger(e)) {
                     val row = table.rowAtPoint(e.point)
                     if (row != -1) {
                         if (!table.isRowSelected(row)) {

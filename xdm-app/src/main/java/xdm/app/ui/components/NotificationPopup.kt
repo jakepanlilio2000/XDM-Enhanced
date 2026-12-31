@@ -190,7 +190,7 @@ object NotificationPopup {
             runCatching {
                 if (!FlatNativeWindowsLibrary.isLoaded()) return
                 val hwnd = FlatNativeWindowsLibrary.getHWND(window)
-                if (hwnd != 0L) FlatNativeWindowsLibrary.setWindowCornerPreference(hwnd, FlatNativeWindowsLibrary.DWMWCP_ROUND)
+                if (hwnd != 0L) FlatNativeWindowsLibrary.dwmSetWindowCornerPreference(hwnd, FlatNativeWindowsLibrary.DWMWCP_ROUND)
             }
         }
 
