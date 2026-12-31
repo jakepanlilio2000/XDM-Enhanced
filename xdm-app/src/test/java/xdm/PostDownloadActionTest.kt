@@ -35,7 +35,7 @@ class PostDownloadActionTest {
 
     @Test
     fun testVariableSubstitutionWithSpacesAndUnicode() {
-        val testFile = File("C:\\Downloads\\日本語 フォルダ\\Sample Video (2026).mp4")
+        val testFile = File(File(tempDir.toFile(), "日本語 フォルダ"), "Sample Video (2026).mp4")
 
         // %file%
         assertEquals(

@@ -27,7 +27,7 @@ fun resolveAccessibleFolder(preferred: String): String {
     if (preferred.isBlank()) return fallbackDownloadFolder()
     val f = File(preferred)
     val ancestor = VolumeHints.existingAncestor(f.absolutePath)
-    if (ancestor != null) {
+    if (f.exists() || (ancestor != null && ancestor.canWrite())) {
         return f.absolutePath
     }
     return fallbackDownloadFolder()

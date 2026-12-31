@@ -19,6 +19,7 @@ class CompletionActionTest {
 
     private lateinit var mockPower: MockPowerManager
     private var originalPower: IPowerManager = PowerManager.current
+    private var previousDownloader: xdm.manager.DownloadManager? = null
 
     class MockPowerManager(
         var sleepSupported: Boolean = true,
@@ -40,6 +41,14 @@ class CompletionActionTest {
         xdm.app.I8N.loadTexts("en")
         mockPower = MockPowerManager()
         PowerManager.current = mockPower
+        if (AppContext.hasDownloader) {
+            previousDownloader = AppContext.downloader
+        }
+        AppContext.downloader = xdm.manager.DownloadManager(
+            xdm.app.AppDB(File(tempDir.toFile(), "dm-db").apply { mkdirs() }.absolutePath),
+            xdm.core.downloaders.TaskInfoDB(File(tempDir.toFile(), "dm-tasks").apply { mkdirs() }.absolutePath),
+            File(tempDir.toFile(), "dm-tmp").apply { mkdirs() }.absolutePath
+        )
         CompletionCoordinator.reset()
         CompletionCoordinator.headlessOrTesting = true
     }
@@ -47,7 +56,10 @@ class CompletionActionTest {
     @AfterEach
     fun tearDown() {
         PowerManager.current = originalPower
+        previousDownloader?.let { AppContext.downloader = it }
+        previousDownloader = null
         CompletionCoordinator.reset()
+        CompletionCoordinator.headlessOrTesting = false
     }
 
     @Test
