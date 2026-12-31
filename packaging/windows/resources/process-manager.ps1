@@ -7,6 +7,12 @@ param(
 
 $appName = "xdm-app.exe"
 
+function Normalize-FullPath {
+    param([string]$Path)
+    if ([string]::IsNullOrWhiteSpace($Path)) { return "" }
+    return [IO.Path]::GetFullPath($Path).TrimEnd('\', '/').ToLowerInvariant()
+}
+
 function Get-TargetXdmProcess {
     param([string]$Dir)
     if ([string]::IsNullOrWhiteSpace($Dir) -eq $false) {
@@ -14,18 +20,18 @@ function Get-TargetXdmProcess {
     } else {
         $dirs = @("$env:LOCALAPPDATA\Programs\XDM Enhanced", "$env:ProgramFiles\XDM Enhanced")
     }
-    $targets = $dirs | ForEach-Object { (Join-Path $_ $appName).ToLower() }
+    $targets = @($dirs | ForEach-Object { Normalize-FullPath (Join-Path $_ $appName) })
 
-    $procs = Get-CimInstance Win32_Process -Filter "Name = '$appName'" -ErrorAction SilentlyContinue | Where-Object {
-        $_.ExecutablePath -and ($targets -contains $_.ExecutablePath.ToLower())
-    }
-    return $procs | Select-Object -First 1
+    $procs = @(Get-CimInstance Win32_Process -Filter "Name = '$appName'" -ErrorAction SilentlyContinue | Where-Object {
+        $_.ExecutablePath -and ($targets -contains (Normalize-FullPath $_.ExecutablePath))
+    })
+    return $procs
 }
 
 if ($Action -eq "check") {
-    $proc = Get-TargetXdmProcess -Dir $TargetDir
-    if ($proc) {
-        [Console]::Out.Write("RUNNING:$($proc.ProcessId)")
+    $procs = @(Get-TargetXdmProcess -Dir $TargetDir)
+    if ($procs.Count -gt 0) {
+        [Console]::Out.Write("RUNNING:$($procs[0].ProcessId)")
     } else {
         [Console]::Out.Write("NOT_RUNNING")
     }
@@ -33,18 +39,22 @@ if ($Action -eq "check") {
 }
 
 if ($Action -eq "shutdown") {
-    $targetProc = if ($PidToWait -gt 0) {
-        Get-Process -Id $PidToWait -ErrorAction SilentlyContinue
-    } else {
-        Get-TargetXdmProcess -Dir $TargetDir
+    $pidsToMonitor = [System.Collections.Generic.List[int]]::new()
+    if ($PidToWait -gt 0 -and (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue)) {
+        $pidsToMonitor.Add($PidToWait)
+    }
+    if ($PidToWait -le 0 -or [string]::IsNullOrWhiteSpace($TargetDir) -eq $false) {
+        foreach ($p in @(Get-TargetXdmProcess -Dir $TargetDir)) {
+            if (-not $pidsToMonitor.Contains([int]$p.ProcessId)) {
+                $pidsToMonitor.Add([int]$p.ProcessId)
+            }
+        }
     }
 
-    if (-not $targetProc) {
+    if ($pidsToMonitor.Count -eq 0) {
         [Console]::Out.Write("CLOSED")
         exit 0
     }
-
-    $pidToMonitor = if ($PidToWait -gt 0) { $PidToWait } else { $targetProc.ProcessId }
 
     # 1. Request graceful shutdown via loopback HTTP IPC
     try {
@@ -58,29 +68,41 @@ if ($Action -eq "shutdown") {
         } catch {}
     }
 
-    # 3. Bounded wait for process to terminate cleanly
+    # 3. Bounded wait for all target processes to terminate cleanly
     $deadline = [System.DateTime]::UtcNow.AddSeconds($TimeoutSec)
     while ([System.DateTime]::UtcNow -lt $deadline) {
         Start-Sleep -Milliseconds 400
-        $alive = Get-Process -Id $pidToMonitor -ErrorAction SilentlyContinue
-        if (-not $alive) {
+        $alive = @($pidsToMonitor | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
+        if ($alive.Count -eq 0) {
             [Console]::Out.Write("CLOSED")
             exit 0
         }
     }
-    [Console]::Out.Write("STILL_RUNNING:$pidToMonitor")
+    $stillAlive = @($pidsToMonitor | Where-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue })
+    if ($stillAlive.Count -eq 0) {
+        [Console]::Out.Write("CLOSED")
+    } else {
+        [Console]::Out.Write("STILL_RUNNING:$($stillAlive[0])")
+    }
     exit 0
 }
 
 if ($Action -eq "force") {
-    $procToKill = if ($PidToWait -gt 0) {
-        Get-Process -Id $PidToWait -ErrorAction SilentlyContinue
-    } else {
-        $p = Get-TargetXdmProcess -Dir $TargetDir
-        if ($p) { Get-Process -Id $p.ProcessId -ErrorAction SilentlyContinue } else { $null }
+    $pidsToKill = [System.Collections.Generic.List[int]]::new()
+    if ($PidToWait -gt 0 -and (Get-Process -Id $PidToWait -ErrorAction SilentlyContinue)) {
+        $pidsToKill.Add($PidToWait)
     }
-    if ($procToKill) {
-        Stop-Process -Id $procToKill.Id -Force -ErrorAction SilentlyContinue
+    if ($PidToWait -le 0 -or [string]::IsNullOrWhiteSpace($TargetDir) -eq $false) {
+        foreach ($p in @(Get-TargetXdmProcess -Dir $TargetDir)) {
+            if (-not $pidsToKill.Contains([int]$p.ProcessId)) {
+                $pidsToKill.Add([int]$p.ProcessId)
+            }
+        }
+    }
+    if ($pidsToKill.Count -gt 0) {
+        foreach ($procId in $pidsToKill) {
+            Stop-Process -Id $procId -Force -ErrorAction SilentlyContinue
+        }
         Start-Sleep -Milliseconds 500
     }
     [Console]::Out.Write("TERMINATED")

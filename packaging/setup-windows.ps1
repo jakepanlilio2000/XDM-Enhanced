@@ -185,36 +185,51 @@ elseif ($wixMajor -gt 0) { Write-Host "   too old (v$wixMajor): rerun with -Inst
 else { Write-Host '   missing (MSI only): rerun with -InstallWix'; $missing += 'WiX 7' }
 
 Write-Host '>> NSIS (for the Windows installer)'
-$makensisCandidates = @(
-  'C:\Program Files (x86)\NSIS\makensis.exe',
-  'C:\Program Files\NSIS\makensis.exe'
-)
-$makensisCmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
-if ($makensisCmd) { $makensisCandidates = @($makensisCmd.Source) + $makensisCandidates }
-$foundMakensis = $makensisCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+function Find-Makensis {
+  $candidates = @()
+  $cmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+  if ($cmd) { $candidates += $cmd.Source }
+  $candidates += @(
+    'C:\Program Files (x86)\NSIS\makensis.exe',
+    'C:\Program Files\NSIS\makensis.exe',
+    (Join-Path $env:USERPROFILE 'tools\nsis\makensis.exe')
+  )
+  $candidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+
+$foundMakensis = Find-Makensis
 
 if (-not $foundMakensis -and $InstallNsis) {
   if (Get-Command choco.exe -ErrorAction SilentlyContinue) {
-    Write-Host '   installing NSIS via chocolatey...'
-    & choco install nsis --no-progress -y
+    for ($attempt = 1; $attempt -le 3; $attempt++) {
+      Write-Host "   installing NSIS via chocolatey (attempt $attempt/3)..."
+      & choco install nsis --no-progress -y
+      $chocoExit = $LASTEXITCODE
+      Update-SessionPath
+      $foundMakensis = Find-Makensis
+      if ($foundMakensis) { break }
+      if ($attempt -lt 3) {
+        $delay = $attempt * 5
+        Write-Host "   chocolatey attempt $attempt failed (exit $chocoExit); retrying in ${delay}s..."
+        Start-Sleep -Seconds $delay
+      }
+    }
   }
-  Update-SessionPath
-  $makensisCmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
-  if ($makensisCmd) { $makensisCandidates = @($makensisCmd.Source) + $makensisCandidates }
-  $foundMakensis = $makensisCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
   if (-not $foundMakensis -and (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
     Write-Host '   chocolatey did not provide makensis.exe; installing NSIS via winget...'
     & winget install NSIS.NSIS --silent --accept-source-agreements --accept-package-agreements
     Update-SessionPath
-    $makensisCmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
-    if ($makensisCmd) { $makensisCandidates = @($makensisCmd.Source) + $makensisCandidates }
-    $foundMakensis = $makensisCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+    $foundMakensis = Find-Makensis
   }
 }
 
 if ($foundMakensis) {
   $ver = (& $foundMakensis /VERSION)
   Write-Host "   ok: NSIS $ver ($foundMakensis)"
+} elseif ($InstallNsis) {
+  Write-Host '   FAILED: NSIS installation did not produce makensis.exe'
+  $missing += 'NSIS'
+  throw 'Failed to install NSIS (makensis.exe not found after retrying Chocolatey and attempting winget). Install NSIS manually from https://nsis.sourceforge.io/'
 } else {
   Write-Host '   missing (NSIS installer only): install NSIS from https://nsis.sourceforge.io/ or rerun with -InstallNsis'
 }

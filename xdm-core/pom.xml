@@ -11,7 +11,7 @@
     <artifactId>xdm-core</artifactId>
     <packaging>jar</packaging>
     <name>xdm-core</name>
-    <url>https://github.com/subhra74/xdm</url>
+    <url>https://github.com/jakepanlilio2000/XDM-Enhanced</url>
 
     <licenses>
         <license>
@@ -26,12 +26,6 @@
         <maven.compiler.target>8</maven.compiler.target>
         <maven.compiler.source>8</maven.compiler.source>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <junit.version>5.11.4</junit.version>
-        <!-- 2.3.21 or newer: 2.3.0 cannot resolve java.lang.foreign's allocateFrom overloads
-             when the compiler runs on the JetBrains Runtime (what IntelliJ builds with),
-             which breaks xdm-app's Windows layer. -->
-        <kotlin.version>2.3.21</kotlin.version>
-        <serialization.version>1.10.0</serialization.version>
     </properties>
 
     <dependencies>
@@ -103,7 +97,7 @@
         <dependency>
             <groupId>org.conscrypt</groupId>
             <artifactId>conscrypt-openjdk-uber</artifactId>
-            <version>2.7.0</version>
+            <version>${conscrypt.version}</version>
             <scope>test</scope>
         </dependency>
         <!-- Source: https://mvnrepository.com/artifact/commons-httpclient/commons-httpclient -->
@@ -163,6 +157,7 @@
                 <configuration>
                     <includes>
                         <include>**/Test*.java</include>
+                        <include>**/*Test.java</include>
                     </includes>
                     <!-- Each test class runs in a fresh JVM. The HTTP downloader tests spin up
                          many real networked downloads (some deliberately stalled); a fresh fork

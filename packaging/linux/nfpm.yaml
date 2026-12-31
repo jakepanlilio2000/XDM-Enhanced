@@ -25,8 +25,6 @@ contents:
     type: symlink
   - src: packaging/linux/xdm-app.desktop
     dst: /usr/share/applications/xdm-app.desktop
-  - src: packaging/linux/xdm-app.desktop
-    dst: /usr/share/applications/xdm-enhanced.desktop
   - { src: xdm-app/src/main/resources/images/xdm-logo-16.png,  dst: /usr/share/icons/hicolor/16x16/apps/xdm-app.png }
   - { src: xdm-app/src/main/resources/images/xdm-logo-24.png,  dst: /usr/share/icons/hicolor/24x24/apps/xdm-app.png }
   - { src: xdm-app/src/main/resources/images/xdm-logo-32.png,  dst: /usr/share/icons/hicolor/32x32/apps/xdm-app.png }
@@ -57,10 +55,6 @@ scripts:
   preinstall: packaging/linux/preinstall.sh
   postinstall: packaging/linux/postinstall.sh
   postremove: packaging/linux/postremove.sh
-
-# XDM 8 was packaged as xdman (deb) and xdman_gtk: installing XDM 9 removes it (PACKAGING.md 11).
-replaces: [xdman, xdman_gtk]
-conflicts: [xdman, xdman_gtk]
 
 # Hard dependencies: what the runtime's AWT/X11 and font code link against (X11 is always the
 # fallback). Recommended: the native Wayland toolkit's libraries (libawt_wlawt, PACKAGING.md 7.6),

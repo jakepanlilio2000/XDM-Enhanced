@@ -15,10 +15,18 @@ on:
     branches: [ "master" ]
     paths:
       - "xdm-app/src/main/resources/lang/**"
+      - "xdm-app/src/main/java/xdm/app/I8N.kt"
+      - "xdm-app/src/test/java/xdm/LanguageFilesTest.kt"
+      - "xdm-app/src/tools/LangIndex.java"
+      - ".github/workflows/translations.yml"
   workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: translations-${{ github.ref }}
+  cancel-in-progress: true
 
 env:
   MAVEN_OPTS: >-

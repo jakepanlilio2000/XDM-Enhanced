@@ -11,7 +11,7 @@
     <artifactId>xdm-manager</artifactId>
     <packaging>jar</packaging>
     <name>xdm-manager</name>
-    <url>https://github.com/subhra74/xdm</url>
+    <url>https://github.com/jakepanlilio2000/XDM-Enhanced</url>
 
     <licenses>
         <license>
@@ -26,10 +26,6 @@
         <maven.compiler.target>8</maven.compiler.target>
         <maven.compiler.source>8</maven.compiler.source>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <junit.version>5.11.4</junit.version>
-        <!-- Same Kotlin and serialization as xdm-core, xdm-capture and xdm-app (and the Android build's catalog). -->
-        <kotlin.version>2.3.21</kotlin.version>
-        <serialization.version>1.10.0</serialization.version>
     </properties>
 
     <dependencies>
@@ -59,7 +55,7 @@
         <dependency>
             <groupId>xdm-capture</groupId>
             <artifactId>xdm-capture</artifactId>
-            <version>1.2.0</version>
+            <version>${project.version}</version>
         </dependency>
     </dependencies>
 

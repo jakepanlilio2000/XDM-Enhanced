@@ -11,7 +11,7 @@
     <artifactId>xdm-torrent</artifactId>
     <packaging>jar</packaging>
     <name>xdm-torrent</name>
-    <url>https://github.com/subhra74/xdm</url>
+    <url>https://github.com/jakepanlilio2000/XDM-Enhanced</url>
 
     <licenses>
         <license>
@@ -24,10 +24,6 @@
         <maven.compiler.target>8</maven.compiler.target>
         <maven.compiler.source>8</maven.compiler.source>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <junit.version>5.11.4</junit.version>
-        <kotlin.version>2.3.21</kotlin.version>
-        <serialization.version>1.10.0</serialization.version>
-        <libtorrent4j.version>2.1.0-35</libtorrent4j.version>
     </properties>
 
     <dependencies>
@@ -56,7 +52,7 @@
         <dependency>
             <groupId>xdm-core</groupId>
             <artifactId>xdm-core</artifactId>
-            <version>1.2.0</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.libtorrent4j</groupId>
@@ -122,8 +118,10 @@
                 <configuration>
                     <includes>
                         <include>**/*Test*.java</include>
-                        <include>**/*Test*.kt</include>
                     </includes>
+                    <excludes>
+                        <exclude>**/*Fixture*</exclude>
+                    </excludes>
                     <reuseForks>false</reuseForks>
                     <forkCount>1</forkCount>
                     <argLine>--enable-native-access=ALL-UNNAMED</argLine>

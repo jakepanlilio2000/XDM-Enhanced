@@ -14,7 +14,9 @@ RequestExecutionLevel user
 !ifndef PRODUCT_VERSION
   !define PRODUCT_VERSION "1.2.0"
 !endif
-!define PRODUCT_VERSION_NUM "1.2.0.0"
+!ifndef PRODUCT_VERSION_NUM
+  !define PRODUCT_VERSION_NUM "1.2.0.0"
+!endif
 !define PRODUCT_PUBLISHER "XDM Enhanced Contributors"
 !define PRODUCT_WEB_SITE "https://github.com/jakepanlilio2000/XDM-Enhanced"
 !define PRODUCT_SUPPORT_URL "https://github.com/jakepanlilio2000/XDM-Enhanced/issues"
@@ -51,6 +53,7 @@ OutFile "${OUT_FILE}"
 ; --- Global Variables ---
 Var IsAdmin
 Var RegRoot
+Var InstallScope
 Var CustomDir
 Var RunningPid
 Var ForceCloseOpt
@@ -71,7 +74,6 @@ Var ForceCloseOpt
 !insertmacro MUI_PAGE_LICENSE "${LICENSE_FILE}"
 
 ; Components Page
-!define MUI_COMPONENTSPAGE_NODESC
 !insertmacro MUI_PAGE_COMPONENTS
 
 ; Directory Page
@@ -102,7 +104,7 @@ VIAddVersionKey "CompanyName" "${PRODUCT_PUBLISHER}"
 VIAddVersionKey "FileDescription" "${PRODUCT_NAME} Setup"
 VIAddVersionKey "FileVersion" "${PRODUCT_VERSION_NUM}"
 VIAddVersionKey "LegalCopyright" "Copyright (C) 2026 XDM Enhanced Contributors"
-VIAddVersionKey "OriginalFilename" "XDM-Enhanced-Setup-v1.2.0-win-x64.exe"
+VIAddVersionKey "OriginalFilename" "XDM-Enhanced-Setup-v${PRODUCT_VERSION}-win-x64.exe"
 
 ; ==============================================================================
 ; Helper Function: Check & Prompt If App Is Running
@@ -124,9 +126,25 @@ Function CheckAppRunning
     StrCpy $ForceCloseOpt "1"
   ${EndIf}
 
+  ; Normalize target directory by stripping trailing backslashes (except bare drive root like C:\)
+  StrCpy $R2 "$INSTDIR"
+  ${Do}
+    StrLen $R4 $R2
+    ${If} $R4 <= 3
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $R3 $R2 1 -1
+    ${If} $R3 == "\"
+      StrCpy $R2 $R2 -1
+    ${Else}
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
+
+  StrCpy $R5 0
   CheckLoop:
     ; Check if an installed instance of XDM Enhanced is running
-    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$INSTDIR" -Action check'
+    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$R2" -Action check'
     Pop $0 ; return code
     Pop $1 ; stdout
     ${If} $1 == "NOT_RUNNING"
@@ -143,7 +161,7 @@ Function CheckAppRunning
 
     ; Step 1: Request graceful shutdown with bounded wait
     DetailPrint "Requesting graceful shutdown of ${PRODUCT_NAME} (PID: $RunningPid)..."
-    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$INSTDIR" -Action shutdown -PidToWait $RunningPid -TimeoutSec 6'
+    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$R2" -Action shutdown -PidToWait $RunningPid -TimeoutSec 6'
     Pop $0
     Pop $1
     ${If} $1 == "CLOSED"
@@ -166,10 +184,22 @@ Function CheckAppRunning
         IDRETRY CheckLoop IDCANCEL CancelInstall
 
     DoForceClose:
-      DetailPrint "Force-closing ${PRODUCT_NAME} (PID: $RunningPid)..."
+      IntOp $R5 $R5 + 1
+      DetailPrint "Force-closing ${PRODUCT_NAME} (PID: $RunningPid) (attempt $R5/3)..."
       nsExec::Exec 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -Action force -PidToWait $RunningPid'
       Sleep 500
-      Goto DoneCheck
+      ${If} $R5 >= 3
+        nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$R2" -Action check'
+        Pop $0
+        Pop $1
+        ${If} $1 != "NOT_RUNNING"
+          MessageBox MB_OK|MB_ICONSTOP "Could not close ${PRODUCT_NAME} after 3 attempts ($1). Please close it manually and run Setup again."
+          SetErrorLevel 2
+          Abort
+        ${EndIf}
+        Goto DoneCheck
+      ${EndIf}
+      Goto CheckLoop
 
     CancelInstall:
       DetailPrint "Installation cancelled by user."
@@ -177,10 +207,22 @@ Function CheckAppRunning
 
     SilentEscalation:
       ${If} $ForceCloseOpt == "1"
-        DetailPrint "Silent mode with /FORCE_CLOSE: Terminating PID $RunningPid..."
+        IntOp $R5 $R5 + 1
+        DetailPrint "Silent mode with /FORCE_CLOSE: Terminating PID $RunningPid (attempt $R5/3)..."
         nsExec::Exec 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -Action force -PidToWait $RunningPid'
         Sleep 500
-        Goto DoneCheck
+        ${If} $R5 >= 3
+          nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$R2" -Action check'
+          Pop $0
+          Pop $1
+          ${If} $1 != "NOT_RUNNING"
+            DetailPrint "Silent mode: Could not terminate ${PRODUCT_NAME} after 3 attempts ($1). Aborting installation."
+            SetErrorLevel 2
+            Abort
+          ${EndIf}
+          Goto DoneCheck
+        ${EndIf}
+        Goto CheckLoop
       ${Else}
         DetailPrint "Silent mode: ${PRODUCT_NAME} (PID: $RunningPid) is running and /FORCE_CLOSE was not specified. Aborting installation."
         SetErrorLevel 2
@@ -207,9 +249,25 @@ Function un.CheckAppRunning
     StrCpy $ForceCloseOpt "1"
   ${EndIf}
 
+  ; Normalize target directory by stripping trailing backslashes (except bare drive root like C:\)
+  StrCpy $R2 "$INSTDIR"
+  ${Do}
+    StrLen $R4 $R2
+    ${If} $R4 <= 3
+      ${ExitDo}
+    ${EndIf}
+    StrCpy $R3 $R2 1 -1
+    ${If} $R3 == "\"
+      StrCpy $R2 $R2 -1
+    ${Else}
+      ${ExitDo}
+    ${EndIf}
+  ${Loop}
+
+  StrCpy $R5 0
   UnCheckLoop:
     ; Check if an installed instance of XDM Enhanced is running
-    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$INSTDIR" -Action check'
+    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$R2" -Action check'
     Pop $0
     Pop $1
     ${If} $1 == "NOT_RUNNING"
@@ -226,7 +284,7 @@ Function un.CheckAppRunning
 
     ; Step 1: Request graceful shutdown with bounded wait
     DetailPrint "Requesting graceful shutdown of ${PRODUCT_NAME} (PID: $RunningPid)..."
-    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$INSTDIR" -Action shutdown -PidToWait $RunningPid -TimeoutSec 6'
+    nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$R2" -Action shutdown -PidToWait $RunningPid -TimeoutSec 6'
     Pop $0
     Pop $1
     ${If} $1 == "CLOSED"
@@ -249,10 +307,22 @@ Function un.CheckAppRunning
         IDRETRY UnCheckLoop IDCANCEL UnCancelInstall
 
     UnDoForceClose:
-      DetailPrint "Force-closing ${PRODUCT_NAME} (PID: $RunningPid)..."
+      IntOp $R5 $R5 + 1
+      DetailPrint "Force-closing ${PRODUCT_NAME} (PID: $RunningPid) (attempt $R5/3)..."
       nsExec::Exec 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -Action force -PidToWait $RunningPid'
       Sleep 500
-      Goto UnDoneCheck
+      ${If} $R5 >= 3
+        nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$R2" -Action check'
+        Pop $0
+        Pop $1
+        ${If} $1 != "NOT_RUNNING"
+          MessageBox MB_OK|MB_ICONSTOP "Could not close ${PRODUCT_NAME} after 3 attempts ($1). Please close it manually and run Uninstaller again."
+          SetErrorLevel 2
+          Abort
+        ${EndIf}
+        Goto UnDoneCheck
+      ${EndIf}
+      Goto UnCheckLoop
 
     UnCancelInstall:
       DetailPrint "Uninstallation cancelled by user."
@@ -260,10 +330,22 @@ Function un.CheckAppRunning
 
     UnSilentEscalation:
       ${If} $ForceCloseOpt == "1"
-        DetailPrint "Silent mode with /FORCE_CLOSE: Terminating PID $RunningPid..."
+        IntOp $R5 $R5 + 1
+        DetailPrint "Silent mode with /FORCE_CLOSE: Terminating PID $RunningPid (attempt $R5/3)..."
         nsExec::Exec 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -Action force -PidToWait $RunningPid'
         Sleep 500
-        Goto UnDoneCheck
+        ${If} $R5 >= 3
+          nsExec::ExecToStack 'powershell -NoProfile -ExecutionPolicy Bypass -File "$PLUGINSDIR\process-manager.ps1" -TargetDir "$R2" -Action check'
+          Pop $0
+          Pop $1
+          ${If} $1 != "NOT_RUNNING"
+            DetailPrint "Silent mode: Could not terminate ${PRODUCT_NAME} after 3 attempts ($1). Aborting uninstallation."
+            SetErrorLevel 2
+            Abort
+          ${EndIf}
+          Goto UnDoneCheck
+        ${EndIf}
+        Goto UnCheckLoop
       ${Else}
         DetailPrint "Silent mode: ${PRODUCT_NAME} (PID: $RunningPid) is running and /FORCE_CLOSE was not specified. Aborting uninstallation."
         SetErrorLevel 2
@@ -283,6 +365,8 @@ Function .onInit
     Abort
   ${EndIf}
 
+  SetRegView 64
+
   ; Determine privilege level & default install location
   StrCpy $CustomDir "0"
   ${If} $INSTDIR != "$PROGRAMFILES64\XDM Enhanced"
@@ -296,6 +380,7 @@ Function .onInit
   ${OrIf} $0 == "Power"
     StrCpy $IsAdmin "1"
     StrCpy $RegRoot "HKLM"
+    StrCpy $InstallScope "machine"
     SetShellVarContext all
     ${If} $CustomDir == "0"
       StrCpy $INSTDIR "$PROGRAMFILES64\XDM Enhanced"
@@ -303,6 +388,7 @@ Function .onInit
   ${Else}
     StrCpy $IsAdmin "0"
     StrCpy $RegRoot "HKCU"
+    StrCpy $InstallScope "user"
     SetShellVarContext current
     ${If} $CustomDir == "0"
       StrCpy $INSTDIR "$LOCALAPPDATA\Programs\XDM Enhanced"
@@ -313,7 +399,12 @@ Function .onInit
   ${If} $CustomDir == "0"
     ReadRegStr $1 HKLM "${PRODUCT_DIR_REGKEY}" "InstallDir"
     ${If} $1 != ""
-      StrCpy $INSTDIR $1
+      ${If} $IsAdmin == "1"
+        StrCpy $INSTDIR $1
+      ${Else}
+        MessageBox MB_OK|MB_ICONEXCLAMATION "${PRODUCT_NAME} is already installed for all users at:$\r$\n$1$\r$\n$\r$\nAdministrator rights are required to upgrade the per-machine installation. Please re-run Setup as Administrator."
+        Abort
+      ${EndIf}
     ${Else}
       ReadRegStr $1 HKCU "${PRODUCT_DIR_REGKEY}" "InstallDir"
       ${If} $1 != ""
@@ -330,16 +421,47 @@ FunctionEnd
 ; Uninstaller Initialization (un.onInit)
 ; ==============================================================================
 Function un.onInit
-  Call un.CheckAppRunning
+  SetRegView 64
 
-  UserInfo::GetAccountType
-  Pop $0
-  ${If} $0 == "Admin"
-  ${OrIf} $0 == "Power"
+  ; Detect install scope so uninstall removes shortcuts from the matching scope only
+  StrCpy $InstallScope ""
+  ReadRegStr $1 HKLM "${PRODUCT_DIR_REGKEY}" "InstallScope"
+  ReadRegStr $2 HKLM "${PRODUCT_DIR_REGKEY}" "InstallDir"
+  ReadRegStr $3 HKCU "${PRODUCT_DIR_REGKEY}" "InstallScope"
+  ReadRegStr $4 HKCU "${PRODUCT_DIR_REGKEY}" "InstallDir"
+
+  ${If} $2 != ""
+  ${AndIf} $2 == $INSTDIR
+    StrCpy $InstallScope "machine"
+  ${ElseIf} $4 != ""
+  ${AndIf} $4 == $INSTDIR
+    StrCpy $InstallScope "user"
+  ${ElseIf} $1 == "machine"
+    StrCpy $InstallScope "machine"
+  ${ElseIf} $3 == "user"
+    StrCpy $InstallScope "user"
+  ${ElseIf} $2 != ""
+    StrCpy $InstallScope "machine"
+  ${ElseIf} $4 != ""
+    StrCpy $InstallScope "user"
+  ${Else}
+    UserInfo::GetAccountType
+    Pop $0
+    ${If} $0 == "Admin"
+    ${OrIf} $0 == "Power"
+      StrCpy $InstallScope "machine"
+    ${Else}
+      StrCpy $InstallScope "user"
+    ${EndIf}
+  ${EndIf}
+
+  ${If} $InstallScope == "machine"
     SetShellVarContext all
   ${Else}
     SetShellVarContext current
   ${EndIf}
+
+  Call un.CheckAppRunning
 FunctionEnd
 
 ; ==============================================================================
@@ -363,10 +485,13 @@ Section "${PRODUCT_NAME} Core Files (Required)" SEC_CORE
   ; Tune GC based on Windows build (Windows 10 build 17134+ supports ZGC)
   ReadRegStr $0 HKLM "SOFTWARE\Microsoft\Windows NT\CurrentVersion" "CurrentBuildNumber"
   ${If} $0 >= 17134
-    ${If} ${FileExists} "$INSTDIR\app\xdm-app.cfg.zgc"
-      CopyFiles /SILENT "$INSTDIR\app\xdm-app.cfg.zgc" "$INSTDIR\app\xdm-app.cfg"
-    ${EndIf}
+  ${AndIf} ${FileExists} "$INSTDIR\app\xdm-app.cfg.zgc"
+    CopyFiles /SILENT "$INSTDIR\app\xdm-app.cfg.zgc" "$INSTDIR\app\xdm-app.cfg"
+    Delete "$INSTDIR\app\xdm.jsa"
+  ${Else}
+    Delete "$INSTDIR\app\xdm-zgc.jsa"
   ${EndIf}
+  Delete "$INSTDIR\app\xdm-app.cfg.zgc"
 
   ; Create Uninstaller
   WriteUninstaller "$INSTDIR\uninstall.exe"
@@ -374,6 +499,7 @@ Section "${PRODUCT_NAME} Core Files (Required)" SEC_CORE
   ; Registry: App Settings & Identification
   ${If} $IsAdmin == "1"
     WriteRegStr HKLM "${PRODUCT_DIR_REGKEY}" "InstallDir" "$INSTDIR"
+    WriteRegStr HKLM "${PRODUCT_DIR_REGKEY}" "InstallScope" "machine"
     WriteRegStr HKLM "${PRODUCT_DIR_REGKEY}" "Version" "${PRODUCT_VERSION}"
     WriteRegDWORD HKLM "${PRODUCT_DIR_REGKEY}" "Installed" 1
 
@@ -394,6 +520,7 @@ Section "${PRODUCT_NAME} Core Files (Required)" SEC_CORE
     WriteRegDWORD HKLM "${PRODUCT_UNINST_KEY}" "EstimatedSize" "$0"
   ${Else}
     WriteRegStr HKCU "${PRODUCT_DIR_REGKEY}" "InstallDir" "$INSTDIR"
+    WriteRegStr HKCU "${PRODUCT_DIR_REGKEY}" "InstallScope" "user"
     WriteRegStr HKCU "${PRODUCT_DIR_REGKEY}" "Version" "${PRODUCT_VERSION}"
     WriteRegDWORD HKCU "${PRODUCT_DIR_REGKEY}" "Installed" 1
 
@@ -441,10 +568,11 @@ Section "Protocol and File Associations" SEC_ASSOCIATIONS
     WriteRegStr HKCR "xdm-app\DefaultIcon" "" "$INSTDIR\${APP_EXE},0"
     WriteRegStr HKCR "xdm-app\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
 
-    WriteRegStr HKCR ".torrent" "" "XDM.Enhanced.Torrent"
-    WriteRegStr HKCR "XDM.Enhanced.Torrent" "" "BitTorrent Document"
-    WriteRegStr HKCR "XDM.Enhanced.Torrent\DefaultIcon" "" "$INSTDIR\${APP_EXE},0"
-    WriteRegStr HKCR "XDM.Enhanced.Torrent\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
+    WriteRegStr HKCR ".torrent" "" "xdm.torrent"
+    WriteRegStr HKCR ".torrent" "Content Type" "application/x-bittorrent"
+    WriteRegStr HKCR "xdm.torrent" "" "BitTorrent File"
+    WriteRegStr HKCR "xdm.torrent\DefaultIcon" "" "$INSTDIR\${APP_EXE},0"
+    WriteRegStr HKCR "xdm.torrent\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
 
     WriteRegStr HKCR "magnet" "" "URL:Magnet Protocol"
     WriteRegStr HKCR "magnet" "URL Protocol" ""
@@ -457,10 +585,11 @@ Section "Protocol and File Associations" SEC_ASSOCIATIONS
     WriteRegStr HKCU "Software\Classes\xdm-app\DefaultIcon" "" "$INSTDIR\${APP_EXE},0"
     WriteRegStr HKCU "Software\Classes\xdm-app\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
 
-    WriteRegStr HKCU "Software\Classes\.torrent" "" "XDM.Enhanced.Torrent"
-    WriteRegStr HKCU "Software\Classes\XDM.Enhanced.Torrent" "" "BitTorrent Document"
-    WriteRegStr HKCU "Software\Classes\XDM.Enhanced.Torrent\DefaultIcon" "" "$INSTDIR\${APP_EXE},0"
-    WriteRegStr HKCU "Software\Classes\XDM.Enhanced.Torrent\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
+    WriteRegStr HKCU "Software\Classes\.torrent" "" "xdm.torrent"
+    WriteRegStr HKCU "Software\Classes\.torrent" "Content Type" "application/x-bittorrent"
+    WriteRegStr HKCU "Software\Classes\xdm.torrent" "" "BitTorrent File"
+    WriteRegStr HKCU "Software\Classes\xdm.torrent\DefaultIcon" "" "$INSTDIR\${APP_EXE},0"
+    WriteRegStr HKCU "Software\Classes\xdm.torrent\shell\open\command" "" '"$INSTDIR\${APP_EXE}" "%1"'
 
     WriteRegStr HKCU "Software\Classes\magnet" "" "URL:Magnet Protocol"
     WriteRegStr HKCU "Software\Classes\magnet" "URL Protocol" ""
@@ -492,19 +621,24 @@ Section "Uninstall"
 
   ; Remove autostart registration
   DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCT_NAME}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCT_NAME}"
 
   ; Remove protocol and file associations
   DeleteRegKey HKCR "xdm-app"
   DeleteRegKey HKCU "Software\Classes\xdm-app"
 
   ReadRegStr $0 HKCR ".torrent" ""
-  ${If} $0 == "XDM.Enhanced.Torrent"
+  ${If} $0 == "xdm.torrent"
+  ${OrIf} $0 == "XDM.Enhanced.Torrent"
     DeleteRegKey HKCR ".torrent"
   ${EndIf}
   ReadRegStr $0 HKCU "Software\Classes\.torrent" ""
-  ${If} $0 == "XDM.Enhanced.Torrent"
+  ${If} $0 == "xdm.torrent"
+  ${OrIf} $0 == "XDM.Enhanced.Torrent"
     DeleteRegKey HKCU "Software\Classes\.torrent"
   ${EndIf}
+  DeleteRegKey HKCR "xdm.torrent"
+  DeleteRegKey HKCU "Software\Classes\xdm.torrent"
   DeleteRegKey HKCR "XDM.Enhanced.Torrent"
   DeleteRegKey HKCU "Software\Classes\XDM.Enhanced.Torrent"
 
@@ -517,11 +651,21 @@ Section "Uninstall"
     DeleteRegKey HKCU "Software\Classes\magnet"
   ${EndIf}
 
-  ; Remove ARP and App registry keys
+  ; Remove ARP and App registry keys (64-bit view)
   DeleteRegKey HKLM "${PRODUCT_UNINST_KEY}"
   DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
   DeleteRegKey HKLM "${PRODUCT_DIR_REGKEY}"
   DeleteRegKey HKCU "${PRODUCT_DIR_REGKEY}"
+
+  ; Clean up legacy 32-bit registry view entries if present, then restore 64-bit view
+  SetRegView 32
+  DeleteRegKey HKLM "${PRODUCT_UNINST_KEY}"
+  DeleteRegKey HKCU "${PRODUCT_UNINST_KEY}"
+  DeleteRegKey HKLM "${PRODUCT_DIR_REGKEY}"
+  DeleteRegKey HKCU "${PRODUCT_DIR_REGKEY}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "${PRODUCT_NAME}"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Explorer\StartupApproved\Run" "${PRODUCT_NAME}"
+  SetRegView 64
 
   ; Prompt user regarding personal preferences and download history
   ; Note: User downloaded files are NEVER touched!
@@ -529,6 +673,7 @@ Section "Uninstall"
   MessageBox MB_YESNO|MB_ICONQUESTION \
     "Do you want to delete your personal settings and download history?$\r$\n$\r$\nNote: Your downloaded files will NEVER be deleted." \
     IDNO SkipDataPrompt
+      SetShellVarContext current
       RMDir /r "$LOCALAPPDATA\xdm-enhanced"
       RMDir /r "$APPDATA\xdm-enhanced"
   SkipDataPrompt:

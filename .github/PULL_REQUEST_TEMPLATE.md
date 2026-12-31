@@ -1,7 +1,7 @@
 <!--
 Thanks for contributing to XDM! Please read CONTRIBUTING.md first.
 Security issues: don't open a PR or issue; report them privately:
-https://github.com/subhra74/xdm/security/advisories/new
+https://github.com/jakepanlilio2000/XDM-Enhanced/security/advisories/new
 -->
 
 ## What and why
@@ -19,7 +19,7 @@ https://github.com/subhra74/xdm/security/advisories/new
 
 ## Area
 
-- [ ] `xdm-core` (download engine, Apache 2.0)
+- [ ] `xdm-core` (download engine, GPL-3.0; see `xdm-core/NOTICE` for historical Apache-2.0 notice)
 - [ ] `xdm-app` (desktop app, GPL v3)
 - [ ] `browser-extension` (GPL v3)
 - [ ] Packaging / build / CI

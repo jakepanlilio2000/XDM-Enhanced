@@ -117,7 +117,7 @@ DESCRIPTION="XDM Enhanced"
 MAIN_CLASS="xdm.app.AppMain"
 MAIN_JAR="xdm-app.jar"
 APP_MODULE="xdm.app"
-COPYRIGHT="Copyright (c) Subhra Das Gupta"
+COPYRIGHT="Copyright (c) XDM Enhanced Contributors; upstream XDM Copyright (c) Subhra Das Gupta"
 
 BUILD_DIR="$PROJECT_ROOT/build"
 RUNTIME_DIR="$BUILD_DIR/runtime"
@@ -307,9 +307,19 @@ fi
 JAR_PATH="$PROJECT_ROOT/xdm-app/target/$MAIN_JAR"
 [[ -f "$JAR_PATH" ]] || { echo "Missing $JAR_PATH - run without --skip-build" >&2; exit 1; }
 
-APP_VERSION="$(sed -n 's/.*"currentVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
-  xdm-app/src/main/resources/app-version.json | head -1)"
+APP_VERSION=""
+if command -v unzip >/dev/null 2>&1; then
+  APP_VERSION="$(unzip -p "$JAR_PATH" app-version.json 2>/dev/null \
+    | sed -n 's/.*"currentVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -1 || true)"
+fi
+if [[ -z "$APP_VERSION" && -f xdm-app/src/main/resources/app-version.json ]]; then
+  APP_VERSION="$(sed -n 's/.*"currentVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
+    xdm-app/src/main/resources/app-version.json | head -1)"
+fi
 : "${APP_VERSION:=1.2.0}"
+
+TARGET_ARCH="$(jdk_release OS_ARCH)"
+: "${TARGET_ARCH:=$(uname -m)}"
 
 # --------------------------------------------------------------------------
 # Drop the bundled natives for every platform except this build's target.
@@ -331,14 +341,14 @@ strip_foreign_natives() {
     return 0
   fi
 
-  local fl_os fl_arch cs_os cs_arch
+  local fl_os fl_arch cs_os cs_arch lt_ext
   case "$OS" in
-    mac)     fl_os=macos; cs_os=osx ;;
-    linux)   fl_os=linux; cs_os=linux ;;
+    mac)     fl_os=macos; cs_os=osx;   lt_ext=dylib ;;
+    linux)   fl_os=linux; cs_os=linux; lt_ext=so ;;
   esac
 
   local machine
-  machine="$(uname -m)"
+  machine="$TARGET_ARCH"
   case "$machine" in
     arm64|aarch64) fl_arch=arm64;  cs_arch=aarch_64 ;;
     x86_64|amd64)  fl_arch=x86_64; cs_arch=x86_64 ;;
@@ -357,7 +367,7 @@ strip_foreign_natives() {
     case "$entry" in
       "$fl_dir"*"-${fl_os}-${fl_arch}."*) continue ;;
       "META-INF/native/libconscrypt_openjdk_jni-${cs_os}-${cs_arch}."*) continue ;;
-      "lib/${fl_arch}/liblibtorrent4j."*|"lib/${fl_arch}/libtorrent4j."*) continue ;;
+      "lib/${fl_arch}/liblibtorrent4j.${lt_ext}"|"lib/${fl_arch}/libtorrent4j.${lt_ext}") continue ;;
       *) drop+=("$entry") ;;
     esac
   done < <(jar tf "$jar" | grep -E '\.(dylib|jnilib|so|dll)$' || true)
@@ -411,7 +421,7 @@ cp "$JAR_PATH" "$APP_JAR"
 strip_foreign_natives "$APP_JAR"
 # A C1-only target relies on Conscrypt for TLS; without its library the app would run the JDK's TLS on C1.
 if [[ $C2_CRYPTO -eq 0 ]] && ! jar tf "$APP_JAR" | grep -q '^META-INF/native/libconscrypt_openjdk_jni-'; then
-  echo "No Conscrypt native library for $OS/$(uname -m) in the app module, but this target runs C1 only" >&2
+  echo "No Conscrypt native library for $OS/$TARGET_ARCH in the app module, but this target runs C1 only" >&2
   exit 1
 fi
 
@@ -423,18 +433,18 @@ fi
 # jar keeps its copy, which FlatLaf falls back to (logging it) if this one is
 # missing. macOS: FlatLaf's dylib comes signed, and the bundle re-sign covers it.
 FLATLAF_NATIVE=""
-case "$OS-$(uname -m)" in
-  mac-arm64)                FLATLAF_NATIVE="libflatlaf-macos-arm64.dylib" ;;
-  mac-x86_64)               FLATLAF_NATIVE="libflatlaf-macos-x86_64.dylib" ;;
+case "$OS-$TARGET_ARCH" in
+  mac-arm64|mac-aarch64)     FLATLAF_NATIVE="libflatlaf-macos-arm64.dylib" ;;
+  mac-x86_64|mac-amd64)      FLATLAF_NATIVE="libflatlaf-macos-x86_64.dylib" ;;
   linux-aarch64|linux-arm64) FLATLAF_NATIVE="libflatlaf-linux-arm64.so" ;;
-  linux-x86_64)             FLATLAF_NATIVE="libflatlaf-linux-x86_64.so" ;;
+  linux-x86_64|linux-amd64)  FLATLAF_NATIVE="libflatlaf-linux-x86_64.so" ;;
 esac
 if [[ -n "$FLATLAF_NATIVE" ]] &&
    unzip -j -o -q "$APP_JAR" "com/formdev/flatlaf/natives/$FLATLAF_NATIVE" -d "$INPUT_DIR" 2>/dev/null; then
   echo ">> FlatLaf native in app/: $FLATLAF_NATIVE"
 else
   FLATLAF_NATIVE=""
-  echo ">> no FlatLaf native for $OS/$(uname -m) - FlatLaf extracts it from the jar at run time"
+  echo ">> no FlatLaf native for $OS/$TARGET_ARCH - FlatLaf extracts it from the jar at run time"
 fi
 JIT_DIRECTIVES="jit-directives.json"
 # The directive and its unlock flag, for the targets that keep C2 for crypto; empty on C1-only ones.
@@ -637,7 +647,7 @@ case "$OS" in
     # CFBundleName: what the menu bar, Dock and notifications show, independent of the bundle's
     # file name (xdm-app.app). Apple wants <= 15 characters there; Finder's longer name is the
     # localized CFBundleDisplayName added below.
-    ARGS+=(--mac-package-identifier com.xtremedownloadmanager.xdm
+    ARGS+=(--mac-package-identifier io.github.jakepanlilio2000.xdm-enhanced
            --mac-package-name "$MAC_DISPLAY_NAME")
     ;;
   linux)

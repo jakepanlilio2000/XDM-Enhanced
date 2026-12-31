@@ -14,6 +14,7 @@
  * exports xdm.app: makes the module a default root, so a class-path launch still finds AppMain in the
  * image. That is what a per-user launcher .cfg from before the module says (JitOverride's Full JIT copy:
  * app.classpath=$APPDIR/xdm-app.jar, a jar no longer installed); XDM then starts and sync() rewrites it.
+ * exports xdm.plugin.api.*: exposes the public plugin SPI packages to external plugins.
  */
 open module xdm.app {
     requires java.desktop;
@@ -21,6 +22,18 @@ open module xdm.app {
     requires jdk.unsupported;
 
     exports xdm.app;
+    exports xdm.plugin.api;
+    exports xdm.plugin.api.commands;
+    exports xdm.plugin.api.download;
+    exports xdm.plugin.api.enrichment;
+    exports xdm.plugin.api.events;
+    exports xdm.plugin.api.format;
+    exports xdm.plugin.api.media;
+    exports xdm.plugin.api.models;
+    exports xdm.plugin.api.network;
+    exports xdm.plugin.api.processors;
+    exports xdm.plugin.api.ui;
+    exports xdm.plugin.api.url;
 
     uses com.formdev.flatlaf.FlatDefaultsAddon;
     uses javax.accessibility.AccessibilityProvider;

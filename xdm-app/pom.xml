@@ -13,7 +13,7 @@
     <version>1.2.0</version>
 
     <name>xdm-app</name>
-    <url>https://github.com/subhra74/xdm</url>
+    <url>https://github.com/jakepanlilio2000/XDM-Enhanced</url>
 
     <properties>
         <!-- xdm-app targets the JDK it ships (jlink'd 25): it uses java.lang.foreign for the
@@ -21,12 +21,6 @@
         <maven.compiler.target>25</maven.compiler.target>
         <maven.compiler.source>25</maven.compiler.source>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <junit.version>5.11.4</junit.version>
-        <!-- 2.3.21 or newer: 2.3.0 cannot resolve java.lang.foreign's allocateFrom overloads
-             when the compiler runs on the JetBrains Runtime (what IntelliJ builds with),
-             which breaks xdm-app's Windows layer. -->
-        <kotlin.version>2.3.21</kotlin.version>
-        <serialization.version>1.10.0</serialization.version>
     </properties>
 
     <dependencies>
@@ -69,14 +63,14 @@
         <dependency>
             <groupId>com.formdev</groupId>
             <artifactId>flatlaf</artifactId>
-            <version>3.7.2</version>
+            <version>${flatlaf.version}</version>
         </dependency>
         <!-- Conscrypt (BoringSSL) for TLS and digests through CryptoProviders, never a global provider.
              Natives for Windows x64, Linux x64/arm64, macOS x64/arm64; elsewhere the JDK's TLS stays. -->
         <dependency>
             <groupId>org.conscrypt</groupId>
             <artifactId>conscrypt-openjdk-uber</artifactId>
-            <version>2.7.0</version>
+            <version>${conscrypt.version}</version>
         </dependency>
         <!-- https://mvnrepository.com/artifact/org.apache.httpcomponents.client5/httpclient5 -->
 <!--        <dependency>-->
@@ -93,27 +87,27 @@
         <dependency>
             <groupId>xdm</groupId>
             <artifactId>xdm-plugin-api</artifactId>
-            <version>1.2.0</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>xdm-core</groupId>
             <artifactId>xdm-core</artifactId>
-            <version>1.2.0</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>xdm-capture</groupId>
             <artifactId>xdm-capture</artifactId>
-            <version>1.2.0</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>xdm-manager</groupId>
             <artifactId>xdm-manager</artifactId>
-            <version>1.2.0</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>xdm-torrent</groupId>
             <artifactId>xdm-torrent</artifactId>
-            <version>1.2.0</version>
+            <version>${project.version}</version>
         </dependency>
         <dependency>
             <groupId>org.jetbrains.kotlin</groupId>
@@ -152,7 +146,7 @@
             <plugin>
                 <groupId>org.codehaus.mojo</groupId>
                 <artifactId>exec-maven-plugin</artifactId>
-                <version>3.5.0</version>
+                <version>3.8.0</version>
                 <executions>
                     <execution>
                         <id>lang-index</id>

@@ -9,7 +9,26 @@
     <properties>
         <!-- Tests are skipped by default (install/package stay fast). Run them with -DskipTests=false. -->
         <skipTests>true</skipTests>
+        <junit.version>5.14.5</junit.version>
+        <kotlin.version>2.5.0</kotlin.version>
+        <serialization.version>1.13.0</serialization.version>
+        <flatlaf.version>3.8.1</flatlaf.version>
+        <conscrypt.version>2.10.0</conscrypt.version>
+        <libtorrent4j.version>2.1.0-39</libtorrent4j.version>
     </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <!-- Keep junit-platform-launcher (pulled by kotlin-test-junit5) aligned with junit-jupiter. -->
+            <dependency>
+                <groupId>org.junit</groupId>
+                <artifactId>junit-bom</artifactId>
+                <version>${junit.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
     <modules>
         <module>xdm-plugin-api</module>
         <module>xdm-core</module>
@@ -48,7 +67,7 @@
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>
                     <artifactId>maven-assembly-plugin</artifactId>
-                    <version>3.7.1</version>
+                    <version>3.8.0</version>
                 </plugin>
                 <plugin>
                     <groupId>org.apache.maven.plugins</groupId>

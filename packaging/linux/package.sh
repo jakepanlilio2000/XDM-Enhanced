@@ -32,6 +32,7 @@ missing="$(find "$IMAGE" -name '*.so' -exec ldd {} + 2>/dev/null | awk '/not fou
 if [[ -n "$missing" ]]; then
   echo "!! libraries the image needs but no dependency in nfpm.yaml provides:" >&2
   echo "$missing" | sed 's/^/!!   /' >&2
+  exit 1
 fi
 
 # nfpm doesn't expand variables in every field (contents paths included), so fill them in here.

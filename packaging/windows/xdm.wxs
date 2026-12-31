@@ -28,6 +28,9 @@
     <MajorUpgrade Schedule="afterInstallInitialize" AllowSameVersionUpgrades="yes"
                   DowngradeErrorMessage="A newer version of XDM Enhanced is already installed." />
 
+    <!-- Force file replacement across upgrades even when a runtime DLL has a higher version in an older install. -->
+    <Property Id="REINSTALLMODE" Value="amus" />
+
     <!-- On Windows 10 the Installer reports 8.1's version, so this lets 8.1 through too; JDK 25 needs 10. -->
     <Launch Condition="Installed OR VersionNT &gt; 602"
             Message="XDM Enhanced needs Windows 10 or later." />
@@ -73,18 +76,15 @@
                  Value="&quot;[System64Folder]waitfor.exe&quot; /t 5 XdmInstallerPause" />
     <CustomAction Id="XdmWaitAfterClose" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
                   Execute="deferred" Impersonate="no" Return="ignore" />
-    <SetProperty Id="WixQuietExecCmdLine" Sequence="execute" Before="XdmKillBeforeValidate"
-                 Value="&quot;[System64Folder]taskkill.exe&quot; /f /im xdm-app.exe" />
-    <CustomAction Id="XdmKillBeforeValidate" BinaryRef="Wix4UtilCA_$(sys.BUILDARCHSHORT)" DllEntry="WixQuietExec"
-                  Execute="immediate" Return="ignore" />
 
     <InstallExecuteSequence>
-      <Custom Action="XdmKillBeforeValidate" Before="InstallValidate" />
       <Custom Action="XdmWaitAfterClose" After="Wix4CloseApplications_$(sys.BUILDARCHSHORT)" Condition="XDMWASRUNNING" />
     </InstallExecuteSequence>
 
     <Icon Id="XdmIcon" SourceFile="$(var.IconFile)" />
     <Property Id="ARPPRODUCTICON" Value="XdmIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/jakepanlilio2000/XDM-Enhanced" />
+    <Property Id="ARPHELPLINK" Value="https://github.com/jakepanlilio2000/XDM-Enhanced" />
 
     <!-- Per-user installs (MSIINSTALLPERUSER=1) are redirected to %LOCALAPPDATA%\Programs\XDM Enhanced. -->
     <StandardDirectory Id="ProgramFiles64Folder">

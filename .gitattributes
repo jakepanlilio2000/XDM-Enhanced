@@ -27,6 +27,9 @@
 *.dll binary
 *.exe binary
 *.msi binary
+*.xdmplugin binary
+*.xdmskin binary
+*.xpi binary
 
 # WiX license RTF: keep byte-for-byte as committed
 *.rtf -text

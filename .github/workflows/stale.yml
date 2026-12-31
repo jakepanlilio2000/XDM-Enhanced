@@ -126,7 +126,7 @@ jobs:
       # Issues with no activity for 3 months get a warning, then close 7 days later
       # unless someone comments. Runs even if the step above failed.
       - name: Warn and close issues inactive for 3 months
-        if: ${{ !cancelled() && !inputs.dry_run }}
+        if: ${{ (success() || failure()) && !inputs.dry_run }}
         uses: actions/stale@v10
         with:
           days-before-issue-stale: 90

@@ -54,7 +54,7 @@ suite: it needs the GUI app on port 8597 and opens its window on screen.
   ```
 
 - **Your login entry.** A start that is not a profile's first run refreshes the login entry
-  (`~/Library/LaunchAgents/app.xdm.autostart.plist`, or `~/.config/autostart/xdm-app.desktop`) so that it
+  (`~/Library/LaunchAgents/app.xdm-enhanced.autostart.plist`, or `~/.config/autostart/xdm-enhanced.desktop`) so that it
   points at the jar being run. The script copies the entry first and puts it back on exit if it changed,
   even after a failure. If the script is killed with `kill -9`, restore it by hand from
   `login-item.bak` in the work folder it printed.

@@ -24,7 +24,8 @@
   -Type msi also needs the WiX 7 CLI ("dotnet tool install -g wix") with its EULA accepted;
   packaging\setup-windows.ps1 checks for and installs both.
 .PARAMETER Type
-  app-image (default) or msi. The MSI is built with WiX from the app image (packaging\windows\xdm.wxs).
+  app-image (default), msi, or nsis. The MSI is built with WiX from the app image (packaging\windows\xdm.wxs);
+  the NSIS setup executable is built with makensis (packaging\windows\xdm-installer.nsi).
 .PARAMETER Arch
   x64 or arm64. Picks a JDK of that architecture (see -JavaHome); with -JavaHome, it must match.
   Without it, the target is the first JDK found. Both can be built on one ARM64 machine: run once
@@ -41,6 +42,9 @@
   Include jdk.localedata (~15 MB bigger, full locale-aware formatting).
 .PARAMETER Out
   Output directory (default: build\dist\windows-<arch>).
+.PARAMETER ReuseImage
+  Reuse an existing jpackage app image when xdm-app.exe and app\xdm-app.cfg.zgc are already present,
+  skipping runtime, AppCDS, and jpackage rebuilds and jumping straight to installer packaging.
 .PARAMETER AnyJdk
   Build with a JDK other than the Liberica build pinned in packaging\jdk.properties. The AppCDS class list
   then doesn't match the runtime: local experiments only.
@@ -54,6 +58,7 @@ param(
   [string]$Jar,
   [switch]$WithLocales,
   [string]$Out,
+  [switch]$ReuseImage,
   [switch]$AnyJdk
 )
 
@@ -249,16 +254,54 @@ if ($C2Crypto) {
   Write-Host ">> JIT: C1 only (Conscrypt does TLS and digests)"
 }
 
-$RuntimeDir = Join-Path $BuildDir "windows-$Arch\runtime"
-$InputDir   = Join-Path $BuildDir "windows-$Arch\input"
-$ModuleDir  = Join-Path $BuildDir "windows-$Arch\module"
-$DestDir    = if ($Out) { $Out } else { Join-Path $BuildDir "dist\windows-$Arch" }
-$ImageDir   = Join-Path $DestDir $Launcher
+$RuntimeDir  = Join-Path $BuildDir "windows-$Arch\runtime"
+$InputDir    = Join-Path $BuildDir "windows-$Arch\input"
+$ModuleDir   = Join-Path $BuildDir "windows-$Arch\module"
+$DestDir     = if ($Out) { $Out } else { Join-Path $BuildDir "dist\windows-$Arch" }
+$ImageDir    = Join-Path $DestDir $Launcher
+$LauncherExe = Join-Path $ImageDir "$Launcher.exe"
+$Cfg         = Join-Path $ImageDir "app\$Launcher.cfg"
+$ZgcCfg      = "$Cfg.zgc"
+$Icon        = Join-Path $PSScriptRoot 'icons\xdm.ico'
+
+# Validate packager prerequisites before wiping or rebuilding the runtime image.
+$wixVersion = $null
+$makensis = $null
+if ($Type -eq 'msi') {
+  if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
+    throw 'wix not found on PATH - install the WiX 7 CLI: dotnet tool install -g wix'
+  }
+  # "7.0.0+abc1234" -> "7.0.0". Extensions must match the CLI's version exactly.
+  $wixVersion = ((& wix --version) -split '\+')[0].Trim()
+  if ([int]($wixVersion -split '\.')[0] -lt 7) {
+    throw "WiX $wixVersion is too old: Scope=""perMachineOrUser"" needs WiX 7 (dotnet tool update -g wix)"
+  }
+}
+if ($Type -eq 'nsis') {
+  if ($Arch -ne 'x64') { throw 'NSIS installer is currently supported for x64' }
+  $makensisCandidates = @()
+  $makensisCmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
+  if ($makensisCmd) { $makensisCandidates += $makensisCmd.Source }
+  $makensisCandidates += @(
+    'C:\Program Files (x86)\NSIS\makensis.exe',
+    'C:\Program Files\NSIS\makensis.exe',
+    (Join-Path $env:USERPROFILE 'tools\nsis\makensis.exe')
+  )
+  $makensis = $makensisCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
+  if (-not $makensis) {
+    throw 'makensis.exe not found on PATH, Program Files, or %USERPROFILE%\tools\nsis'
+  }
+}
+
+$DoReuseImage = $ReuseImage -and (Test-Path $LauncherExe) -and (Test-Path $ZgcCfg)
+if ($ReuseImage -and -not $DoReuseImage) {
+  Write-Warning "-ReuseImage requested, but $LauncherExe or $ZgcCfg is missing; rebuilding app image"
+}
 
 # ---- app jar ---------------------------------------------------------------
 # A kit (packaging/make-windows-kit.sh) has no pom.xml: the jar comes with it, built on another machine.
 $IsKit = -not (Test-Path (Join-Path $ProjectRoot 'pom.xml'))
-if ($IsKit -or $Jar) { $SkipBuild = $true }
+if ($IsKit -or $Jar -or $DoReuseImage) { $SkipBuild = $true }
 if (-not $SkipBuild) {
   Write-Host '>> mvn clean package'
   & mvn -q clean package -DskipTests
@@ -268,22 +311,32 @@ if (-not $SkipBuild) {
 $JarPath = if ($Jar) { (Resolve-Path $Jar).Path }
            elseif ($IsKit) { Join-Path $ProjectRoot $MainJar }
            else { Join-Path $ProjectRoot "xdm-app\target\$MainJar" }
-if (-not (Test-Path $JarPath)) { throw "Missing $JarPath$(if (-not $IsKit) { ' - run without -SkipBuild' })" }
+if (-not $DoReuseImage -and -not (Test-Path $JarPath)) {
+  throw "Missing $JarPath$(if (-not $IsKit) { ' - run without -SkipBuild' })"
+}
 
 # The version the jar itself carries (its app-version.json), so a jar built elsewhere can't
 # be packaged under this checkout's version.
 Add-Type -AssemblyName System.IO.Compression.FileSystem
-$zip = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
-try {
-  $entry = $zip.GetEntry('app-version.json')
-  if (-not $entry) { throw "$JarPath has no app-version.json" }
-  $reader = New-Object System.IO.StreamReader($entry.Open())
-  try { $AppVersion = ($reader.ReadToEnd() | ConvertFrom-Json).currentVersion } finally { $reader.Dispose() }
-} finally {
-  $zip.Dispose()
+if (Test-Path $JarPath) {
+  $zip = [System.IO.Compression.ZipFile]::OpenRead($JarPath)
+  try {
+    $entry = $zip.GetEntry('app-version.json')
+    if (-not $entry) { throw "$JarPath has no app-version.json" }
+    $reader = New-Object System.IO.StreamReader($entry.Open())
+    try { $AppVersion = ($reader.ReadToEnd() | ConvertFrom-Json).currentVersion } finally { $reader.Dispose() }
+  } finally {
+    $zip.Dispose()
+  }
+} elseif ($DoReuseImage) {
+  $AppVersion = (Get-Item $LauncherExe).VersionInfo.ProductVersion
 }
 if (-not $AppVersion) { $AppVersion = '1.2.0' }
 $PkgVersion = ($AppVersion -replace '-.*$', '')
+
+if ($DoReuseImage) {
+  Write-Host ">> reusing existing app image at $ImageDir (version $AppVersion)"
+} else {
 
 # --------------------------------------------------------------------------
 # Drop the bundled natives for every platform except this build's target.
@@ -380,6 +433,58 @@ $unused = @(Get-ChildItem (Join-Path $RuntimeDir 'bin') -File | Where-Object {
 $unusedKb = [math]::Round(($unused | Measure-Object Length -Sum).Sum / 1KB)
 $unused | Remove-Item
 Write-Host ">> removed $($unused.Count) unused runtime files (UCRT forwarders, keytool, javaw): $unusedKb KB"
+
+# Replace unsigned jlinked runtime PE files with the JDK's BellSoft-signed copies when only the signature differs.
+# jlink reads binaries from jmods\*.jmod (unsigned in Liberica), whereas bin\ holds the vendor-signed copies.
+function Get-PeCodeHash([string]$Path) {
+  $b = [IO.File]::ReadAllBytes($Path)
+  $pe = [BitConverter]::ToInt32($b, 0x3c)
+  if ($pe -lt 0 -or $b.Length -lt $pe + 0x100 -or [BitConverter]::ToUInt32($b, $pe) -ne 0x4550) {
+    throw "$Path is not a PE file"
+  }
+  $opt = $pe + 24
+  $dirs = $opt + $(if ([BitConverter]::ToUInt16($b, $opt) -eq 0x20b) { 112 } else { 96 })
+  $certAt = [BitConverter]::ToInt32($b, $dirs + 32)
+  $certSize = [BitConverter]::ToInt32($b, $dirs + 36)
+  $len = if ($certSize -gt 0) { $certAt } else { $b.Length }
+  for ($i = 0; $i -lt 8; $i++) { $b[$dirs + 32 + $i] = 0 }
+  for ($i = 0; $i -lt 4; $i++) { $b[$opt + 64 + $i] = 0 }
+  while ($len -gt 0 -and $b[$len - 1] -eq 0) { $len-- }
+  $sha = [Security.Cryptography.SHA256]::Create()
+  try { [BitConverter]::ToString($sha.ComputeHash($b, 0, $len)) } finally { $sha.Dispose() }
+}
+$runtimeRoot = (Resolve-Path $RuntimeDir).Path.TrimEnd('\')
+$peFiles = @(Get-ChildItem $runtimeRoot -Recurse -File | Where-Object { $_.Extension -in '.dll', '.exe' })
+$replaced = 0
+foreach ($f in $peFiles) {
+  if ((Get-AuthenticodeSignature $f.FullName).Status -eq 'Valid') { continue }
+  $rel = $f.FullName.Substring($runtimeRoot.Length).TrimStart('\')
+  $jdkFile = Join-Path $JavaHome $rel
+  $problem = $null
+  if (-not (Test-Path $jdkFile)) {
+    $problem = "the JDK has no $rel"
+  } else {
+    $sig = Get-AuthenticodeSignature $jdkFile
+    if ($sig.Status -ne 'Valid') {
+      $problem = "the JDK's $rel has no valid signature ($($sig.Status))"
+    } elseif (-not $AnyJdk -and $sig.SignerCertificate.Subject -notmatch 'CN="?BELLSOFT\b') {
+      $problem = "the JDK's $rel is signed by $($sig.SignerCertificate.Subject), not BellSoft"
+    } elseif ((Get-PeCodeHash $jdkFile) -ne (Get-PeCodeHash $f.FullName)) {
+      $problem = "the JDK's $rel differs from the jlinked one in more than its signature"
+    }
+  }
+  if ($problem) {
+    if ($AnyJdk) { Write-Warning "-AnyJdk: runtime\$rel stays unsigned: $problem"; continue }
+    throw "runtime\$rel would ship unsigned: $problem"
+  }
+  Copy-Item $jdkFile $f.FullName -Force
+  $replaced++
+}
+$unsignedPe = @($peFiles | Where-Object { (Get-AuthenticodeSignature $_.FullName).Status -ne 'Valid' })
+if ($unsignedPe.Count -gt 0 -and -not $AnyJdk) {
+  throw "runtime files without a valid signature: $(($unsignedPe | ForEach-Object Name) -join ', ')"
+}
+Write-Host ">> runtime: $replaced files replaced with the JDK's signed copies; $($peFiles.Count - $unsignedPe.Count) of $($peFiles.Count) DLLs/EXEs signed"
 
 # FlatLaf's DLL as a file in app\, loaded from there through -Dflatlaf.nativeLibraryPath (added with
 # the JIT directive below). Otherwise FlatLaf copies it out of the jar into %TEMP%\flatlaf.temp on
@@ -501,7 +606,6 @@ $jpArgs = @(
 # The launcher's own config is the G1 one, so the app image runs anywhere; the ZGC config is made from it below.
 foreach ($o in $G1Options + $JavaOptions) { $jpArgs += @('--java-options', $o) }
 
-$Icon = Join-Path $PSScriptRoot 'icons\xdm.ico'
 if (Test-Path $Icon) { $jpArgs += @('--icon', $Icon) }
 
 Write-Host ">> jpackage app-image (windows-$Arch, version $AppVersion)"
@@ -512,7 +616,6 @@ if ($LASTEXITCODE -ne 0) { throw 'jpackage failed' }
 # (0000) next to the one in Liberica's launcher template (0409, ProductName "Liberica Platform <ver>"), which
 # it leaves in. Windows shows the neutral one, but SignPath read the 0409 one and refused the product name
 # (signpath.md). Every non-neutral RT_VERSION goes; jpackage leaves the exe read-only.
-$LauncherExe = Join-Path $ImageDir "$Launcher.exe"
 Add-Type @'
 using System;
 using System.Collections.Generic;
@@ -575,7 +678,6 @@ Write-Host ">> launcher: $($vi.ProductName) $($vi.ProductVersion), $($vi.Company
 # two xdm-app.exe in Task Manager. XDM needs no PATH entry: its Win32 calls name system DLLs, FlatLaf
 # loads its DLL by full path and the JVM finds runtime\bin through SetDllDirectory. jpackage has no
 # option for this property, so it goes into [Application] here. JitOverride's per-user copy keeps it.
-$Cfg = Join-Path $ImageDir "app\$Launcher.cfg"
 $cfgLines = [System.Collections.Generic.List[string]](Get-Content $Cfg)
 if (-not ($cfgLines -match '^win\.norestart=')) {
   $at = $cfgLines.IndexOf('[Application]')
@@ -587,7 +689,6 @@ if (-not ($cfgLines -match '^win\.norestart=')) {
 # The ZGC launcher config, app\xdm-app.cfg.zgc: the G1 one with the collector lines swapped and the ZGC
 # archive. The MSI installs one of the two as app\xdm-app.cfg (PACKAGING.md sect. 5.8). Not a *.cfg name, so
 # the launcher never takes it for a config of its own.
-$ZgcCfg = "$Cfg.zgc"
 $g1Lines = @($G1Options | ForEach-Object { "java-options=$_" })
 $zgcLines = [System.Collections.Generic.List[string]]::new()
 $swapped = $false
@@ -612,17 +713,10 @@ Write-Host ">> launcher config ($Cfg):"
 Get-Content $Cfg | ForEach-Object { Write-Host "   $_" }
 Write-Host ">> ZGC launcher config ($ZgcCfg), collector and archive lines:"
 Get-Content $ZgcCfg | Where-Object { $_ -cmatch 'ZGC|-XX:[+-]?Z|GCThreads|SharedArchiveFile' } | ForEach-Object { Write-Host "   $_" }
+}
 
 # ---- MSI (PACKAGING.md sect. 5) -----------------------------------------------------
 if ($Type -eq 'msi') {
-  if (-not (Get-Command wix -ErrorAction SilentlyContinue)) {
-    throw 'wix not found on PATH - install the WiX 7 CLI: dotnet tool install -g wix'
-  }
-  # "7.0.0+abc1234" -> "7.0.0". Extensions must match the CLI's version exactly.
-  $wixVersion = ((& wix --version) -split '\+')[0].Trim()
-  if ([int]($wixVersion -split '\.')[0] -lt 7) {
-    throw "WiX $wixVersion is too old: Scope=""perMachineOrUser"" needs WiX 7 (dotnet tool update -g wix)"
-  }
   $installed = (& wix extension list -g) -join "`n"
   foreach ($ext in 'WixToolset.Util.wixext', 'WixToolset.UI.wixext') {
     if ($installed -notmatch [regex]::Escape("$ext $wixVersion")) {
@@ -643,7 +737,7 @@ if ($Type -eq 'msi') {
       -bindpath "AppImage=$ImageDir" `
       -d "Version=$PkgVersion" `
       -d "IconFile=$Icon" `
-      -d "LicenseRtf=$(Join-Path $PSScriptRoot 'windows\gpl-3.0.rtf')" `
+      -d "LicenseRtf=$(Join-Path $PSScriptRoot 'windows\gpl-3.0-notice.rtf')" `
       -o $Msi
   if ($LASTEXITCODE -ne 0) {
     throw 'wix build failed - see the errors above (on first WiX 7 use: "wix eula accept wix7")'
@@ -652,20 +746,12 @@ if ($Type -eq 'msi') {
 
 # ---- NSIS Installer -----------------------------------------------------------------
 if ($Type -eq 'nsis') {
-  if ($Arch -ne 'x64') { throw 'NSIS installer is currently supported for x64' }
-  $makensisCandidates = @(
-    'C:\Program Files (x86)\NSIS\makensis.exe',
-    'C:\Program Files\NSIS\makensis.exe'
-  )
-  $makensisCmd = Get-Command makensis.exe -ErrorAction SilentlyContinue
-  if ($makensisCmd) { $makensisCandidates = @($makensisCmd.Source) + $makensisCandidates }
-  $makensis = $makensisCandidates | Where-Object { Test-Path $_ } | Select-Object -First 1
-  if (-not $makensis) { throw 'makensis.exe not found on PATH or standard Program Files locations' }
+  if ($PkgVersion -notmatch '^\d+\.\d+\.\d+$') { throw "App version '$PkgVersion' is not a.b.c" }
 
   $NsiScript = Join-Path $PSScriptRoot 'windows\xdm-installer.nsi'
   $OutExe = Join-Path $DestDir "XDM-Enhanced-Setup-v$AppVersion-win-$Arch.exe"
   Write-Host ">> makensis -> $OutExe"
-  & $makensis "/DOUT_FILE=$OutExe" "/DAPP_IMAGE_DIR=$ImageDir" "/DPRODUCT_VERSION=$AppVersion" $NsiScript
+  & $makensis "/DOUT_FILE=$OutExe" "/DAPP_IMAGE_DIR=$ImageDir" "/DPRODUCT_VERSION=$AppVersion" "/DPRODUCT_VERSION_NUM=$PkgVersion.0" $NsiScript
   if ($LASTEXITCODE -ne 0) {
     throw 'makensis failed'
   }

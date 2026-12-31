@@ -25,8 +25,8 @@ if command -v sha256sum >/dev/null; then sha() { sha256sum "$1" | cut -d' ' -f1;
 
 # A start that is not the profile's first one refreshes the user's login entry so that it points at this jar.
 case "$(uname)" in
-    Darwin) LOGIN_ITEM="$HOME/Library/LaunchAgents/app.xdm.autostart.plist" ;;
-    *) LOGIN_ITEM="$HOME/.config/autostart/xdm-app.desktop" ;;
+    Darwin) LOGIN_ITEM="$HOME/Library/LaunchAgents/app.xdm-enhanced.autostart.plist" ;;
+    *) LOGIN_ITEM="$HOME/.config/autostart/xdm-enhanced.desktop" ;;
 esac
 
 TMP_ROOT="${TMPDIR:-/tmp}"

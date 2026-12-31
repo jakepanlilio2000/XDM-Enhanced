@@ -50,14 +50,14 @@ cp packaging/setup-windows.ps1              "$KIT/packaging/"
 cp packaging/jit-directives.json            "$KIT/packaging/"
 cp packaging/jdk.properties                 "$KIT/packaging/"
 cp packaging/icons/xdm.ico                  "$KIT/packaging/icons/"
-cp packaging/windows/xdm.wxs packaging/windows/gpl-3.0.rtf "$KIT/packaging/windows/"
-cp packaging/windows/resources/xdm-app.properties "$KIT/packaging/windows/resources/"
+cp packaging/windows/xdm.wxs packaging/windows/gpl-3.0.rtf packaging/windows/gpl-3.0-notice.rtf packaging/windows/xdm-installer.nsi "$KIT/packaging/windows/"
+cp packaging/windows/resources/xdm-app.properties packaging/windows/resources/process-manager.ps1 "$KIT/packaging/windows/resources/"
 # The Liberica class list, recorded on the Mac; both architectures dump their archive from it.
 if [[ -s packaging/cds/liberica.classlist ]]; then
   cp packaging/cds/liberica.classlist "$KIT/packaging/cds/"
   CDS_NOTE="The AppCDS class list (packaging\\cds\\liberica.classlist, recorded on the Mac) is included."
 else
-  CDS_NOTE="No packaging/cds/liberica.classlist in the repo: the MSIs are built without an AppCDS archive."
+  CDS_NOTE="No packaging/cds/liberica.classlist in the repo: the installers are built without an AppCDS archive."
 fi
 
 # CRLF so Notepad shows it properly.
@@ -71,16 +71,21 @@ signed, so run them through -ExecutionPolicy Bypass as shown.
 
    powershell -ExecutionPolicy Bypass -File packaging\\setup-windows.ps1
    powershell -ExecutionPolicy Bypass -File packaging\\setup-windows.ps1 -InstallJdk -InstallWix
+   powershell -ExecutionPolicy Bypass -File packaging\\setup-windows.ps1 -InstallJdk -InstallNsis
 
    One JDK 25 per target architecture; on an ARM64 machine it checks arm64 and
    x64. -InstallJdk unpacks Liberica JDK 25 zips into %USERPROFILE%\\jdks for
    the missing ones (an installed Liberica is used as is). -InstallWix installs
-   the .NET SDK and the WiX 7 CLI.
+   the .NET SDK and the WiX 7 CLI. -InstallNsis installs NSIS for -Type nsis.
 
 2. Build each architecture:
 
    powershell -ExecutionPolicy Bypass -File packaging\\build-bundle.ps1 -Arch arm64 -Type msi
    powershell -ExecutionPolicy Bypass -File packaging\\build-bundle.ps1 -Arch x64 -Type msi
+   powershell -ExecutionPolicy Bypass -File packaging\\build-bundle.ps1 -Arch x64 -Type nsis
+
+   Add -ReuseImage to package an already-built app image without rebuilding
+   the runtime, AppCDS archives, or jpackage launcher.
 
    The AppCDS archive is dumped from the class list recorded on the Mac;
    nothing is recorded here.
@@ -89,6 +94,7 @@ signed, so run them through -ExecutionPolicy Bypass as shown.
 
 3. Output: build\\dist\\windows-arm64\\xdm-$VERSION-arm64.msi
            build\\dist\\windows-x64\\xdm-$VERSION-x64.msi
+           build\\dist\\windows-x64\\XDM-Enhanced-Setup-v$VERSION-win-x64.exe
 EOF
 
 (cd "$OUT_ROOT" && zip -qr "xdm-windows-kit-$VERSION.zip" xdm-windows-kit)

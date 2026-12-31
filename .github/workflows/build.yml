@@ -54,18 +54,43 @@ jobs:
           </toolchains>
           XML
 
-      - name: Build jar
+      - name: Prefetch Maven dependencies
         run: |
           for attempt in 1 2 3 4 5; do
-            echo ">> Building jar (attempt $attempt/5)..."
-            mvn -B -pl xdm-app -am package && break || {
+            echo ">> Prefetching dependencies (attempt $attempt/5)..."
+            mvn -B -pl xdm-app -am dependency:go-offline && break || {
               if [ $attempt -eq 5 ]; then
-                echo ">> Maven build failed after 5 attempts."
+                echo ">> Maven dependency prefetch failed after 5 attempts."
                 exit 1
               fi
               echo ">> Transient network error encountered. Retrying in 10s..."
               sleep 10
             }
+          done
+
+      - name: Ensure Xvfb is installed
+        run: |
+          command -v xvfb-run >/dev/null 2>&1 || {
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends xvfb
+          }
+
+      - name: Build and test jar
+        run: xvfb-run -a mvn -B -pl xdm-app -am package -DskipTests=false
+
+      - name: Verify sample plugins
+        run: |
+          mvn -B -N install -DskipTests
+          mvn -B -pl xdm-plugin-api install -DskipTests
+          for plugin in \
+            checksum-verifier-plugin \
+            proxy-provider-sample \
+            ui-notification-sample \
+            v2-sample-plugin \
+            vpn-status-sample \
+            ytdlp-downloader-plugin; do
+            echo ">> Building sample plugin: $plugin"
+            mvn -B -f "sample-plugins/$plugin/pom.xml" package -DskipTests
           done
 
       - name: Upload jar

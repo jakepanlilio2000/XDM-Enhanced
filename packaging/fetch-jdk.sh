@@ -41,7 +41,13 @@ else
   DEST="$PROJECT_ROOT/build/jdks/liberica-${VERSION/+/_}-$TARGET"
 fi
 # The JDK home holds bin/java and release: the tarball's top folder (jdk-<ver>.jdk), or its Contents/Home.
-home() { find "$DEST" -maxdepth 5 -type f -path '*/bin/java' 2>/dev/null | head -1 | xargs -I{} dirname {} | xargs -I{} dirname {}; }
+home() {
+  [[ -d "$DEST" ]] || return 0
+  local j
+  j="$(find "$DEST" -maxdepth 5 -type f -path '*/bin/java' 2>/dev/null | head -1 || true)"
+  [[ -n "$j" ]] || return 0
+  dirname "$(dirname "$j")"
+}
 if [[ -n "$(home)" ]]; then
   echo ">> pinned $VENDOR $VERSION ($TARGET) already in $DEST" >&2
   home
