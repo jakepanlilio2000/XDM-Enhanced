@@ -371,5 +371,33 @@ class BrowserIntegrationHandshakeTest {
         assertFalse(isOutdatedDesktopVersion("1.0.2"), "1.0.2 must be compatible")
         assertFalse(isOutdatedDesktopVersion("2.0.0"), "2.0.0 must be compatible")
     }
+
+    @Test
+    fun extensionStyles_respectHiddenAttributeOnDisconnectedBannerAndDefineSecondaryButton() {
+        val styleFiles = listOf(
+            "Chrome" to File(repoRoot, "browser-extension/chrome-extension/styles.css"),
+            "Firefox" to File(repoRoot, "browser-extension/firefox-extension/app/styles.css")
+        )
+        for ((label, file) in styleFiles) {
+            assertTrue(file.exists(), "$label styles.css must exist")
+            val css = file.readText()
+            assertTrue(
+                Regex("""\[hidden]\s*\{\s*display:\s*none\s*!important;\s*}""").containsMatchIn(css),
+                "$label styles.css must enforce [hidden] { display: none !important; }"
+            )
+            assertTrue(
+                Regex("""\.disconnected-banner\[hidden]\s*\{\s*display:\s*none;\s*}""").containsMatchIn(css),
+                "$label styles.css must explicitly hide .disconnected-banner[hidden]"
+            )
+            assertTrue(
+                Regex("""\.secondary-button\s*\{""").containsMatchIn(css),
+                "$label styles.css must define .secondary-button"
+            )
+            assertTrue(
+                Regex("""#blockSiteBtn\[hidden]\s*\+\s*\.action-bullet\s*\{\s*display:\s*none;\s*}""").containsMatchIn(css),
+                "$label styles.css must hide the separator bullet after a hidden #blockSiteBtn"
+            )
+        }
+    }
 }
 

@@ -69,6 +69,10 @@ body {
     padding: 0;
 }
 
+[hidden] {
+    display: none !important;
+}
+
 body {
     width: 380px;
     background: var(--bg);
@@ -387,8 +391,13 @@ body {
 }
 
 .site-actions-row .text-button {
+    flex: 0 0 auto;
     font-size: 12px;
     padding: 2px 6px;
+}
+
+#blockSiteBtn[hidden] + .action-bullet {
+    display: none;
 }
 
 .action-bullet {
@@ -734,6 +743,41 @@ body {
     background: var(--accent-hover);
 }
 
+.primary-button:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+.secondary-button {
+    padding: 8px 16px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+    font: inherit;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.secondary-button:hover {
+    background: var(--bg-hover);
+    border-color: var(--accent);
+}
+
+.secondary-button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+.primary-button.btn-small,
+.secondary-button.btn-small {
+    padding: 4px 10px;
+    font-size: 12px;
+    height: auto;
+}
+
 /* ---- Theme overrides for data-theme attribute ---- */
 [data-theme="light"] {
     --bg: #ffffff;
@@ -884,6 +928,10 @@ body {
     border-left: 3px solid var(--warn-border);
     color: var(--warn-text);
     font-size: 12px;
+}
+
+.disconnected-banner[hidden] {
+    display: none;
 }
 
 .disconnected-banner .warn-icon {
