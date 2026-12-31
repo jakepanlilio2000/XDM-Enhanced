@@ -20,12 +20,13 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 - **Resilient Resume Capability:** Automatically recovers interrupted transfers caused by broken sockets, router resets, or system restarts.
 - **Link Preflight & Refresh:** Discovers file attributes (size, mime type, server resume support) via non-intrusive `HEAD` / `Range: bytes=0-0` probes before initiating large transfers. If a download URL expires, the Link Refresh feature re-authenticates without restarting from scratch.
 - **Bandwidth Speed Throttling:** Global and per-task transfer rate limits to maintain network responsiveness for other applications.
+- **Queue Reordering & Persistent Schedules:** Reorder queued items (`Download Next`, move up/down, move to end) with persistent schedule defaults.
 
 ---
 
 ## 2. BitTorrent 2.0 & Magnet Link Engine
 
-- **High-Performance Backend:** Powered by `libtorrent4j` wrapping native `libtorrent` (Rasterbar), supporting both BitTorrent v1 and v2 specifications.
+- **High-Performance Backend:** Powered by `libtorrent4j` `2.1.0-39` wrapping native `libtorrent` (Rasterbar), supporting BitTorrent v1/v2 hybrid info-hash matching and SHA-256-verified native extraction.
 - **Background Magnet Resolution:** Instantly resolves `magnet:?` metadata in the background, populating the torrent file manifest before downloading begins.
 - **Hierarchical File Selection:** Interactive file selector tree allowing individual files to be excluded or assigned download priorities (*Do Not Download*, *Normal*, *High*, *Maximum*).
 - **Decentralized Discovery:** Built-in Distributed Hash Table (DHT), Peer Exchange (PEX), and Local Service Discovery (LSD), with strict adherence to BEP 27 private tracker privacy flags.
@@ -36,8 +37,8 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 ## 3. Companion Browser Integration & Media Sniffer
 
 - **Dual Extension Support:**
-  - **Chromium-based browsers** (Chrome, Edge, Brave, Opera, Vivaldi): Modern Manifest V3 extension.
-  - **Mozilla Firefox:** Native Manifest V2 extension (release `.xpi` builds are currently unsigned).
+  - **Chromium-based browsers** (Chrome, Edge, Brave, Opera, Vivaldi): Modern Manifest V3 extension (`v3.5.5`).
+  - **Mozilla Firefox:** Native Manifest V2 extension (`v1.1.5`; release `.xpi` builds are currently unsigned).
 - **Local-Only Loopback Bridge:** Secure HTTP communication on `http://127.0.0.1:8597` with strict origin checking, localhost binding, and DNS rebinding defense (HTTP 403 Forbidden on unrecognized hosts).
 - **Floating Video Sniffer:** Non-intrusive floating grab button injected into HTML5 video players using Shadow DOM style isolation to prevent webpage CSS interference.
 - **Quality & Format Inspector:** Detects video streams (MP4, WebM, HLS/DASH) across resolutions from 4K down to 480p, indicating muxed audio tracks and estimated file sizes.

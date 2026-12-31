@@ -15,7 +15,7 @@ The **XDM Enhanced Companion Browser Extension** provides automatic one-click li
 
 ## 2. Installation Walkthrough
 
-### Chromium Browsers (Chrome, Edge, Brave, etc.)
+### Chromium Browsers (Chrome, Edge, Brave, etc.) — MV3 `v3.5.5`
 
 1. Download [`XDM-Enhanced-Extension-Chromium-v1.3.0.zip`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Chromium-v1.3.0.zip).
 2. Extract the archive into a permanent folder (e.g. `C:\Users\<YourUser>\Documents\XDM-Extension`).
@@ -29,7 +29,7 @@ The **XDM Enhanced Companion Browser Extension** provides automatic one-click li
 
 ---
 
-### Mozilla Firefox
+### Mozilla Firefox — MV2 `v1.1.5` (unsigned)
 
 1. Download [`XDM-Enhanced-Extension-Firefox-v1.3.0.xpi`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Firefox-v1.3.0.xpi).
 2. Open Firefox and navigate to `about:addons`.

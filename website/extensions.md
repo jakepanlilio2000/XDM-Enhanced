@@ -9,7 +9,7 @@ The **XDM Enhanced Companion Extension** enables automatic link capture, video s
 <div class="feature-grid">
   <div class="card-box">
     <h3>Google Chrome & Chromium</h3>
-    <p>Supports Google Chrome, Brave, Microsoft Edge, Opera, Vivaldi, and Arc. Implemented using <strong>Manifest V3</strong> with service-worker event routing.</p>
+    <p>Supports Google Chrome, Brave, Microsoft Edge, Opera, Vivaldi, and Arc. Implemented using <strong>Manifest V3 (v3.5.5)</strong> with service-worker event routing.</p>
     <div style="margin-top: 1rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Chromium-v1.3.0.zip" class="btn-primary" style="font-size: 0.85rem;">Download Chromium Extension</a>
     </div>
@@ -17,7 +17,7 @@ The **XDM Enhanced Companion Extension** enables automatic link capture, video s
 
   <div class="card-box">
     <h3>Mozilla Firefox</h3>
-    <p>Supports Mozilla Firefox (109+), LibreWolf, Floorp, Waterfox, and Firefox ESR. Implemented using <strong>Manifest V2</strong> (release <code>.xpi</code> builds are currently unsigned) for broad media streaming compatibility.</p>
+    <p>Supports Mozilla Firefox (109+), LibreWolf, Floorp, Waterfox, and Firefox ESR. Implemented using <strong>Manifest V2 (v1.1.5)</strong> (release <code>.xpi</code> builds are currently unsigned) for broad media streaming compatibility.</p>
     <div style="margin-top: 1rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Firefox-v1.3.0.xpi" class="btn-primary" style="font-size: 0.85rem;">Download Firefox Add-on (.XPI)</a>
     </div>

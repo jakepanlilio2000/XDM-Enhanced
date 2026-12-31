@@ -49,7 +49,7 @@ features:
       <span class="badge-pill badge-verified">Latest Stable</span>
       <strong style="margin-left: 0.5rem; font-size: 1.05rem;">XDM Enhanced v1.3.0 is Released</strong>
       <p style="margin: 0.25rem 0 0 0; color: var(--vp-c-text-2); font-size: 0.9rem;">
-        Introducing Skin Schema v3 custom window chrome and widgets, 5 new sample .xdmskin packages (retro-hifi, anime-sakura, steampunk-brass, modern-aurora, synthwave-outrun), and 1:1 Original XDM (subhra74/xdm) layout parity alongside Modular Plugin SDK v2.
+        Upgrades to JDK 25.0.5.1 and refreshed AppCDS archives, engine/BitTorrent/plugin/UI reliability and performance fixes, Chromium 3.5.5 and Firefox 1.1.5 extension fixes, and hardened cross-platform packaging.
       </p>
     </div>
     <div style="display: flex; gap: 0.75rem;">
@@ -78,14 +78,14 @@ Below is a verified capture of the active desktop user interface running in mode
 
 ## Quick Installation & Platform Matrix
 
-XDM Enhanced is built on a high-performance modular Java runtime bundled natively for Windows, and portable across all systems:
+XDM Enhanced ships native installers and bundles for Windows, macOS, and Linux, plus a universal Java 25 JAR:
 
 <div class="feature-grid">
   <div class="download-card primary-card">
     <div>
       <span class="badge-pill badge-verified">Official Windows Package</span>
       <h3 style="margin-top: 0.75rem;">Windows Setup (x64)</h3>
-      <p>Modern NSIS installer with bundled Liberica JDK runtime, system tray integration, start menu shortcuts, and auto-registration.</p>
+      <p>Modern NSIS installer with bundled Liberica JDK 25.0.5.1 runtime, AppCDS startup acceleration, system tray integration, start menu shortcuts, and auto-registration.</p>
     </div>
     <div style="margin-top: 1.25rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Setup-v1.3.0-win-x64.exe" class="btn-primary" style="width: 100%; box-sizing: border-box;">Download Setup .EXE</a>

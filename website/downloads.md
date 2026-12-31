@@ -6,9 +6,9 @@ Download verified releases, native installers, standalone archives, browser comp
   <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
     <div>
       <span class="badge-pill badge-verified">Active Release: Stable</span>
-      <h3 style="margin: 0.25rem 0;">Version: v1.3.0 (Custom Window Chrome, 5 Sample Skins &amp; 1:1 Original XDM)</h3>
+      <h3 style="margin: 0.25rem 0;">Version: v1.3.0 (Stability, Performance, Extension Fixes &amp; JDK 25.0.5.1)</h3>
       <p style="margin: 0; color: var(--vp-c-text-2); font-size: 0.9rem;">
-        Published on <strong>November 24, 2026</strong>. Introduces Skin Schema v3 custom window chrome and widgets, 5 new sample <code>.xdmskin</code> packages, and 1:1 <code>subhra74/xdm</code> Original XDM parity with full Plugin SDK v2 compatibility.
+        Published on <strong>December 31, 2026</strong>. Upgrades to JDK 25.0.5.1 with refreshed AppCDS archives, engine/BitTorrent/plugin/UI reliability and performance fixes, Chromium 3.5.5 and Firefox 1.1.5 extension fixes, and hardened cross-platform packaging.
       </p>
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center;">
@@ -19,8 +19,8 @@ Download verified releases, native installers, standalone archives, browser comp
 
 > [!NOTE]
 > **Release Channels:**
-> - **Stable Channel (`v1.3.0`):** Recommended for all users. Introduces Skin Schema v3 custom chrome &amp; widgets, 6 sample `.xdmskin` themes, 1:1 Original XDM UI parity, and all `v1.1.0` Modular Plugin SDK v2 &amp; upstream fixes.
-> - **Previous Stable (`v1.1.0` / `v1.0.2`):** Remain available on [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
+> - **Stable Channel (`v1.3.0`):** Recommended for all users. Upgrades to JDK `25.0.5.1` with refreshed AppCDS archives, engine/BitTorrent/plugin/UI fixes, performance optimizations, Chromium `3.5.5` / Firefox `1.1.5` extension fixes, and hardened packaging.
+> - **Previous Stable (`v1.2.0` / `v1.1.0` / `v1.0.2`):** Remain available on [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
 
 ---
 
@@ -131,7 +131,7 @@ Install the companion browser extension to enable automatic link capturing and t
     <div>
       <span class="badge-pill badge-verified">Chromium Browsers</span>
       <h3 style="margin-top: 0.75rem;">Chromium MV3 Extension</h3>
-      <p>Compatible with Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi, and other Chromium-based browsers.</p>
+      <p>Extension <code>v3.5.5</code> — compatible with Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi, and other Chromium-based browsers.</p>
     </div>
     <div style="margin-top: 1rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Chromium-v1.3.0.zip" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Extension (.ZIP)</a>
@@ -145,7 +145,7 @@ Install the companion browser extension to enable automatic link capturing and t
     <div>
       <span class="badge-pill badge-verified">Mozilla Firefox</span>
       <h3 style="margin-top: 0.75rem;">Firefox Add-on (Unsigned)</h3>
-      <p>Firefox add-on package (Manifest V2, currently unsigned) supporting Firefox 109+ (Developer Edition/Nightly/ESR or temporary load via <code>about:debugging</code>), LibreWolf, Floorp, and Waterfox.</p>
+      <p>Firefox add-on <code>v1.1.5</code> (Manifest V2, currently unsigned) supporting Firefox 109+ (Developer Edition/Nightly/ESR or temporary load via <code>about:debugging</code>), LibreWolf, Floorp, and Waterfox.</p>
     </div>
     <div style="margin-top: 1rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Firefox-v1.3.0.xpi" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Add-on (.XPI)</a>
@@ -182,8 +182,6 @@ Install the companion browser extension to enable automatic link capturing and t
 
 Verify `v1.3.0` release assets against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/SHA256SUMS.txt) on the `v1.3.0` GitHub Release:
 
-> Note: `xdm-app-1.3.0-arm64.dmg` was omitted from the initial `v1.3.0` release due to a temporary GitHub-hosted `macos-15` runner capacity timeout; Intel macOS (`xdm-app-1.3.0-x64.dmg`) and the universal JAR (`xdm-app-1.3.0.jar`) are included.
-
 <table class="checksum-table">
   <thead>
     <tr>
@@ -211,6 +209,10 @@ Verify `v1.3.0` release assets against [`SHA256SUMS.txt`](https://github.com/jak
     <tr>
       <td><strong>xdm-1.3.0-arm64.msi</strong></td>
       <td><code>cea30e24454eb2838765322442c638d34f1d5ab595980b3af54aa142dff2e6f2</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-arm64.dmg</strong></td>
+      <td><code>edaa20b02777c2baf058cf3e85e5489d0749b22101655d93762881775f31e88c</code></td>
     </tr>
     <tr>
       <td><strong>xdm-app-1.3.0-x64.dmg</strong></td>

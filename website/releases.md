@@ -18,8 +18,6 @@ Stability, performance, extension, and toolchain release featuring **JDK `25.0.5
 
 Verify all release binaries against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/SHA256SUMS.txt) on the [`v1.3.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0):
 
-> Note: `xdm-app-1.3.0-arm64.dmg` was omitted from the initial `v1.3.0` release due to a temporary GitHub-hosted `macos-15` runner capacity timeout.
-
 <table class="checksum-table">
   <thead>
     <tr>
@@ -47,6 +45,10 @@ Verify all release binaries against [`SHA256SUMS.txt`](https://github.com/jakepa
     <tr>
       <td><strong>xdm-1.3.0-arm64.msi</strong></td>
       <td><code>cea30e24454eb2838765322442c638d34f1d5ab595980b3af54aa142dff2e6f2</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-arm64.dmg</strong></td>
+      <td><code>edaa20b02777c2baf058cf3e85e5489d0749b22101655d93762881775f31e88c</code></td>
     </tr>
     <tr>
       <td><strong>xdm-app-1.3.0-x64.dmg</strong></td>

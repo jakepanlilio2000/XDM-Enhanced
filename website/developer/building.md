@@ -87,7 +87,7 @@ mvn test -DskipTests=false -Dtest=PluginApiV2AndTaskAdapterTest
 
 Native packaging scripts are located in the `packaging/` directory:
 
-- **Windows NSIS Installer (`.exe`):** Requires NSIS 3.x installed. Run `makensis packaging/windows/xdm-installer.nsi`.
-- **Windows MSI (`.msi`):** Built using WiX Toolset via `packaging/windows/xdm.wxs`.
-- **Linux Packages (`.deb`, `.rpm`, `.pkg.tar.zst`):** Packaged using [NFPM](https://nfpm.goreleaser.com/) via `packaging/linux/nfpm.yaml`.
+- **Windows NSIS Installer (`.exe`) & WiX MSI (`.msi`):** Run `packaging\build-bundle.ps1 -Arch x64 -Type nsis -SkipBuild` (NSIS `3.10+`) or `packaging\build-bundle.ps1 -Arch x64 -Type msi -SkipBuild` (WiX Toolset `7`; supports `arm64`). Pass `-ReuseImage` to reuse an existing app-image when building NSIS after MSI.
+- **macOS Disk Image (`.dmg`):** Run `packaging/build-bundle.sh -s --type dmg` (produces an APFS `.dmg` with ad-hoc signing).
+- **Linux Packages (`.deb`, `.rpm`, `.pkg.tar.zst`, `.tar.gz`):** Run `packaging/build-linux.sh -s --arch x64` (or `arm64`) using Docker and [NFPM](https://nfpm.goreleaser.com/) `2.49.2` with `packaging/linux/nfpm.yaml`.
 

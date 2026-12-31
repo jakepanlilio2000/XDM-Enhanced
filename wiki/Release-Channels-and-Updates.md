@@ -11,11 +11,11 @@ XDM Enhanced distributes builds through two release channels:
 ### Stable Channel (Recommended)
 - **Current Version:** `v1.3.0` (Published: December 31, 2026).
 - **Target Audience:** General users and production environments.
-- **Characteristics:** Introduces Skin Schema v3 custom window chrome and widgets, 5 new sample `.xdmskin` packages (`retro-hifi`, `anime-sakura`, `steampunk-brass`, `modern-aurora`, `synthwave-outrun`), and 1:1 `subhra74/xdm` Original XDM UI parity alongside graduated Modular Plugin SDK v2 (`API 1.1.0` / Spec `2.0.0`), multi-platform packaging, HLS/DASH muxing fixes, and early `preferIPv4Stack`.
+- **Characteristics:** Upgrades to BellSoft Liberica JDK `25.0.5.1` and JetBrains Runtime `25.0.5.1` with refreshed AppCDS archives, engine/BitTorrent/plugin/UI reliability fixes and performance optimizations, Chromium `3.5.5` and Firefox `1.1.5` browser extension fixes, and hardened cross-platform packaging.
 
 ### Pre-release Channel (Beta / Preview)
 - **Status:** `v1.3.0` is active on the Stable Channel. When upcoming releases enter preview, beta builds are published here.
-- **Archive:** Historical stable and beta releases (`v1.1.0`, `v1.1.0-beta.1`, `v1.0.2`, `v1.0.0-rc.1`, and `v1.0.0-beta.1` through `v1.0.0-beta.6`) remain archived on GitHub Releases.
+- **Archive:** Historical stable and beta releases (`v1.2.0`, `v1.1.0`, `v1.1.0-beta.1`, `v1.0.2`, `v1.0.0-rc.1`, and `v1.0.0-beta.1` through `v1.0.0-beta.6`) remain archived on GitHub Releases.
 
 ---
 
@@ -27,8 +27,6 @@ Every official release includes a CI-generated `SHA256SUMS.txt` manifest. Verify
 
 Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/SHA256SUMS.txt) attached to the [`v1.3.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0):
 
-> Note: `xdm-app-1.3.0-arm64.dmg` was omitted from the initial `v1.3.0` release due to a temporary GitHub-hosted `macos-15` runner capacity timeout.
-
 | Package Filename | Target System / Type | SHA-256 Hash |
 |:---|:---|:---|
 | `XDM-Enhanced-Setup-v1.3.0-win-x64.exe` | Windows x64 NSIS Setup | `1380cb1dfc3f80e32a3cb49350b5590ab2736147d02336a2663561300f526e75` |
@@ -36,6 +34,7 @@ Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio20
 | `xdm-1.3.0-x64.msi` | Windows x64 MSI | `250f680de66d4d1747f4e37770a66d1bc9d0bbe5719c61fb525d55ea8523cd28` |
 | `xdmsetup-1.3.0.msi` | Windows x64 Legacy Update MSI | `250f680de66d4d1747f4e37770a66d1bc9d0bbe5719c61fb525d55ea8523cd28` |
 | `xdm-1.3.0-arm64.msi` | Windows ARM64 MSI | `cea30e24454eb2838765322442c638d34f1d5ab595980b3af54aa142dff2e6f2` |
+| `xdm-app-1.3.0-arm64.dmg` | macOS Apple Silicon DMG | `edaa20b02777c2baf058cf3e85e5489d0749b22101655d93762881775f31e88c` |
 | `xdm-app-1.3.0-x64.dmg` | macOS Intel DMG | `32fbc182e3d876bfb4b84d2b5e1269e343deaf565d7565dcd9f2590cc0cd5477` |
 | `xdm-app_1.3.0_amd64.deb` | Debian / Ubuntu Linux x64 | `05badf90e6a62a2892ffe0eb713dbf8cf6ca5ac67e7b80be35d8957d3e78add1` |
 | `xdm-app_1.3.0_arm64.deb` | Debian / Ubuntu Linux ARM64 | `e85a5cb491ba1a273adf628fd3e825dd610f60cec322125f6e2cf5f41437e589` |

@@ -55,11 +55,12 @@ XDM Enhanced provides two distinct extension mechanisms:
 
 ## 3. Technology Stack & Toolchains
 
-- **Compiler & Runtime:** Liberica JDK 25 (Java 25 target for desktop application; Java 8 target for plugin API).
-- **Build System:** Apache Maven 3.9.9 (`mvn clean package`).
-- **UI Framework:** Java Swing with FlatLaf modern styling and SVG rendering (`flatlaf-extras`).
-- **BitTorrent Engine:** `libtorrent4j` wrapping Rasterbar `libtorrent` 2.x native binaries.
-- **Packaging:** Nullsoft Scriptable Install System (NSIS 3.x), WiX Toolset 3.14, and NFPM.
+- **Compiler & Runtime:** Liberica JDK `25.0.5.1` (Windows/macOS) and JetBrains Runtime `25.0.5.1` (Linux packaging); Java 25 target for desktop application, Java 8 target for plugin API.
+- **Languages & Core Libraries:** Kotlin `2.5.0`, kotlinx-serialization `1.13.0`, Conscrypt `2.10.0`, JUnit `5.14.5`.
+- **Build System:** Apache Maven `3.9.9+` (`mvn clean package`).
+- **UI Framework:** Java Swing with FlatLaf `3.8.1` modern styling and SVG rendering (`flatlaf-extras`).
+- **BitTorrent Engine:** `libtorrent4j` `2.1.0-39` wrapping Rasterbar `libtorrent` 2.x native binaries.
+- **Packaging:** Nullsoft Scriptable Install System (NSIS `3.10+`), WiX Toolset `7`, and NFPM `2.49.2`.
 
 ---
 

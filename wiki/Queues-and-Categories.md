@@ -40,9 +40,10 @@ You can organize downloads into sequential queues to avoid saturating your conne
    - **Sequential (1 download at a time):** Downloads finish one by one in priority order.
    - **Parallel (e.g. 3 downloads at a time):** Multiple downloads run concurrently.
 
-### Adding Items to a Queue
+### Adding & Reordering Items in a Queue
 - In the New Download confirmation dialog, select your queue under **Queue**.
-- Or right-click an existing download in the list &rarr; **Move to Queue** &rarr; select target queue.
+- Right-click an existing download in the list &rarr; **Move to Queue** &rarr; select target queue.
+- Use the queue reordering controls (**Download Next**, move up/down, move to end) to adjust execution order; schedule defaults persist across restarts.
 
 ### Automated Queue Timers
 1. Select your queue in the Queue Manager &rarr; click **Scheduler**.

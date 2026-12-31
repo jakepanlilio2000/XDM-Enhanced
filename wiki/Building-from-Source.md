@@ -8,7 +8,7 @@ Complete instructions for cloning, compiling, and running automated regression t
 
 | Component | Minimum Version | Recommended | Verification Command |
 |:---|:---|:---|:---|
-| **Java Development Kit** | OpenJDK 25 | Liberica JDK 25 | `java -version` |
+| **Java Development Kit** | OpenJDK 25 | Liberica JDK `25.0.5.1` (Windows/macOS) / JBR `25.0.5.1` (Linux packaging) | `java -version` |
 | **Apache Maven** | 3.9.0 | 3.9.9+ | `mvn -v` |
 | **Git** | 2.30 | Latest | `git --version` |
 
@@ -93,9 +93,9 @@ mvn test -DskipTests=false -Dtest=YtDlpDownloadListIntegrationTest
 ## 6. Native Packaging Scripts
 
 Packaging scripts are located in `packaging/`:
-- **Windows NSIS Installer (`.exe`):** Run `makensis packaging/windows/xdm-installer.nsi` (requires NSIS 3.x).
-- **Windows WiX MSI (`.msi`):** Defined in `packaging/windows/xdm.wxs`.
-- **Linux Packages (`.deb`, `.rpm`, `.pkg.tar.zst`):** Packaged via [NFPM](https://nfpm.goreleaser.com/) using `packaging/linux/nfpm.yaml`.
+- **Windows NSIS Installer (`.exe`) & WiX MSI (`.msi`):** Run `packaging\build-bundle.ps1 -Arch x64 -Type nsis -SkipBuild` (NSIS `3.10+`) or `packaging\build-bundle.ps1 -Arch x64 -Type msi -SkipBuild` (WiX Toolset `7`; supports `arm64`). Pass `-ReuseImage` to reuse an existing app-image when building NSIS after MSI.
+- **macOS Disk Image (`.dmg`):** Run `packaging/build-bundle.sh -s --type dmg` (creates an APFS `.dmg` with ad-hoc signing).
+- **Linux Packages (`.deb`, `.rpm`, `.pkg.tar.zst`, `.tar.gz`):** Run `packaging/build-linux.sh -s --arch x64` (or `arm64`) using Docker and [NFPM](https://nfpm.goreleaser.com/) `2.49.2` with `packaging/linux/nfpm.yaml`.
 
 ---
 

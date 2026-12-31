@@ -36,10 +36,10 @@ The original upstream documentation is preserved in [README.UPSTREAM.md](README.
 - **Resumable Transfers:** Automatically resumes interrupted downloads caused by network timeouts, connection drops, or computer restarts.
 - **Pre-Flight Link Refresh:** Refreshes expired temporary URLs and re-authenticates without losing previously downloaded segments.
 - **Bandwidth Control:** Configurable global and per-task transfer rate limits to prevent network congestion.
-- **Task Scheduling & Queues:** Sequential and parallel queue management with start and stop timers.
+- **Task Scheduling & Queues:** Sequential and parallel queue management with start and stop timers, queue reordering controls (`Download Next`, move up/down, move to end), and persistent schedule defaults.
 
 ### 2. BitTorrent and Magnet Support
-- **Native BitTorrent Engine:** Powered by `libtorrent4j` wrapping native `libtorrent` (Rasterbar) for high-performance BitTorrent 1.2 and 2.0 transfers.
+- **Native BitTorrent Engine:** Powered by `libtorrent4j` `2.1.0-39` wrapping native `libtorrent` (Rasterbar) for high-performance BitTorrent 1.2 and 2.0 transfers, including BitTorrent v1/v2 hybrid info-hash support and SHA-256-verified native library extraction.
 - **Magnet URI Resolution:** Background metadata retrieval for `magnet:?` links before downloading commences.
 - **Hierarchical File Selection:** Interactive pre-download file tree with individual file toggles and priority controls (*Do Not Download*, *Normal*, *High*, *Maximum*).
 - **Decentralized Peer Discovery:** Distributed Hash Table (DHT), Peer Exchange (PEX), and Local Service Discovery (LSD), adhering to BEP 27 for private torrents.
@@ -47,7 +47,7 @@ The original upstream documentation is preserved in [README.UPSTREAM.md](README.
 - **Seeding Rules & Verification:** Ratio-based seeding thresholds, elapsed time limits, and automated piece rechecking for existing file data.
 
 ### 3. Browser Integration & Media Grabbing
-- **Companion Browser Extensions:** Modern extensions for Chromium-based browsers (Manifest V3) and Mozilla Firefox (Manifest V2).
+- **Companion Browser Extensions:** Modern extensions for Chromium-based browsers (Manifest V3, `3.5.5`) and Mozilla Firefox (Manifest V2, `1.1.5`).
 - **Floating Video Downloader:** Lightweight, non-intrusive floating button anchored directly to detected HTML5 `<video>` players with Shadow DOM style isolation.
 - **Format & Quality Selection:** Inspects detected container formats (MP4, WebM) and resolutions (from 4K down to 480p), with audio track badges (Muxed vs. Video Only) and estimated size notation.
 - **Adaptive Stream Grabber:** Intercepts HLS (`.m3u8`) and MPEG-DASH (`.mpd`) streams, assembling fragmented media segments directly into standard containers without external dependencies.
@@ -115,17 +115,32 @@ Pre-compiled packages and release assets are available on the [GitHub Releases p
 
 | Package | Target Platform | Description |
 | :--- | :---: | :--- |
-| **Windows Installer** (`.exe`) | Windows x64 | Full NSIS installer with bundled Liberica JDK 25, AppCDS startup acceleration, Start Menu shortcuts, and uninstaller. |
-| **Windows Portable** (`.zip`) | Windows x64 | Standalone application folder with self-contained trimmed JRE runtime; requires no installation. |
-| **Universal Java JAR** (`.jar`) | Any 64-bit OS | Platform-independent fat JAR requiring a local 64-bit Java Runtime Environment 25. |
-| **Chromium Extension** (`.zip`) | Chromium (MV3) | Companion extension for Google Chrome, Microsoft Edge, Brave, Opera, and Vivaldi. |
-| **Firefox Extension** (`.zip` / `.xpi`) | Firefox (MV2) | Companion extension for Mozilla Firefox, Floorp, and LibreWolf. |
+| **Windows Installer** (`.exe`) | Windows x64 | Full NSIS installer with bundled Liberica JDK `25.0.5.1`, AppCDS startup acceleration, Start Menu shortcuts, and uninstaller. |
+| **Windows MSI Installer** (`.msi`) | Windows x64 & ARM64 | WiX 7 MSI installer with bundled Liberica JDK `25.0.5.1` for enterprise and ARM64 deployments. |
+| **Windows Portable** (`.zip`) | Windows x64 | Standalone application folder with self-contained trimmed runtime; requires no installation. |
+| **macOS Disk Image** (`.dmg`) | macOS Apple Silicon (`arm64`) & Intel (`x64`) | Native `.dmg` app bundle with bundled Liberica JDK `25.0.5.1`. |
+| **Linux Native Packages** (`.deb`, `.rpm`, `.pkg.tar.zst`, `.tar.gz`) | Linux x64 & ARM64 | Native installers and portable tarball with bundled JetBrains Runtime `25.0.5.1` and Wayland toolkit support. |
+| **Universal Java JAR** (`.jar`) | Any 64-bit OS | Platform-independent fat JAR requiring a local 64-bit Java Runtime Environment 25+. |
+| **Chromium Extension** (`.zip`) | Chromium (MV3 `3.5.5`) | Companion extension for Google Chrome, Microsoft Edge, Brave, Opera, and Vivaldi. |
+| **Firefox Extension** (`.xpi` / `.zip`) | Firefox (MV2 `1.1.5`, unsigned) | Companion extension for Mozilla Firefox, Floorp, and LibreWolf. |
 
 ### Windows Installation
-1. Download `XDM-Enhanced-Setup-v<version>-win-x64.exe` from [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
+1. Download `XDM-Enhanced-Setup-v<version>-win-x64.exe` (or `xdm-<version>-x64.msi` / `xdm-<version>-arm64.msi`) from [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
 2. Run the installer and choose your preferred installation scope (per-user or machine-wide).
 3. Select optional desktop shortcuts and file associations (`.torrent`, `magnet:`).
 4. Launch **XDM Enhanced** from the Start Menu or desktop shortcut.
+
+### macOS Installation
+1. Download `xdm-app-<version>-arm64.dmg` (Apple Silicon) or `xdm-app-<version>-x64.dmg` (Intel) from [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
+2. Open the `.dmg` disk image and drag **XDM Enhanced** into your **Applications** folder.
+3. Launch **XDM Enhanced** from Spotlight or Launchpad.
+
+### Linux Installation
+1. Download the package for your distribution and architecture from [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases):
+   - Debian / Ubuntu: `sudo dpkg -i xdm-app_<version>_amd64.deb` (or `arm64.deb`)
+   - Fedora / RHEL: `sudo rpm -i xdm-app-<version>-1.x86_64.rpm` (or `aarch64.rpm`)
+   - Arch / Manjaro: `sudo pacman -U xdm-app-<version>-1-x86_64.pkg.tar.zst` (or `aarch64.pkg.tar.zst`)
+   - Portable tarball: `tar -xzf xdm-app-<version>-linux-x64.tar.gz && ./xdm-app/xdm-app`
 
 ### Browser Extension Setup
 - **Chromium Browsers:** Extract `XDM-Enhanced-Extension-Chromium-v<version>.zip`, navigate to `chrome://extensions`, enable **Developer mode**, and select **Load unpacked**.
@@ -143,10 +158,10 @@ Pre-compiled packages and release assets are available on the [GitHub Releases p
 ## Building from Source
 
 ### Prerequisites
-- **Java Development Kit:** 64-bit [JDK 25](https://bell-sw.com/pages/downloads/#jdk-25) (e.g., BellSoft Liberica Standard JDK 25 or OpenJDK 25), configured in `~/.m2/toolchains.xml` (copy from [`packaging/toolchains.sample.xml`](packaging/toolchains.sample.xml) and adjust `<jdkHome>`).
-- **Build Tool:** [Apache Maven 3.9](https://maven.apache.org/) or higher.
+- **Java Development Kit:** 64-bit [JDK 25](https://bell-sw.com/pages/downloads/#jdk-25) — BellSoft Liberica JDK `25.0.5.1` (Windows/macOS) or JetBrains Runtime `25.0.5.1` (Linux packaging), pinned in [`packaging/jdk.properties`](packaging/jdk.properties) and configured in `~/.m2/toolchains.xml` (copy from [`packaging/toolchains.sample.xml`](packaging/toolchains.sample.xml) and adjust `<jdkHome>`).
+- **Build Tool:** [Apache Maven 3.9.9+](https://maven.apache.org/).
 - **Git:** Git 2.30 or higher.
-- **Windows Packaging (Optional):** [NSIS 3.10+](https://nsis.sourceforge.io/) for compiling `.exe` setup installers.
+- **Native Packaging (Optional):** [NSIS 3.10+](https://nsis.sourceforge.io/) (Windows `.exe`), WiX Toolset `7` (Windows `.msi`), and Docker + NFPM `2.49.2` (Linux `.deb`/`.rpm`/`.pkg.tar.zst`/`.tar.gz`).
 
 ### Build Commands
 
