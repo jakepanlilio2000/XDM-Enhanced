@@ -3,8 +3,18 @@ name: Build
 on:
   push:
     branches: [ "master" ]
+    paths-ignore:
+      - 'website/**'
+      - 'wiki/**'
+      - 'screenshots/**'
+      - 'scripts/publish-wiki.ps1'
   pull_request:
     branches: [ "master" ]
+    paths-ignore:
+      - 'website/**'
+      - 'wiki/**'
+      - 'screenshots/**'
+      - 'scripts/publish-wiki.ps1'
   workflow_dispatch:
 
 # Least-privilege permissions by default

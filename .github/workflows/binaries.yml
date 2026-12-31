@@ -37,6 +37,15 @@ on:
   push:
     branches: [ "master" ]
     tags: [ 'v*' ]
+    paths-ignore:
+      - 'website/**'
+      - 'wiki/**'
+      - 'docs/**'
+      - 'screenshots/**'
+      - 'README.md'
+      - 'README.UPSTREAM.md'
+      - 'CHANGELOG.md'
+      - 'scripts/**'
 
 permissions:
   contents: read
@@ -132,7 +141,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { arch: arm64, runner: macos-15 }
+          - { arch: arm64, runner: macos-26 }
           - { arch: x64, runner: macos-15-intel }
     runs-on: ${{ matrix.runner }}
     continue-on-error: ${{ matrix.arch == 'arm64' }}

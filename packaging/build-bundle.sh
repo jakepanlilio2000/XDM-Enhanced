@@ -711,7 +711,7 @@ if [[ "$OS" == "mac" && "$JPACKAGE_TYPE" == "app-image" ]]; then
       # hdiutil create fails now and then with "Resource busy" when XProtect or Spotlight still holds
       # the fresh files (often on GitHub runners); -ov makes a retry safe.
       for attempt in 1 2 3 4 5; do
-        hdiutil create -volname "$MAC_DISPLAY_NAME" -srcfolder "$STAGE" -fs HFS+ -format UDZO -ov "$DMG" >/dev/null && break
+        hdiutil create -volname "$MAC_DISPLAY_NAME" -srcfolder "$STAGE" -fs APFS -format UDZO -ov "$DMG" >/dev/null && break
         if (( attempt == 5 )); then
           echo "hdiutil create failed after $attempt attempts" >&2
           exit 1
