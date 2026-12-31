@@ -101,6 +101,7 @@ class OggWriter(
             }
             pages.page(packets, granule, eos = true)
             o.flush()
+            h.force()
             o.close()
             out = null
             handle = null

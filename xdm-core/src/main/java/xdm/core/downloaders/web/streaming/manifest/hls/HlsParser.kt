@@ -125,7 +125,7 @@ object HlsParser {
                         val attrList = line.substring(EXT_X_BYTERANGE.length).trim()
                         parseByteRange(attrList)?.let {
                             val (offset, length) = it
-                            val start = if (offset > 0) offset else segmentEndOffset
+                            val start = offset ?: segmentEndOffset
                             segmentEndOffset = start + length
                             pendingByteRange = Pair(start, length)
                         }
@@ -189,15 +189,18 @@ object HlsParser {
                             parseAttributes(line.substring(EXT_X_MAP.length))
                         attributes["URI"]?.let { uri ->
                             hasInitMap = true
+                            val mapRange = parseByteRange(attributes["BYTERANGE"])?.let { (offset, length) ->
+                                Pair(offset ?: 0L, length)
+                            }
+                            val mapIv = if (isEncrypted && missingIv) toBigEndian128BitHex(mediaSequence) else iv
+                            if (isEncrypted) anyEncrypted = true
                             val segment =
                                 HlsMediaSegment(
                                     url = applyQuery(baseUrl, resolveUri(baseUrl, uri), query),
-                                    byteRange = parseByteRange(
-                                        attributes["BYTERANGE"]
-                                    ),
+                                    byteRange = mapRange,
                                     duration = 0.0,
                                     keyUrl?.let { applyQuery(baseUrl, it, query) },
-                                    iv,
+                                    mapIv,
                                     isEncrypted,
                                     init = true,
                                 )
@@ -286,9 +289,10 @@ object HlsParser {
                 val subtitles = subtitleGroup(extStreamInf, mapExtMedia, baseUrl)
                 var alternateAudioFound = false
                 extStreamInf[AUDIO]?.let { groupId ->
-                    alternateAudioFound = true
-                    containers.addAll(mapExtMedia.filter { media -> groupId == media["GROUP-ID"] && AUDIO == media["TYPE"] }
-                        .map { media ->
+                    val matched = mapExtMedia.filter { media -> groupId == media["GROUP-ID"] && AUDIO == media["TYPE"] }
+                    if (matched.isNotEmpty()) {
+                        alternateAudioFound = true
+                        containers.addAll(matched.map { media ->
                             HlsMasterPlaylist(
                                 videoPlaylist = url,
                                 audioPlaylist = media["URI"]?.let { resolveUri(baseUrl, it) },
@@ -297,6 +301,7 @@ object HlsParser {
                                 subtitles,
                             )
                         })
+                    }
                 }
                 if (alternateAudioFound) {
                     continue
@@ -304,9 +309,10 @@ object HlsParser {
 
                 var alternateVideoFound = false
                 extStreamInf[VIDEO]?.let { groupId ->
-                    alternateVideoFound = true
-                    containers.addAll(mapExtMedia.filter { media -> groupId == media["GROUP-ID"] && VIDEO == media["TYPE"] }
-                        .map { media ->
+                    val matched = mapExtMedia.filter { media -> groupId == media["GROUP-ID"] && VIDEO == media["TYPE"] }
+                    if (matched.isNotEmpty()) {
+                        alternateVideoFound = true
+                        containers.addAll(matched.map { media ->
                             HlsMasterPlaylist(
                                 videoPlaylist = media["URI"]?.let { resolveUri(baseUrl, it) },
                                 audioPlaylist = url,
@@ -315,6 +321,7 @@ object HlsParser {
                                 subtitles,
                             )
                         })
+                    }
                 }
                 if (alternateVideoFound) {
                     continue
@@ -357,10 +364,14 @@ object HlsParser {
         return manifestLines.asSequence().any { s -> StringUtils.containsIgnoreCase(s, EXT_X_STREAM_INF) }
     }
 
-    private fun parseByteRange(str: String?): Pair<Long, Long>? {
+    private fun parseByteRange(str: String?): Pair<Long?, Long>? {
         if (str == null) return null
         val attrs = str.split("@")
-        return Pair(if (attrs.size == 2) attrs[1].toLong() else 0, attrs[0].toLong())
+        val length = attrs[0].trim().toLongOrNull() ?: return null
+        if (length < 0) return null
+        val offset = if (attrs.size == 2) attrs[1].trim().toLongOrNull() ?: return null else null
+        if (offset != null && offset < 0) return null
+        return Pair(offset, length)
     }
 
     // HttpUrl lower-cases scheme and host and fills in the default port.

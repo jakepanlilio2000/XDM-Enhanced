@@ -16,6 +16,7 @@ import xdm.core.storage.prepareForWriting
 import xdm.core.util.DownloadClock
 import xdm.core.util.Logger
 import xdm.core.util.CoreUtils
+import xdm.core.util.httpDateMillis
 import java.net.Proxy
 import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
@@ -141,7 +142,8 @@ private fun HttpTaskContext.piecesMakeUpFile(): Boolean {
 class HttpDownloaderTask : ChunkController {
     private val context: HttpTaskContext
     private val configDir: String
-    private val prgInfo: DownloadStatusInfo.ProgressInfo
+    @Volatile
+    private var currentRetryAt: Long = 0L
     private val throttle: SpeedLimiter
     private val stopRequested = AtomicBoolean(false)
     private val startRequested = AtomicBoolean(false)
@@ -160,7 +162,6 @@ class HttpDownloaderTask : ChunkController {
         this.context = ctx
         this.newDownload = nd
         this.configDir = configDir
-        this.prgInfo = DownloadStatusInfo.ProgressInfo(id = context.id)
         this.throttle = SpeedLimiter(config)
         this.config = config
         // The new-download dialog can override the configured segment count per download.
@@ -218,30 +219,37 @@ class HttpDownloaderTask : ChunkController {
             resume()
             return
         }
-        if (startRequested.get()) {
+        if (!startRequested.compareAndSet(false, true)) {
             return
         }
-        startRequested.set(true)
         clock.startRun()
         Thread {
+            if (stopRequested.get() || context.stopFlag.get()) return@Thread
             context.downloadHost.onDownloadActivated(context.id)
+            if (stopRequested.get() || context.stopFlag.get()) return@Thread
             // The part file is written straight into the target folder: make sure that works before
             // connecting, so a refused folder fails at once and not as a disk error on the first write.
             if (!targetWritable()) return@Thread
             context.fillsGaps = context.partFile.folder.fillsGaps()
-            val id = CoreUtils.uniqueId()
-            val chunk1 = Chunk(
-                id = id,
-                offset = 0,
-                length = AtomicLong(0),
-                downloaded = AtomicLong(0),
-                status = AtomicReference(ChunkStatus.Ready),
-                fileHandle = AtomicReference(null),
-                lastTakeOver = AtomicLong(0)
-            )
-            context.chunks[id] = chunk1
-            saveState()
-            startChunk(id)
+            var createdId: Long? = null
+            context.write {
+                if (!stopRequested.get() && !context.stopFlag.get()) {
+                    val id = CoreUtils.uniqueId()
+                    val chunk1 = Chunk(
+                        id = id,
+                        offset = 0,
+                        length = AtomicLong(0),
+                        downloaded = AtomicLong(0),
+                        status = AtomicReference(ChunkStatus.Ready),
+                        fileHandle = AtomicReference(null),
+                        lastTakeOver = AtomicLong(0)
+                    )
+                    context.chunks[id] = chunk1
+                    saveState()
+                    createdId = id
+                }
+            }
+            createdId?.let { startChunk(it) }
         }.start()
     }
 
@@ -250,15 +258,17 @@ class HttpDownloaderTask : ChunkController {
             start()
             return
         }
-        if (startRequested.get()) {
+        if (!startRequested.compareAndSet(false, true)) {
             return
         }
-        startRequested.set(true)
         clock.startRun()
         Thread {
+            if (stopRequested.get() || context.stopFlag.get()) return@Thread
             context.downloadHost.onDownloadActivated(context.id)
-            progressTracker.totalDownloadedBytes = context.downloaded.get()
-            progressTracker.resetResumeTiming()
+            synchronized(progressTracker) {
+                progressTracker.totalDownloadedBytes = context.downloaded.get()
+                progressTracker.resetResumeTiming()
+            }
             if (context.completed.get() || context.chunks.values.all { it.status.get() == ChunkStatus.Finished }) {
                 finishDownload()
             } else {
@@ -293,10 +303,9 @@ class HttpDownloaderTask : ChunkController {
     }
 
     override fun stop() {
-        if (stopRequested.get()) {
+        if (!stopRequested.compareAndSet(false, true)) {
             return
         }
-        stopRequested.set(true)
         Thread {
             context.write {
                 context.stopFlag.set(true)
@@ -372,6 +381,7 @@ class HttpDownloaderTask : ChunkController {
                         }
 
                         is CommitResult.Success -> {
+                            applyServerTime(res)
                             Logger.info("Time taken ${(now - time) / 1000.0f} sec")
                             context.downloadHost.onDownloadSuccess(
                                 DownloadStatusInfo.FinalInfo(
@@ -425,9 +435,23 @@ class HttpDownloaderTask : ChunkController {
     override fun onChunkWait(id: Long, until: Long) {
         if (until > 0) waits[id] = until else waits.remove(id)
         val at = if (clock.stalled()) waits.values.minOrNull() ?: 0L else 0L
-        if (at != prgInfo.retryAt && (at != 0L || until > 0)) {
-            prgInfo.retryAt = at
-            context.downloadHost.onDownloadProgress(prgInfo)
+        if (at != currentRetryAt && (at != 0L || until > 0)) {
+            currentRetryAt = at
+            var snapshot: DownloadStatusInfo.ProgressInfo? = null
+            context.read {
+                synchronized(progressTracker) {
+                    snapshot = DownloadStatusInfo.ProgressInfo(
+                        id = context.id,
+                        progress = progressTracker.progress,
+                        downloaded = progressTracker.totalDownloadedBytes,
+                        eta = progressTracker.eta,
+                        speed = progressTracker.downloadSpeed,
+                        segments = progressTracker.segmentData.toList(),
+                        retryAt = at,
+                    )
+                }
+            }
+            snapshot?.let { context.downloadHost.onDownloadProgress(it) }
         }
     }
 
@@ -831,33 +855,35 @@ class HttpDownloaderTask : ChunkController {
     }
 
     override fun updateBytesDownloaded(id: Long, downloaded: Long) {
-        var update = false
-        context.read {
-            update = progressTracker.update(
-                downloadedBytes = downloaded,
-                totalSize = context.totalSize,
-                chunks = context.chunks,
-            )
-            prgInfo.apply {
-                this.progress = progressTracker.progress
-                this.downloaded = progressTracker.totalDownloadedBytes
-                this.eta = progressTracker.eta
-                this.speed = progressTracker.downloadSpeed
-                this.segments = progressTracker.segmentData
-            }
-        }
-        context.downloaded.addAndGet(downloaded)
+        var snapshot: DownloadStatusInfo.ProgressInfo? = null
+        val clearedWait = downloaded > 0 && currentRetryAt != 0L
         if (downloaded > 0) {
             clock.onData()
             // Data came in: the download is not waiting on the server any more.
-            if (prgInfo.retryAt != 0L) {
-                prgInfo.retryAt = 0
-                update = true
+            if (clearedWait) currentRetryAt = 0L
+        }
+        context.read {
+            synchronized(progressTracker) {
+                val update = progressTracker.update(
+                    downloadedBytes = downloaded,
+                    totalSize = context.totalSize,
+                    chunks = context.chunks,
+                )
+                if (update || clearedWait) {
+                    snapshot = DownloadStatusInfo.ProgressInfo(
+                        id = context.id,
+                        progress = progressTracker.progress,
+                        downloaded = progressTracker.totalDownloadedBytes,
+                        eta = progressTracker.eta,
+                        speed = progressTracker.downloadSpeed,
+                        segments = progressTracker.segmentData.toList(),
+                        retryAt = currentRetryAt,
+                    )
+                }
             }
         }
-        if (update) {
-            context.downloadHost.onDownloadProgress(prgInfo)
-        }
+        context.downloaded.addAndGet(downloaded)
+        snapshot?.let { context.downloadHost.onDownloadProgress(it) }
         // Splits otherwise only happen when a chunk connects, finishes or takes over: about once a second,
         // use a free slot, e.g. once a chunk's takeover cooldown is over or after a chunk failed.
         val now = System.currentTimeMillis()
@@ -914,17 +940,22 @@ class HttpDownloaderTask : ChunkController {
      * last ones), so the window's table shows every slot finished while the file is published.
      */
     private fun reportFinished() {
+        var snapshot: DownloadStatusInfo.ProgressInfo? = null
         context.read {
-            progressTracker.finish(context.chunks)
-            prgInfo.apply {
-                this.progress = 100
-                this.downloaded = progressTracker.totalDownloadedBytes
-                this.speed = 0f
-                this.eta = 0
-                this.segments = progressTracker.segmentData
+            synchronized(progressTracker) {
+                progressTracker.finish(context.chunks)
+                snapshot = DownloadStatusInfo.ProgressInfo(
+                    id = context.id,
+                    progress = 100,
+                    downloaded = progressTracker.totalDownloadedBytes,
+                    speed = 0f,
+                    eta = 0,
+                    segments = progressTracker.segmentData.toList(),
+                    retryAt = 0L,
+                )
             }
         }
-        context.downloadHost.onDownloadProgress(prgInfo)
+        snapshot?.let { context.downloadHost.onDownloadProgress(it) }
     }
 
     private fun finishDownload() {
@@ -951,6 +982,7 @@ class HttpDownloaderTask : ChunkController {
                 }
 
                 is CommitResult.Success -> {
+                    applyServerTime(res)
                     saveState()
                     context.downloadHost.onDownloadSuccess(
                         DownloadStatusInfo.FinalInfo(
@@ -964,6 +996,17 @@ class HttpDownloaderTask : ChunkController {
             }
         } finally {
             context.httpClient.close()
+        }
+    }
+
+    private fun applyServerTime(res: CommitResult.Success) {
+        if (!config.getServerTime) return
+        val modified = httpDateMillis(context.validator) ?: return
+        try {
+            val ok = context.downloadHost.storage.folder(res.outputDir).setLastModified(res.fileName, modified)
+            if (!ok) Logger.info("XDM", "Could not apply server timestamp to ${res.fileName}")
+        } catch (e: Exception) {
+            Logger.info("XDM", "Could not apply server timestamp to ${res.fileName}: ${e.message}")
         }
     }
 

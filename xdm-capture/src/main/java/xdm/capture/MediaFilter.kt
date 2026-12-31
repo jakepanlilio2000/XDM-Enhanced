@@ -36,17 +36,26 @@ object MediaFilter {
      * Checks whether a hostname matches a host rule using exact or subdomain boundary matching.
      * Prevents substring false positives.
      */
+    private fun stripPort(host: String): String =
+        if (host.startsWith("[")) {
+            val end = host.indexOf(']')
+            if (end > 0) host.substring(1, end) else host.trim('[', ']')
+        } else {
+            host.substringBefore(":")
+        }
+
     fun matchesHostRule(hostOrUrl: String, rule: String): Boolean {
         val extractedHost = if (hostOrUrl.contains("://")) {
-            hostOrUrl.toHttpUrlOrNull()?.host ?: hostOrUrl.substringAfter("://").substringBefore("/").substringBefore(":")
+            hostOrUrl.toHttpUrlOrNull()?.host ?: stripPort(hostOrUrl.substringAfter("://").substringBefore("/"))
         } else {
-            hostOrUrl.substringBefore("/").substringBefore(":")
+            stripPort(hostOrUrl.substringBefore("/"))
         }
-        val cleanHost = extractedHost.lowercase(Locale.ROOT).removeSuffix(".")
-        val cleanRule = rule.lowercase(Locale.ROOT).trim()
-            .removePrefix("http://").removePrefix("https://")
-            .substringBefore("/").substringBefore(":")
-            .removePrefix("*.").removePrefix(".").removeSuffix(".")
+        val cleanHost = extractedHost.lowercase(Locale.ROOT).trim('[', ']').removeSuffix(".")
+        val cleanRule = stripPort(
+            rule.lowercase(Locale.ROOT).trim()
+                .removePrefix("http://").removePrefix("https://")
+                .substringBefore("/")
+        ).removePrefix("*.").removePrefix(".").removeSuffix(".")
         if (cleanHost.isEmpty() || cleanRule.isEmpty()) return false
         return cleanHost == cleanRule || cleanHost.endsWith(".$cleanRule")
     }

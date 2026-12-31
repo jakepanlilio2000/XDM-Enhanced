@@ -137,7 +137,11 @@ class ProgressTracker(val singleFile: Boolean) {
         this.totalDownloadedBytes += downloadedBytes
         this.downloadedBytesSinceStartOrResume += downloadedBytes
 
+        val wasStalled = (nowNano - lastByteArrivalNano > STALL_TIMEOUT_NS)
         if (downloadedBytes > 0) {
+            if (wasStalled) {
+                samples.clear()
+            }
             this.lastByteArrivalNano = nowNano
         }
 
@@ -149,7 +153,7 @@ class ProgressTracker(val singleFile: Boolean) {
         }
 
         // Prune samples older than the rolling window duration (400 ms)
-        while (samples.size > 2 && nowNano - samples.first().nanoTime > WINDOW_DURATION_NS) {
+        while (samples.size > 1 && nowNano - samples.first().nanoTime > WINDOW_DURATION_NS) {
             samples.removeFirst()
         }
 
@@ -211,7 +215,7 @@ class ProgressTracker(val singleFile: Boolean) {
 
     @Synchronized
     fun update(downloadedBytes: Long, totalSize: Long?, chunks: Map<Long, Chunk>): Boolean {
-        val prg = if (totalSize != null) (totalDownloadedBytes + downloadedBytes) * 100.0f / totalSize else null
+        val prg = if (totalSize != null && totalSize > 0) (totalDownloadedBytes + downloadedBytes) * 100.0f / totalSize else null
         val ticks = System.currentTimeMillis()
         val ticksElapsed = ticks - this.ticksAtDownloadStartOrResume
         val nowNano = System.nanoTime()
@@ -249,7 +253,8 @@ class ProgressTracker(val singleFile: Boolean) {
             prg = {
                 val s = size()
                 if (s.exact && s.bytes > 0) (streamDownloadedBytes * 100.0f / s.bytes).coerceAtMost(100f)
-                else completed * 100.0f / chunks.size
+                else if (chunks.isNotEmpty()) completed * 100.0f / chunks.size
+                else 0f
             },
             remainingBytes = { size().takeIf { it.bytes > 0 }?.let { it.bytes - streamDownloadedBytes } },
         )

@@ -60,7 +60,9 @@ object Mp4InitProbe {
         while (pos + 8 <= len) {
             val (size, type, header) = boxHeader(bytes, pos, len) ?: break
             if (pos == 0L && type != "ftyp" && type != "styp" && type != "moov") return null
+            if (size > Long.MAX_VALUE - pos) break
             val end = pos + size
+            if (end <= pos) break
             when (type) {
                 "moov" -> {
                     sawMoov = true
@@ -131,12 +133,12 @@ object Mp4InitProbe {
     private data class BoxHeader(val size: Long, val type: String, val headerLen: Int)
 
     private fun boxHeader(b: ByteArray, pos: Long, end: Long): BoxHeader? {
-        if (pos + 8 > b.size) return null
+        if (pos < 0 || end < 0 || pos > end || pos + 8 > b.size || pos + 8 > end) return null
         var size = u32(b, pos)
         val type = fourcc(b, pos + 4)
         var header = 8
         if (size == 1L) {
-            if (pos + 16 > b.size) return null
+            if (pos + 16 > b.size || pos + 16 > end) return null
             size = u64(b, pos + 8)
             header = 16
         } else if (size == 0L) {
@@ -150,13 +152,13 @@ object Mp4InitProbe {
         var pos = from
         while (pos + 8 <= end) {
             val (size, type, header) = boxHeader(b, pos, end) ?: return
+            if (size > end - pos) return
             val boxEnd = pos + size
-            if (boxEnd > end) return
             val body = pos + header
             when (type) {
                 in CONTAINERS -> walk(b, body, boxEnd, st)
-                "mvhd" -> st.mvhdSeconds = fullBoxDuration(b, body)
-                "mdhd" -> if (st.mdhdSeconds == 0.0) st.mdhdSeconds = fullBoxDuration(b, body)
+                "mvhd" -> st.mvhdSeconds = fullBoxDuration(b, body, boxEnd)
+                "mdhd" -> if (st.mdhdSeconds == 0.0) st.mdhdSeconds = fullBoxDuration(b, body, boxEnd)
                 "hdlr" -> if (st.handler == null && body + 12 <= boxEnd) st.handler = fourcc(b, body + 8)
                 "tkhd" -> if (st.width == 0 && boxEnd - 8 >= body) {
                     // Width and height are the last two 16.16 fixed-point fields, in either version.
@@ -172,33 +174,41 @@ object Mp4InitProbe {
     }
 
     /** Duration in seconds of an `mvhd`/`mdhd` whose body starts at [body]. */
-    private fun fullBoxDuration(b: ByteArray, body: Long): Double {
-        val version = b[body.toInt()].toInt()
+    private fun fullBoxDuration(b: ByteArray, body: Long, end: Long): Double {
+        if (body < 0 || body >= end || body >= b.size) return 0.0
+        val version = b[body.toInt()].toInt() and 0xFF
         val (timescale, duration) = if (version == 1) {
+            if (body + 32 > end || body + 32 > b.size) return 0.0
             u32(b, body + 20) to u64(b, body + 24)
         } else {
+            if (body + 20 > end || body + 20 > b.size) return 0.0
             u32(b, body + 12) to u32(b, body + 16)
         }
-        return if (timescale > 0) duration / timescale.toDouble() else 0.0
+        return if (timescale > 0 && duration >= 0) duration / timescale.toDouble() else 0.0
     }
 
     private fun parseSidx(b: ByteArray, body: Long, end: Long): Sidx? {
-        if (body + 12 > end) return null
-        val version = b[body.toInt()].toInt()
+        if (body < 0 || body + 12 > end || body + 12 > b.size) return null
+        val version = b[body.toInt()].toInt() and 0xFF
         val timescale = u32(b, body + 8)
         var p = body + 12
         val firstOffset: Long
         if (version == 0) {
             p += 4 // earliest_presentation_time
+            if (p + 4 > end || p + 4 > b.size) return null
             firstOffset = u32(b, p); p += 4
         } else {
             p += 8
+            if (p + 8 > end || p + 8 > b.size) return null
             firstOffset = u64(b, p); p += 8
         }
+        if (firstOffset < 0 || firstOffset > Long.MAX_VALUE - end) return null
         // 16 reserved bits, then reference_count.
+        if (p + 4 > end || p + 4 > b.size) return null
         val count = (u32(b, p) and 0xFFFF).toInt()
         p += 4
-        if (p + count * 12L > end) return null
+        val refsBytes = count.toLong() * 12L
+        if (refsBytes > end - p || refsBytes > b.size - p) return null
         val refs = ArrayList<SidxRef>(count)
         repeat(count) {
             val sizeWord = u32(b, p)

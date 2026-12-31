@@ -119,6 +119,24 @@ interface IDownloadManager {
     /** True while Change folder is moving [id]; it cannot be deleted or resumed meanwhile. */
     fun isMoving(id: Long): Boolean
 
+    /** 1-based waiting queue position for [id], or null if it is not waiting in the queue. */
+    fun queuePosition(id: Long): Int?
+
+    /** Moves waiting downloads [ids] to the front of the queue without stopping running ones. */
+    fun downloadNext(ids: Collection<Long>)
+
+    /** Moves waiting downloads [ids] one slot earlier in the queue. */
+    fun moveQueueUp(ids: Collection<Long>)
+
+    /** Moves waiting downloads [ids] one slot later in the queue. */
+    fun moveQueueDown(ids: Collection<Long>)
+
+    /** Moves waiting downloads [ids] to the end of the queue without stopping running ones. */
+    fun moveQueueToEnd(ids: Collection<Long>)
+
+    /** Resets and re-queues a finished HTTP download for a recurring schedule. */
+    fun repeatScheduledDownload(id: Long)
+
 }
 
 /** Builds the engine task for a persisted download, or returns null if its task info is missing. */
@@ -145,10 +163,17 @@ class DownloadManager(
 
     /** Downloads waiting for a free slot. Guarded by its own monitor; only [pumpQueue] starts tasks. */
     private val queue = ArrayDeque<QueueItem>()
+    /** Lock-free snapshot of waiting downloads mapped to their 1-based queue position. */
+    @Volatile
+    private var queuePositions: Map<Long, Int> = emptyMap()
     /** Active downloads the user deleted: purged once their task reports it has stopped. */
     private val toDelete: MutableSet<Long> = ConcurrentHashMap.newKeySet()
     /** Of [toDelete], the batches whose downloaded files go too. */
     private val deleteFilesOnStop: MutableSet<Long> = ConcurrentHashMap.newKeySet()
+
+    private class PendingRestart(val url: String, val headers: HeaderMap?, val cookie: String?)
+    /** Active downloads waiting to restart with a new link once their task finishes stopping. */
+    private val pendingRestarts = ConcurrentHashMap<Long, PendingRestart>()
 
     /**
      * Certificates refused in each download's latest run, as "host|fingerprint"; what
@@ -232,7 +257,7 @@ class DownloadManager(
                             DownloadType.Hls -> {}
                             DownloadType.Dash -> {}
                             DownloadType.Batch -> {}
-                            DownloadType.Torrent -> TODO()
+                            DownloadType.Torrent -> { data.fileSize?.let { if (it > 0) e.size = it } }
                             DownloadType.Plugin -> {}
                         }
                         store.update(e)
@@ -341,8 +366,11 @@ class DownloadManager(
                 runPostDownloadActions(event)
                 if (toDelete.remove(event.id)) {
                     // Finished before the stop took effect: keep the file, drop the record as asked.
+                    pendingRestarts.remove(event.id)
                     deleteRecord(event.id)
                     deleteMetadata(event.id)
+                } else {
+                    pendingRestarts.remove(event.id)
                 }
                 pumpQueue()
             }
@@ -360,7 +388,10 @@ class DownloadManager(
                 }
                 ui.downloadUpdated(id)
                 if (toDelete.remove(id)) {
+                    pendingRestarts.remove(id)
                     deleteAfterStopped(id, it)
+                } else if (pendingRestarts.remove(id)?.let { req -> applyRestartWithNewLink(id, req.url, req.headers, req.cookie); true } == true) {
+                    // Restarted cleanly once the active session finished stopping.
                 } else if (!tryRefreshLink(id, error)) {
                     ui.downloadFailed(id, error)
                     hooks.downloadFailed(id)
@@ -383,7 +414,12 @@ class DownloadManager(
                 ui.downloadUpdated(id)
                 ui.downloadPaused(id)
                 if (toDelete.remove(id)) {
+                    pendingRestarts.remove(id)
                     deleteAfterStopped(id, it)
+                } else {
+                    pendingRestarts.remove(id)?.let { req ->
+                        applyRestartWithNewLink(id, req.url, req.headers, req.cookie)
+                    }
                 }
                 pumpQueue()
             }
@@ -529,7 +565,7 @@ class DownloadManager(
 
         override fun commitSidecar(id: Long, file: String, outputDir: String, mainFileName: String, suffix: String): String? {
             val dir = storage.folder(outputDir).localPath ?: return null
-            val ext = getExtension(file)?.let { ".$it" } ?: ""
+            val ext = getExtension(file) ?: ""
             val name = uniqueFileName("${getFileNameWithoutExtension(mainFileName)}.$suffix$ext") { File(dir, it).exists() }
             return try {
                 moveTree(File(file), File(dir, name))
@@ -693,28 +729,28 @@ class DownloadManager(
             it.stop()
             return
         }
-        val removed = synchronized(queue) { queue.removeAll { it.id == id } }
-        if (removed) {
+        val (removed, shifted) = synchronized(queue) {
+            val r = queue.removeAll { it.id == id }
+            r to (if (r) publishQueuePositions() else emptyList())
+        }
+        val updated = synchronized(store) {
             store.getById(id)?.let {
-                it.status = RecordStatus.PAUSED
-                it.speed = 0.0f
-                it.eta = 0
-                store.update(it)
-                ui.downloadUpdated(id)
-                ui.downloadPaused(id)
-            }
-        } else {
-            store.getById(id)?.let {
-                if (it.status == RecordStatus.DOWNLOADING || it.status == RecordStatus.READY || it.status == RecordStatus.ASSEMBLING) {
+                if (removed || it.status == RecordStatus.DOWNLOADING || it.status == RecordStatus.READY || it.status == RecordStatus.ASSEMBLING) {
                     it.status = RecordStatus.PAUSED
                     it.speed = 0.0f
                     it.eta = 0
                     store.update(it)
-                    ui.downloadUpdated(id)
-                    ui.downloadPaused(id)
+                    true
+                } else {
+                    false
                 }
-            }
+            } ?: false
         }
+        if (updated) {
+            ui.downloadUpdated(id)
+            ui.downloadPaused(id)
+        }
+        shifted.forEach { ui.downloadUpdated(it) }
     }
 
     override fun resumeDownload(id: Long) {
@@ -727,14 +763,20 @@ class DownloadManager(
             Logger.info("Download $id is being moved and cannot be resumed yet")
             return
         }
-        store.getById(id)?.let {
-            synchronized(queue) {
-                if (queue.any { q -> q.id == id }) return
-                it.status = RecordStatus.READY
-                store.update(it)
-                ui.downloadUpdated(id)
-                queue.add(QueueItem(id, true))
+        val queued = synchronized(queue) {
+            synchronized(store) {
+                store.getById(id)?.let {
+                    if (queue.any { q -> q.id == id }) return@let false
+                    it.status = RecordStatus.READY
+                    store.update(it)
+                    queue.add(QueueItem(id, true))
+                    publishQueuePositions()
+                    true
+                } ?: false
             }
+        }
+        if (queued) {
+            ui.downloadUpdated(id)
             pumpQueue()
         }
     }
@@ -804,11 +846,14 @@ class DownloadManager(
             }
             activeSessions[id] = controller
             syncKeepAwake()
-            rec.status = RecordStatus.DOWNLOADING
-            store.update(rec)
+            val fileName = synchronized(store) {
+                rec.status = RecordStatus.DOWNLOADING
+                store.update(rec)
+                rec.fileName
+            }
             ui.downloadUpdated(id)
             if (config.showDownloadProgressWindow) {
-                ui.showProgress(id, rec.fileName)
+                ui.showProgress(id, fileName)
             }
             if (item.resume) controller.resume() else controller.start()
             true
@@ -822,11 +867,16 @@ class DownloadManager(
 
     /** A queued download that could not start: show it as paused instead of leaving it READY. */
     private fun markNotStarted(id: Long) {
-        store.getById(id)?.let {
-            it.status = RecordStatus.PAUSED
-            it.speed = 0.0f
-            it.eta = 0
-            store.update(it)
+        val updated = synchronized(store) {
+            store.getById(id)?.let {
+                it.status = RecordStatus.PAUSED
+                it.speed = 0.0f
+                it.eta = 0
+                store.update(it)
+                true
+            } ?: false
+        }
+        if (updated) {
             ui.downloadUpdated(id)
             ui.downloadPaused(id)
         }
@@ -834,7 +884,120 @@ class DownloadManager(
 
     /** Adds a new download to the end of the queue and starts as many queued downloads as allowed. */
     private fun enqueue(id: Long, resume: Boolean) {
-        synchronized(queue) { queue.add(QueueItem(id, resume)) }
+        synchronized(queue) {
+            queue.add(QueueItem(id, resume))
+            publishQueuePositions()
+        }
+        pumpQueue()
+    }
+
+    /** Rebuilds the lock-free 1-based waiting queue position snapshot. Must hold [queue]. */
+    private fun publishQueuePositions(): List<Long> {
+        if (queue.isEmpty()) {
+            queuePositions = emptyMap()
+            return emptyList()
+        }
+        val next = HashMap<Long, Int>(queue.size)
+        val ids = ArrayList<Long>(queue.size)
+        var pos = 1
+        for (item in queue) {
+            next[item.id] = pos++
+            ids.add(item.id)
+        }
+        queuePositions = next
+        return ids
+    }
+
+    override fun queuePosition(id: Long): Int? = queuePositions[id]
+
+    private fun reorderQueue(ids: Collection<Long>, transform: (MutableList<QueueItem>, Set<Long>) -> Unit) {
+        val wanted = ids.toHashSet()
+        if (wanted.isEmpty()) return
+        val changedIds = synchronized(queue) {
+            if (queue.size < 2) return
+            val before = queue.toList()
+            val mutable = before.toMutableList()
+            transform(mutable, wanted)
+            if (mutable == before) return
+            queue.clear()
+            queue.addAll(mutable)
+            publishQueuePositions()
+        }
+        changedIds.forEach { ui.downloadUpdated(it) }
+    }
+
+    override fun downloadNext(ids: Collection<Long>) = reorderQueue(ids) { list, wanted ->
+        val front = list.filter { it.id in wanted }
+        if (front.isEmpty()) return@reorderQueue
+        val rest = list.filter { it.id !in wanted }
+        list.clear()
+        list.addAll(front)
+        list.addAll(rest)
+    }
+
+    override fun moveQueueToEnd(ids: Collection<Long>) = reorderQueue(ids) { list, wanted ->
+        val back = list.filter { it.id in wanted }
+        if (back.isEmpty()) return@reorderQueue
+        val rest = list.filter { it.id !in wanted }
+        list.clear()
+        list.addAll(rest)
+        list.addAll(back)
+    }
+
+    override fun moveQueueUp(ids: Collection<Long>) = reorderQueue(ids) { list, wanted ->
+        for (i in 1 until list.size) {
+            if (list[i].id in wanted && list[i - 1].id !in wanted) {
+                val tmp = list[i - 1]
+                list[i - 1] = list[i]
+                list[i] = tmp
+            }
+        }
+    }
+
+    override fun moveQueueDown(ids: Collection<Long>) = reorderQueue(ids) { list, wanted ->
+        for (i in list.size - 2 downTo 0) {
+            if (list[i].id in wanted && list[i + 1].id !in wanted) {
+                val tmp = list[i + 1]
+                list[i + 1] = list[i]
+                list[i] = tmp
+            }
+        }
+    }
+
+    override fun repeatScheduledDownload(id: Long) {
+        if (id in moving) return
+        val queuedIds = synchronized(queue) {
+            if (activeSessions.containsKey(id) || queue.any { it.id == id }) return
+            val task = taskInfoDB.getHttpTask(id) ?: return
+            val resetName = task.requestedFileName?.takeIf { it.isNotBlank() } ?: task.fileName
+            val reset = synchronized(store) {
+                val rec = store.getById(id) ?: return@synchronized false
+                if (rec.downloadType != DownloadType.Http || rec.status != RecordStatus.FINISHED) return@synchronized false
+                task.fileName = resetName
+                if (task.requestedFileName == null) task.requestedFileName = resetName
+                taskInfoDB.saveHttpTask(task)
+                val folder = storage.folder(task.targetFolder)
+                if (folder.exists(partFileName(id))) folder.delete(partFileName(id))
+                listOf("$id.xdmpart", "$id.part").forEach { legacy ->
+                    if (folder.exists(legacy)) folder.delete(legacy)
+                }
+                if (AtomicIO.exists("$id.state", configDir)) AtomicIO.delete("$id.state", configDir)
+                rec.fileName = resetName
+                rec.downloaded = 0
+                rec.progress = 0
+                rec.speed = 0.0f
+                rec.eta = 0
+                rec.size = 0
+                rec.failedFiles = 0
+                rec.status = RecordStatus.READY
+                store.update(rec)
+                true
+            }
+            if (!reset) return
+            queue.add(QueueItem(id, resume = false))
+            publishQueuePositions()
+        }
+        queuedIds.forEach { ui.downloadUpdated(it) }
         pumpQueue()
     }
 
@@ -853,11 +1016,17 @@ class DownloadManager(
         // A download being moved cannot be deleted: its file is half way between two folders.
         val wanted = ids.filterTo(HashSet()) { it !in moving }
         // Under the queue lock so a queued download cannot be launched while it is deleted.
-        val (removed, running) = synchronized(queue) {
-            queue.removeAll { it.id in wanted && !activeSessions.containsKey(it.id) }
-            store.removeWhere { it.id in wanted && !activeSessions.containsKey(it.id) } to
-                    wanted.filter { activeSessions.containsKey(it) }
+        val triple = synchronized(queue) {
+            val changed = queue.removeAll { it.id in wanted && !activeSessions.containsKey(it.id) }
+            val shifted = if (changed) publishQueuePositions() else emptyList()
+            Triple(
+                store.removeWhere { it.id in wanted && !activeSessions.containsKey(it.id) },
+                wanted.filter { activeSessions.containsKey(it) },
+                shifted
+            )
         }
+        val (removed, running, shiftedAfterDelete) = triple
+        shiftedAfterDelete.forEach { ui.downloadUpdated(it) }
         // Downloading or assembling: stop first, purge in onDownloadPaused/Failed.
         running.forEach {
             if (fromDisk) deleteFilesOnStop.add(it)
@@ -900,7 +1069,7 @@ class DownloadManager(
                 val kept = if (fromDisk && rec.status == RecordStatus.FINISHED) fallbackOutputs(rec) else emptyList()
                 purgeFiles(rec, fromDisk)
                 files.forEach { Logger.info("XDM", "Delete file $it ${it.delete()}") }
-                kept.forEach { Logger.info("XDM", "Delete $it ${it.deleteRecursively()}") }
+                kept.forEach { Logger.info("XDM", "Delete $it ${FileUtils.deleteFolder(it).isSuccess}") }
             } catch (error: Exception) {
                 Logger.error("XDM", "Error while deleting ${rec.id}", error)
             }
@@ -917,7 +1086,15 @@ class DownloadManager(
         if (rec.downloadType != DownloadType.Hls && rec.downloadType != DownloadType.Dash) return emptyList()
         val file = finishedFile(rec) ?: return emptyList()
         val dir = file.folder.localPath?.let { File(it) } ?: return emptyList()
-        if ('/' in rec.fileName) return listOf(File(dir.parentFile ?: return emptyList(), rec.fileName.substringBefore('/')))
+        if ('/' in rec.fileName) {
+            val subDirName = rec.fileName.substringBefore('/')
+            if (subDirName.isBlank() || subDirName == "." || subDirName == "..") return emptyList()
+            val candidate = File(dir, subDirName)
+            val canonicalDir = runCatching { dir.canonicalFile.toPath() }.getOrNull() ?: return emptyList()
+            val canonicalCandidate = runCatching { candidate.canonicalFile.toPath() }.getOrNull() ?: return emptyList()
+            if (!canonicalCandidate.startsWith(canonicalDir) || canonicalCandidate == canonicalDir) return emptyList()
+            return listOf(candidate)
+        }
         val base = Regex.escape(getFileNameWithoutExtension(rec.fileName))
         val sidecar = Regex("$base\\.(audio|part\\d+)(\\.[^.]+)?")
         return dir.listFiles { f -> f.isFile && sidecar.matches(f.name) }?.toList().orEmpty()
@@ -989,7 +1166,7 @@ class DownloadManager(
             listOf(folder.file(partFileName(id)), folder.file("${partFileName(id)}.$id.part"))
         }.orEmpty()
 
-        DownloadType.Hls, DownloadType.Dash -> listOf(".mp4", ".mkv").mapNotNull { ext ->
+        DownloadType.Hls, DownloadType.Dash -> listOf(".mp4", ".mkv", ".ts", ".opus", ".mka", ".m4a", ".m4v").mapNotNull { ext ->
             streamingOutputFile(id, type, ext)
         }
 
@@ -1003,6 +1180,7 @@ class DownloadManager(
         HlsKeyStore.delete(id, configDir)
         HlsPlaylistStore.delete(id, configDir)
         refused.remove(id)
+        pendingRestarts.remove(id)
         linkRefresher.forget(id)
         hooks.downloadDeleted(id)
     }
@@ -1021,30 +1199,31 @@ class DownloadManager(
     override fun startHttpDownload(task: HttpDownloadTaskInfo, runNow: Boolean): Long {
         val id = uniqueDownloadId(task.id)
         if (id != task.id) return startHttpDownload(task.copy(id = id), runNow)
-        Logger.info("Adding new download: ${task.id} ${task.url}")
-        taskInfoDB.saveHttpTask(task)
-        duplicates.add(task.id, task.url, task.etag)
+        val toSave = if (task.requestedFileName == null) task.copy(requestedFileName = task.fileName) else task
+        Logger.info("Adding new download: ${toSave.id} ${toSave.url}")
+        taskInfoDB.saveHttpTask(toSave)
+        duplicates.add(toSave.id, toSave.url, toSave.etag)
         store.add(
             DbRecord(
-                id = task.id,
+                id = toSave.id,
                 size = 0,
                 downloaded = 0,
                 progress = 0,
                 date = System.currentTimeMillis(),
-                fileName = task.fileName,
+                fileName = toSave.fileName,
                 eta = 0,
                 speed = 0.0f,
                 status = if (runNow) RecordStatus.READY else RecordStatus.PAUSED,
                 selected = false,
                 downloadType = DownloadType.Http,
-                categoryId = task.categoryId,
+                categoryId = toSave.categoryId,
             )
         )
-        ui.downloadAdded(task.id)
+        ui.downloadAdded(toSave.id)
         if (runNow) {
-            enqueue(task.id, resume = false)
+            enqueue(toSave.id, resume = false)
         }
-        return task.id
+        return toSave.id
     }
 
     override fun addVideoDownload(
@@ -1204,18 +1383,24 @@ class DownloadManager(
     }
 
     override fun retryFailedFiles(id: Long) {
-        synchronized(queue) {
+        val queued = synchronized(queue) {
             if (activeSessions.containsKey(id) || queue.any { it.id == id }) return
-            val rec = store.getById(id) ?: return
-            if (rec.downloadType != DownloadType.Batch || rec.status != RecordStatus.FINISHED || rec.failedFiles == 0) return
-            // The task retries every file that is not finished, which here is exactly the failed ones.
-            rec.status = RecordStatus.READY
-            rec.failedFiles = 0
-            store.update(rec)
-            ui.downloadUpdated(id)
-            queue.add(QueueItem(id, true))
+            synchronized(store) {
+                val rec = store.getById(id) ?: return
+                if (rec.downloadType != DownloadType.Batch || rec.status != RecordStatus.FINISHED || rec.failedFiles == 0) return
+                // The task retries every file that is not finished, which here is exactly the failed ones.
+                rec.status = RecordStatus.READY
+                rec.failedFiles = 0
+                store.update(rec)
+                queue.add(QueueItem(id, true))
+                publishQueuePositions()
+                true
+            }
         }
-        pumpQueue()
+        if (queued) {
+            ui.downloadUpdated(id)
+            pumpQueue()
+        }
     }
 
     override fun getOriginPage(id: Long): String? {
@@ -1263,15 +1448,17 @@ class DownloadManager(
                 "Download task not found",
                 null, null
             )
-        val rec = store.getById(id)
-        val expectedSize = rec?.size?.takeIf { it > 0 } ?: task.knownFileSize
+        val recSnapshot = synchronized(store) {
+            store.getById(id)?.let { it.size to it.downloaded }
+        }
+        val expectedSize = recSnapshot?.first?.takeIf { it > 0 } ?: task.knownFileSize
 
         // Read context to see if there is progress on disk
         val contextRes = AtomicIO.readTransacted("$id.state", configDir) { fs ->
             readContext(fs, downloadHost, "", "")
         }
         val context = contextRes.getOrNull()
-        val downloadedBytes = maxOf(context?.downloaded?.get() ?: 0L, rec?.downloaded ?: 0L)
+        val downloadedBytes = maxOf(context?.downloaded?.get() ?: 0L, recSnapshot?.second ?: 0L)
         val savedValidator = context?.validator
 
         val client = newHttpClient(id)
@@ -1311,22 +1498,28 @@ class DownloadManager(
                             r.contentLength
                         }
 
-                        // Check If-Range validator if sent: If-Range mismatch causes server to return 200 OK instead of 206
-                        if (savedValidator != null && downloadedBytes > 0 && code == 200 && range != null) {
-                            return@fold LinkValidationResult.Incompatible(
-                                LinkValidationResult.IncompatibleReason.CONTENT_CHANGED,
-                                "File on server was modified since the download started.",
-                                totalLen, expectedSize
-                            )
-                        }
-
-                        // If bytes are already downloaded (> 0), range support is mandatory for safe resume
+                        // If bytes are already downloaded (> 0), range support is mandatory for safe resume.
+                        // Check before CONTENT_CHANGED so a 200 without Accept-Ranges reports NO_RANGE_SUPPORT.
                         if (downloadedBytes > 0 && !acceptsRanges && code != 206) {
                             return@fold LinkValidationResult.Incompatible(
                                 LinkValidationResult.IncompatibleReason.NO_RANGE_SUPPORT,
                                 "Server does not support byte ranges for resuming. Resuming would corrupt the file.",
                                 totalLen, expectedSize
                             )
+                        }
+
+                        // Check If-Range validator if sent: mismatch causes server to return 200 OK instead of 206,
+                        // or a 206 may carry a different Last-Modified header.
+                        val lastModified = r.getHeader("Last-Modified")
+                        if (savedValidator != null && downloadedBytes > 0 && range != null) {
+                            val changed = code == 200 || (code == 206 && lastModified != null && lastModified != savedValidator)
+                            if (changed) {
+                                return@fold LinkValidationResult.Incompatible(
+                                    LinkValidationResult.IncompatibleReason.CONTENT_CHANGED,
+                                    "File on server was modified since the download started.",
+                                    totalLen, expectedSize
+                                )
+                            }
                         }
 
                         // Check size consistency if known
@@ -1341,7 +1534,7 @@ class DownloadManager(
                         LinkValidationResult.Compatible(
                             finalUrl = r.finalUrl ?: url,
                             contentLength = totalLen,
-                            lastModified = r.getHeader("Last-Modified"),
+                            lastModified = lastModified,
                             eTag = r.getHeader("ETag"),
                             acceptsRanges = acceptsRanges,
                             headers = headers,
@@ -1363,8 +1556,34 @@ class DownloadManager(
     }
 
     override fun restartDownloadWithNewLink(id: Long, url: String, headers: HeaderMap?, cookie: String?) {
-        stopDownload(id)
+        if (id in moving) {
+            Logger.info("XDM", "Download $id is being moved and cannot be restarted right now")
+            return
+        }
+        // Defer cleanup until an active session reports it has stopped, avoiding races with writers
+        // and avoiding blocking/deadlocking the UI thread waiting for stop().
+        val wasActive = synchronized(queue) {
+            if (activeSessions.containsKey(id)) {
+                pendingRestarts[id] = PendingRestart(url, headers, cookie)
+                true
+            } else {
+                if (queue.removeAll { it.id == id }) publishQueuePositions()
+                false
+            }
+        }
+        if (wasActive) {
+            stopDownload(id)
+            // If the session finished stopping right between our check and stopDownload(),
+            // run the restart here so pendingRestarts cannot strand an entry.
+            if (!activeSessions.containsKey(id)) {
+                pendingRestarts.remove(id)?.let { applyRestartWithNewLink(id, it.url, it.headers, it.cookie) }
+            }
+            return
+        }
+        applyRestartWithNewLink(id, url, headers, cookie)
+    }
 
+    private fun applyRestartWithNewLink(id: Long, url: String, headers: HeaderMap?, cookie: String?) {
         taskInfoDB.getHttpTask(id)?.let { task ->
             val updated = task.copy(
                 url = url,
@@ -1375,26 +1594,33 @@ class DownloadManager(
             taskInfoDB.saveHttpTask(updated)
             duplicates.updateUrl(id, url)
 
-            val partFile = File(task.targetFolder, partFileName(id))
-            if (partFile.exists()) {
-                partFile.delete()
+            val folder = storage.folder(task.targetFolder)
+            if (folder.exists(partFileName(id)) && folder.delete(partFileName(id))) {
                 Logger.info("Deleted stale part file for restarted download $id")
             }
-            File(task.targetFolder, "$id.xdmpart").takeIf { it.exists() }?.delete()
-            File(task.targetFolder, "$id.part").takeIf { it.exists() }?.delete()
+            // Also clean up legacy part file names safely.
+            listOf("$id.xdmpart", "$id.part").forEach { legacy ->
+                if (folder.exists(legacy)) folder.delete(legacy)
+            }
         }
 
-        val stateFile = File(configDir, "$id.state")
-        if (stateFile.exists()) {
-            stateFile.delete()
+        if (AtomicIO.exists("$id.state", configDir)) {
+            AtomicIO.delete("$id.state", configDir)
             Logger.info("Deleted stale state file for restarted download $id")
         }
 
-        store.getById(id)?.let { rec ->
-            rec.downloaded = 0
-            rec.progress = 0
-            rec.status = RecordStatus.PAUSED
-            store.update(rec)
+        val updated = synchronized(store) {
+            store.getById(id)?.let { rec ->
+                rec.downloaded = 0
+                rec.progress = 0
+                rec.speed = 0.0f
+                rec.eta = 0
+                rec.status = RecordStatus.PAUSED
+                store.update(rec)
+                true
+            } ?: false
+        }
+        if (updated) {
             ui.downloadUpdated(id)
         }
     }
@@ -1421,12 +1647,19 @@ class DownloadManager(
             }
             .onFailure { Logger.error(it) }
 
-        store.getById(id)?.let { rec ->
-            if (rec.status == RecordStatus.ERROR) {
-                rec.status = RecordStatus.PAUSED
-                store.update(rec)
-                ui.downloadUpdated(id)
-            }
+        val updated = synchronized(store) {
+            store.getById(id)?.let { rec ->
+                if (rec.status == RecordStatus.ERROR) {
+                    rec.status = RecordStatus.PAUSED
+                    store.update(rec)
+                    true
+                } else {
+                    false
+                }
+            } ?: false
+        }
+        if (updated) {
+            ui.downloadUpdated(id)
         }
     }
 
@@ -1629,12 +1862,7 @@ class DownloadManager(
         }
     }
 
-    private val linkRefresher = LinkRefresher({
-        HttpClientImpl(
-            1, config.toProxy(), hooks.insecureTrust(), config.readTimeoutSeconds,
-            config.proxyUser, config.proxyPass, auth = hooks.httpAuth, serverAuth = true,
-        )
-    })
+    private val linkRefresher = LinkRefresher.withClientForTask(::newHttpClient)
 
     /**
      * An HTTP download whose link expired gets a fresh one from the link the browser was redirected from
@@ -1653,7 +1881,8 @@ class DownloadManager(
                 .onFailure { Logger.error("XDM", "Download $id: refreshing the link failed", it) }
                 .getOrNull()
             // Resumed, deleted or refreshed by hand meanwhile: that is the user's choice, left alone.
-            val stillFailed = !activeSessions.containsKey(id) && store.getById(id)?.status == RecordStatus.ERROR
+            val stillFailed = !activeSessions.containsKey(id) &&
+                synchronized(store) { store.getById(id)?.status == RecordStatus.ERROR }
             if (!stillFailed) return@Thread
             if (url == null) {
                 ui.downloadFailed(id, error)
@@ -1671,9 +1900,10 @@ class DownloadManager(
      * A run's client: the shared certificate checks unless the app replaces them ([PlatformHooks.insecureTrust]).
      * Refused certificates are collected for [resumeTrustingRefused]; a new run starts with none.
      */
-    private fun newHttpClient(id: Long): HttpClientImpl {
+    private fun newHttpClient(id: Long, urlOverride: String? = null): HttpClientImpl {
         refused.remove(id)
-        val taskUrl = taskInfoDB.getHttpTask(id)?.url
+        val taskUrl = urlOverride
+            ?: taskInfoDB.getHttpTask(id)?.url
             ?: taskInfoDB.getHlsTask(id)?.url
             ?: taskInfoDB.getDashTask(id)?.url
             ?: taskInfoDB.getPluginTask(id)?.url
@@ -1731,17 +1961,20 @@ class DownloadManager(
     fun hasPendingDownloads(): Boolean = synchronized(queue) { queue.isNotEmpty() || activeSessions.isNotEmpty() }
 
     private fun pumpQueue() {
-        synchronized(queue) {
+        val remainingIds = synchronized(queue) {
             while (activeSessions.size < config.maxParallelDownloads && queue.isNotEmpty()) {
                 val item = queue.removeFirst()
                 if (!launch(item)) markNotStarted(item.id)
             }
+            val remaining = publishQueuePositions()
             syncKeepAwake()
             if (queue.isEmpty() && activeSessions.isEmpty()) {
                 Logger.info("No pending download")
                 hooks.allDownloadsDone()
             }
+            remaining
         }
+        remainingIds.forEach { ui.downloadUpdated(it) }
     }
 
     /** Marks a freshly completed file as downloaded from the internet. A failure is only logged. */

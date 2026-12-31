@@ -146,9 +146,9 @@ object StreamChoices {
         }
         // A single stream is downloaded whole with no mux, as captured ones are.
         return (videos.map { Triple(it, dashVideoLabel(it), false) } + audios.map { Triple(it, "Audio only · ${dashAudioLabel(it)}", true) })
-            .filter { it.first.segments.isNotEmpty() }
+            .filter { it.first.segments.size == 1 && it.first.segments[0].range == null && !it.first.segments[0].init }
             .map { (rep, label, audioOnly) ->
-                val url = rep.segments[0].toString()
+                val url = rep.segments[0].url.toString()
                 FormatChoice(
                     label, AudioMode.NONE,
                     listOf(AudioChoice("", StreamPick.Http(url, plainDownloadExt(rep.mimeType, url)), StreamSizes.dash(rep, null))),

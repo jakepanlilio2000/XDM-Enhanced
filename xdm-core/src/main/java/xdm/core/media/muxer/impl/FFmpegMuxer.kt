@@ -83,6 +83,7 @@ class FFmpegMuxer(private val appDir: String) : Muxer {
         }
         if (stopFlag.get()) {
             File(outputFile).delete()
+            return false
         }
         return true
     }
@@ -105,7 +106,8 @@ class FFmpegMuxer(private val appDir: String) : Muxer {
         try {
             FileWriter(concatFile).use { writer ->
                 for (s in segments) {
-                    writer.write("file '$s'\n")
+                    val escaped = s.replace("'", "'\\''")
+                    writer.write("file '$escaped'\n")
                 }
             }
             val pathToFFmpeg = findFFmpegBinary(appDir)
@@ -126,7 +128,7 @@ class FFmpegMuxer(private val appDir: String) : Muxer {
                 "copy",
                 outputFile,
                 "-y"
-            )
+            ).getOrThrow()
             Logger.info("Merging success, file: $outputFile")
             return true
         } catch (ex: Exception) {
@@ -159,7 +161,7 @@ class FFmpegMuxer(private val appDir: String) : Muxer {
                 "1?",
                 outputFile,
                 "-y"
-            )
+            ).getOrThrow()
             Logger.info("FFmpeg merge success!")
             return true
         } catch (ex: Exception) {
@@ -271,7 +273,7 @@ class FFmpegMuxer(private val appDir: String) : Muxer {
     private fun parseDuration(matcher: Matcher): Long {
         if (matcher.matches()) {
             val count = matcher.groupCount()
-            if (count == 4) {
+            if (count == 3) {
                 val h = matcher.group(1).trim { it <= ' ' }.toLong(10) * 3600
                 val m = matcher.group(2).trim { it <= ' ' }.toLong(10) * 60
                 val s = matcher.group(3).trim { it <= ' ' }.toLong(10)

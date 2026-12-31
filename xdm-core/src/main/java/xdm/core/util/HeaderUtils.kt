@@ -50,15 +50,29 @@ fun getFileSize(headers: Map<String, List<String>>?): Long? {
     return total ?: getContentLength(headers)
 }
 
-private val fmt by lazy {
+private val httpDateFormat: ThreadLocal<SimpleDateFormat> = ThreadLocal.withInitial {
     SimpleDateFormat("EEE, dd MMM yyyy HH:mm:ss z", Locale.US).apply {
         timeZone = TimeZone.getTimeZone("GMT")
+        isLenient = false
+    }
+}
+
+/** Parses an HTTP date header value strictly in GMT, returning null if blank, invalid, or <= 0. */
+fun httpDateMillis(value: String?): Long? {
+    val trimmed = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
+    return try {
+        val pos = java.text.ParsePosition(0)
+        val date = httpDateFormat.get().parse(trimmed, pos) ?: return null
+        if (pos.index != trimmed.length) return null
+        date.time.takeIf { it > 0L }
+    } catch (_: Exception) {
+        null
     }
 }
 
 fun getModifiedDate(headers: Map<String, List<String>>?): Long? {
     try {
-        return getHeader("last-modified", headers)?.let { fmt.parse(it).time }
+        return getHeader("last-modified", headers)?.let { httpDateFormat.get().parse(it).time }
     } catch (ex: Exception) {
         Logger.info(ex)
     }
@@ -73,7 +87,7 @@ fun getRetryDelay(retryAfter: String?, defaultDelay: Long = 5): Long {
         } catch (e: NumberFormatException) {
             // If it's not a number, try to parse as an HTTP-date
             try {
-                val date = fmt.parse(retryAfter)
+                val date = httpDateFormat.get().parse(retryAfter)
                 val delaySeconds = (date.time - System.currentTimeMillis()) / 1000
                 return if (delaySeconds > 0) minOf(delaySeconds, 300) else defaultDelay
             } catch (ex: Exception) {
@@ -140,10 +154,10 @@ private fun getExtendedContentDisposition(header: String): String? {
             var value = str.substring(eq + 1).trim { it <= ' ' }.removeSurrounding("\"")
             // Strip the leading charset'lang' prefix (if present) up to the last quote.
             val firstQuote = value.indexOf('\'')
-            val lastQuote = value.lastIndexOf('\'')
-            val charset = if (firstQuote in 0 until lastQuote) {
+            val secondQuote = if (firstQuote >= 0) value.indexOf('\'', firstQuote + 1) else -1
+            val charset = if (firstQuote in 0 until secondQuote) {
                 val cs = value.substring(0, firstQuote).trim()
-                value = value.substring(lastQuote + 1)
+                value = value.substring(secondQuote + 1)
                 cs
             } else "UTF-8"
             value = value.replace("\"", "").removeSurrounding("'").trim { it <= ' ' }

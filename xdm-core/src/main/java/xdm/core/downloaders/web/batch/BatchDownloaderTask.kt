@@ -27,6 +27,7 @@ import xdm.core.util.fixExtension
 import xdm.core.util.getExtension
 import xdm.core.util.getFileNameWithoutExtension
 import xdm.core.util.getNameFromContentDisposition
+import xdm.core.util.httpDateMillis
 import xdm.core.storage.LocalStorage
 import xdm.core.storage.Storage
 import xdm.core.storage.StorageFolder
@@ -117,13 +118,13 @@ class BatchDownloaderTask(
     private var lastSave = 0L
 
     /**
-     * Lower-cased names the batch has claimed in its folder (each file's final name, or the name it was
-     * given in the dialog), so a name from the server never lands on another file's name.
+     * Lower-cased names the batch has claimed in its folder keyed by item index (and negative keys for
+     * sidecar audio files), so one item changing its name never drops another item's claim.
      */
-    private val takenNames = HashSet<String>()
+    private val claimedNames = HashMap<Int, String>()
 
     init {
-        for (f in context.files) takenNames.add(nameOf(f).lowercase())
+        for (f in context.files) claimedNames[f.index] = nameOf(f).lowercase()
     }
 
     /** When the batch last received data, shared by its items (see [xdm.core.util.RetryPolicy]). */
@@ -145,6 +146,11 @@ class BatchDownloaderTask(
             executor.shutdownNow()
             // Closing the client also cancels in-flight reads.
             http.close()
+            try {
+                executor.awaitTermination(5, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+            }
             throttle.disable()
             saveState()
             host.onDownloadPaused(task.id, PauseEvent.PausedByUser)
@@ -318,87 +324,97 @@ class BatchDownloaderTask(
 
     /** Merges a merged item's two tracks into its part file, then gives it its final name. */
     private fun merge(f: BatchFile) {
-        if (stopFlag.get() || f.status.get() != ChunkStatus.Downloading) return
-        val muxer = muxerFactory?.invoke()
-        if (muxer == null) {
-            Logger.error("XDM", "Batch ${task.id}: no muxer for merged item ${f.index}")
-            settle(f, ChunkStatus.Failed, DownloadError.InternalError)
+        if (stopFlag.get() || f.status.get() != ChunkStatus.Downloading) {
+            latch?.countDown()
             return
         }
-        val part = folder.file(batchPartName(f.index))
-        f.merging = true
-        reportProgress(0)
-        val ok = try {
-            activeMuxers.add(muxer)
-            muxer.mux(trackFile(f, f.video!!).path, trackFile(f, f.audio!!).path, part, {}, trackFolder!!.path)
-        } catch (e: Exception) {
-            Logger.error("XDM", "Batch ${task.id}: merging item ${f.index} failed", e)
-            false
-        } finally {
-            activeMuxers.remove(muxer)
-            f.merging = false
-        }
-        if (stopFlag.get()) {
-            // Both tracks are kept: the next start merges again.
-            part.delete()
-            return
-        }
-        var container = muxer.outputContainer
-        var audioBeside: File? = null
-        if (!ok) {
-            part.delete()
-            if (isOutOfSpace(muxer.lastError)) {
-                settle(f, ChunkStatus.Failed, DownloadError.DiskSpaceError)
+        try {
+            val muxer = muxerFactory?.invoke()
+            if (muxer == null) {
+                Logger.error("XDM", "Batch ${task.id}: no muxer for merged item ${f.index}")
+                settle(f, ChunkStatus.Failed, DownloadError.InternalError)
                 return
             }
-            // Kept as two files rather than lost: the video track as the item, the audio track beside it.
-            val video = trackFile(f, f.video!!)
-            try {
-                part.open(create = true).use { out ->
-                    out.setLength(0)
-                    video.inputStream().use { input ->
-                        val buf = ByteArray(256 * 1024)
-                        while (true) { val n = input.read(buf); if (n <= 0) break; out.write(buf, 0, n) }
+            val part = folder.file(batchPartName(f.index))
+            f.merging = true
+            reportProgress(0)
+            val ok = try {
+                activeMuxers.add(muxer)
+                muxer.mux(trackFile(f, f.video!!).path, trackFile(f, f.audio!!).path, part, {}, trackFolder!!.path)
+            } catch (e: Exception) {
+                Logger.error("XDM", "Batch ${task.id}: merging item ${f.index} failed", e)
+                false
+            } finally {
+                activeMuxers.remove(muxer)
+                f.merging = false
+            }
+            if (stopFlag.get()) {
+                // Both tracks are kept: the next start merges again.
+                part.delete()
+                return
+            }
+            var container = muxer.outputContainer
+            var audioBeside: File? = null
+            if (!ok) {
+                part.delete()
+                if (isOutOfSpace(muxer.lastError)) {
+                    settle(f, ChunkStatus.Failed, DownloadError.DiskSpaceError)
+                    return
+                }
+                // Kept as two files rather than lost: the video track as the item, the audio track beside it.
+                val video = trackFile(f, f.video!!)
+                try {
+                    part.open(create = true).use { out ->
+                        out.setLength(0)
+                        video.inputStream().use { input ->
+                            val buf = ByteArray(256 * 1024)
+                            while (true) { val n = input.read(buf); if (n <= 0) break; out.write(buf, 0, n) }
+                        }
+                    }
+                } catch (e: Exception) {
+                    part.delete()
+                    settle(f, ChunkStatus.Failed, if (isOutOfSpace(e)) DownloadError.DiskSpaceError else DownloadError.InternalError)
+                    return
+                }
+                container = SegmentProbe.extensionOf(video.path)
+                audioBeside = trackFile(f, f.audio!!)
+                Logger.info("XDM", "Batch ${task.id}: item ${f.index} couldn't be merged (${muxer.lastError?.message}); kept as two files")
+            }
+            // The muxer picks the container (MuxContainer): the item's name takes its extension.
+            container?.let { container ->
+                synchronized(claimedNames) {
+                    val current = nameOf(f)
+                    val wanted = MuxContainer.withExtension(current, container)
+                    if (!wanted.equals(current, ignoreCase = true)) {
+                        f.finalName = uniqueName(wanted, f.index).also { claimedNames[f.index] = it.lowercase() }
+                        dirty.set(true)
                     }
                 }
-            } catch (e: Exception) {
-                part.delete()
-                settle(f, ChunkStatus.Failed, if (isOutOfSpace(e)) DownloadError.DiskSpaceError else DownloadError.InternalError)
+            }
+            val size = part.length()
+            val error = onComplete(f)
+            if (error != null) {
+                settle(f, ChunkStatus.Failed, error)
                 return
             }
-            container = SegmentProbe.extensionOf(video.path)
-            audioBeside = trackFile(f, f.audio!!)
-            Logger.info("XDM", "Batch ${task.id}: item ${f.index} couldn't be merged (${muxer.lastError?.message}); kept as two files")
-        }
-        // The muxer picks the container (MuxContainer): the item's name takes its extension.
-        container?.let { container ->
-            synchronized(takenNames) {
-                val current = nameOf(f)
-                val wanted = MuxContainer.withExtension(current, container)
-                if (!wanted.equals(current, ignoreCase = true)) {
-                    takenNames.remove(current.lowercase())
-                    f.finalName = uniqueName(wanted).also { takenNames.add(it.lowercase()) }
-                    dirty.set(true)
-                }
+            audioBeside?.let { publishBeside(f, it) }
+            f.length.set(size)
+            f.downloaded.set(size)
+            f.tracks.forEach { trackFile(f, it).delete() }
+            settle(f, ChunkStatus.Finished, null)
+        } finally {
+            if (f.status.get() == ChunkStatus.Downloading) {
+                if (stopFlag.get()) latch?.countDown() else settle(f, ChunkStatus.Failed, DownloadError.InternalError)
             }
         }
-        val size = part.length()
-        val error = onComplete(f)
-        if (error != null) {
-            settle(f, ChunkStatus.Failed, error)
-            return
-        }
-        audioBeside?.let { publishBeside(f, it) }
-        f.length.set(size)
-        f.downloaded.set(size)
-        f.tracks.forEach { trackFile(f, it).delete() }
-        settle(f, ChunkStatus.Finished, null)
     }
 
     /** Writes a track that couldn't be merged beside the item, as `<item name>.audio.<ext>`. */
     private fun publishBeside(f: BatchFile, audio: File) {
-        val name = synchronized(takenNames) {
-            uniqueName("${getFileNameWithoutExtension(nameOf(f))}.audio.${SegmentProbe.extensionOf(audio.path)}").also { takenNames.add(it.lowercase()) }
+        val besideKey = -(f.index + 1)
+        val name = synchronized(claimedNames) {
+            uniqueName("${getFileNameWithoutExtension(nameOf(f))}.audio.${SegmentProbe.extensionOf(audio.path)}", besideKey)
+                .also { claimedNames[besideKey] = it.lowercase() }
         }
         try {
             folder.open(name, create = true).use { out ->
@@ -427,6 +443,7 @@ class BatchDownloaderTask(
     override fun onConnected(file: BatchFile, response: HttpResponse) {
         val part = folder.file(batchPartName(file.index))
         if (!part.exists) runCatching { part.open(create = true).close() }
+        file.serverModified = httpDateMillis(response.getHeader("Last-Modified"))
         if (file.finalName != null) return
         val item = task.items[file.index]
         var name = item.fileName
@@ -435,23 +452,22 @@ class BatchDownloaderTask(
         // A page's, user's or server's name only gets a missing extension; one taken from the URL may lose a wrong one.
         val wanted = fixExtension(fromServer ?: name, response.contentType, replace = fromServer == null && !item.nameFromPage)
         if (!wanted.equals(name, ignoreCase = true)) {
-            synchronized(takenNames) {
-                takenNames.remove(name.lowercase())
-                name = uniqueName(wanted)
-                takenNames.add(name.lowercase())
+            synchronized(claimedNames) {
+                name = uniqueName(wanted, file.index)
+                claimedNames[file.index] = name.lowercase()
             }
         }
         file.finalName = name
         dirty.set(true)
     }
 
-    /** [name], or `name_1.ext`, `name_2.ext`… — the first neither claimed nor on disk. Holds [takenNames]. */
-    private fun uniqueName(name: String): String {
+    /** [name], or `name_1.ext`, `name_2.ext`… — the first neither claimed nor on disk. Holds [claimedNames]. */
+    private fun uniqueName(name: String, index: Int): String {
         val base = getFileNameWithoutExtension(name)
         val ext = getExtension(name) ?: ""
         var candidate = name
         var n = 0
-        while (candidate.lowercase() in takenNames || folder.exists(candidate)) {
+        while (claimedNames.any { (idx, claimed) -> idx != index && claimed == candidate.lowercase() } || folder.exists(candidate)) {
             candidate = "${base}_${++n}$ext"
         }
         return candidate
@@ -459,18 +475,20 @@ class BatchDownloaderTask(
 
     override fun onComplete(file: BatchFile): DownloadError? {
         val part = batchPartName(file.index)
-        synchronized(takenNames) {
+        synchronized(claimedNames) {
             repeat(3) {
                 var name = nameOf(file)
                 // Something else (not this batch) took the name: never overwrite it.
                 if (folder.exists(name)) {
-                    takenNames.remove(name.lowercase())
-                    name = uniqueName(name)
-                    takenNames.add(name.lowercase())
+                    name = uniqueName(name, file.index)
+                    claimedNames[file.index] = name.lowercase()
                 }
                 try {
                     folder.rename(part, name, replace = false)
                     file.finalName = name
+                    if (config.getServerTime) {
+                        file.serverModified?.let { folder.setLastModified(name, it) }
+                    }
                     dirty.set(true)
                     return null
                 } catch (e: TargetExistsException) {
@@ -569,7 +587,7 @@ private val PART_FILE = Regex("""\.\d+\.xdm-part""")
 
 /** Deletes the tracks of a batch's merged items, which live outside the batch folder. */
 fun deleteBatchTracks(task: BatchDownloadTaskInfo) {
-    task.trackFolder?.let { File(it).deleteRecursively() }
+    task.trackFolder?.let { FileUtils.deleteFolder(it) }
 }
 
 /** Deletes a batch's unfinished part files, and the folder if that leaves it empty. */

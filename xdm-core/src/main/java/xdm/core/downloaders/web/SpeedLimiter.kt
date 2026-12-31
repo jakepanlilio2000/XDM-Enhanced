@@ -21,55 +21,68 @@ class SpeedLimiter(val config: CoreConfig) {
     private val disabled = AtomicBoolean(false)
 
     fun throttleIfNeeded(downloaded: Long) {
-        val speedLimit = getSpeedLimit()
-        if (speedLimit < 1) {
-            // Forget the baseline while off: turned back on, the limit measures from then, not from when it
-            // was last on, which would mean sleeping for everything downloaded in between.
-            lastBytes = 0
-            lastTick = 0
-            return
-        }
-        if (lastBytes == 0L || lastTick == 0L) {
-            lastBytes = downloaded
-            lastTick = System.currentTimeMillis()
-            return
-        }
-        synchronized(this) {
-            try {
-                val maxBytesPerMS = speedLimit.toDouble() * 1024 / 1000
-                val now = System.currentTimeMillis()
-                val actualTimeSpent = now - lastTick
-                if (actualTimeSpent < 1) return
-                val diff = downloaded - lastBytes
+        val sleepMs = synchronized(this) {
+            val speedLimit = getSpeedLimit()
+            if (speedLimit < 1) {
+                // Forget the baseline while off: turned back on, the limit measures from then, not from when it
+                // was last on, which would mean sleeping for everything downloaded in between.
+                lastBytes = 0
+                lastTick = 0
+                return
+            }
+            val now = System.currentTimeMillis()
+            if (lastBytes == 0L || lastTick == 0L) {
                 lastBytes = downloaded
                 lastTick = now
-                val expectedTimeSpent = diff / maxBytesPerMS
-
-                if (actualTimeSpent < expectedTimeSpent) {
-                    sleep(ceil(expectedTimeSpent - actualTimeSpent).toLong())
-                }
-            } catch (e: Exception) {
-                Logger.error(e)
+                return
             }
+            val diff = downloaded - lastBytes
+            if (diff <= 0L) return
+            val maxBytesPerMS = speedLimit.toDouble() * 1024 / 1000
+            val expectedTimeSpent = ceil(diff / maxBytesPerMS).toLong()
+            // Reserve this batch's time slot under the lock so concurrent threads sleeping outside
+            // the lock pace against the shared budget instead of bursting past the limit.
+            val targetTick = lastTick + expectedTimeSpent
+            val clampedTarget = if (targetTick < now) now else minOf(targetTick, now + MAX_BACKLOG_MS)
+            lastBytes = downloaded
+            lastTick = clampedTarget
+            clampedTarget - now
+        }
+        if (sleepMs > 0L) {
+            sleep(sleepMs)
         }
     }
 
+    private companion object {
+        const val MAX_BACKLOG_MS = 30_000L
+    }
+
     fun disable() {
+        disabled.set(true)
         try {
             lock.countDown()
         } catch (e: Exception) {
             Logger.error(e)
         }
-        disabled.set(true)
     }
 
     private fun sleep(interval: Long) {
-        try {
-            if (!disabled.get() && lock.await(interval, TimeUnit.MILLISECONDS)) {
-                Logger.info("Speed limiter wait cancelled!")
+        var remaining = interval
+        while (remaining > 0L && !disabled.get() && getSpeedLimit() > 0) {
+            val slice = minOf(remaining, 100L)
+            try {
+                if (lock.await(slice, TimeUnit.MILLISECONDS)) {
+                    Logger.info("Speed limiter wait cancelled!")
+                    return
+                }
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                return
+            } catch (e: Exception) {
+                Logger.error(e)
+                return
             }
-        } catch (e: Exception) {
-            Logger.error(e)
+            remaining -= slice
         }
     }
 

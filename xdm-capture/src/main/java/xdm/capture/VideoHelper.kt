@@ -235,12 +235,26 @@ object VideoHelper {
     private fun withAccept(headers: HeaderMap): HeaderMap =
         if (headers.keys.any { it.equals("accept", ignoreCase = true) }) headers else headers + (ACCEPT to listOf("*/*"))
 
-    /** Parses an MPD, resolving xlink remote elements (e.g. ad-insertion Periods) with the same headers and cookie. */
+    /** Parses an MPD, resolving xlink remote elements (e.g. ad-insertion Periods) with origin-scoped headers and cookie. */
     private fun parseDash(
         url: String, bytes: ByteArray, headers: HeaderMap, cookie: String?, client: PoolingHttpClient = httpClient,
     ): List<MpdEntry> {
+        val baseOrigin = url.toHttpUrlOrNull()
+        val fetchCount = java.util.concurrent.atomic.AtomicInteger(0)
         val xlinkResolver = XlinkResolver { xlinkUrl ->
-            ManifestUtils.downloadManifestBytes(client, xlinkUrl, headers, cookie, AtomicBoolean(false))
+            if (fetchCount.incrementAndGet() > 32) return@XlinkResolver null
+            val targetOrigin = xlinkUrl.toHttpUrlOrNull() ?: return@XlinkResolver null
+            val sameOrigin = baseOrigin != null &&
+                targetOrigin.scheme.equals(baseOrigin.scheme, ignoreCase = true) &&
+                targetOrigin.host.equals(baseOrigin.host, ignoreCase = true) &&
+                targetOrigin.port == baseOrigin.port
+            val safeHeaders = if (sameOrigin) headers else headers.filterKeys {
+                !it.equals("Cookie", ignoreCase = true) &&
+                    !it.equals("Authorization", ignoreCase = true) &&
+                    !it.equals("Proxy-Authorization", ignoreCase = true)
+            }
+            val safeCookie = if (sameOrigin) cookie else null
+            ManifestUtils.downloadManifestBytes(client, xlinkUrl, safeHeaders, safeCookie, AtomicBoolean(false))
                 ?.toString(Charsets.UTF_8)
         }
         return ByteArrayInputStream(bytes).use { parseMpdManifest(it, url, xlinkResolver) }
@@ -818,10 +832,10 @@ object VideoHelper {
                 val single = video ?: audio ?: continue
                 val mimeType = single.mimeType
                 val segments = single.segments
-                if (segments.isNotEmpty()) {
+                if (segments.size == 1 && segments[0].range == null && !segments[0].init) {
                     // Single-stream representation, downloaded whole with no mux: keep the native
                     // container from the MIME type (video/webm -> .webm, audio/mp4 -> .m4a, ...).
-                    val segUrl = segments[0].toString()
+                    val segUrl = segments[0].url.toString()
                     submitHttpDownload(msg, segUrl, plainDownloadExt(mimeType, segUrl), -1)
                 }
             }

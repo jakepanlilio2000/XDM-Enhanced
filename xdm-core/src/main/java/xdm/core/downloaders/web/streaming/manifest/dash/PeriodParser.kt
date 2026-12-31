@@ -20,7 +20,7 @@ fun parsePeriod(
         periodDuration = parseXsDuration(durationAttr)
     }
     baseUrl = resolveBaseUrl(period, baseUrl!!)
-    val hasParentSegmentBase = containsTag(period, "SegmentBase")
+    val hasParentSegmentBase = getDirectChildTag(period, "SegmentBase") != null
     val adaptationSets = (period as Element).getElementsByTagName("AdaptationSet")
     val audioList: MutableList<Representation> = ArrayList()
     val videoList: MutableList<Representation> = ArrayList()

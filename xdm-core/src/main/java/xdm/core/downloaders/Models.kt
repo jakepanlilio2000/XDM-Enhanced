@@ -94,6 +94,8 @@ data class HttpDownloadTaskInfo(
     var sourceUrl: String? = null,
     /** The cookies of [sourceUrl]'s host, sent only to it. */
     var sourceCookie: String? = null,
+    /** The originally requested filename before any server rename, reused when repeating a scheduled download. */
+    var requestedFileName: String? = null,
 )
 
 /**

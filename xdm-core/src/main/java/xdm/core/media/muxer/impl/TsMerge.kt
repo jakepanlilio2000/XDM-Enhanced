@@ -6,6 +6,7 @@ package xdm.core.media.muxer.impl
 
 import xdm.core.util.Logger
 import java.io.BufferedInputStream
+import java.io.Closeable
 import java.io.EOFException
 import java.io.FileInputStream
 import java.io.InputStream
@@ -44,43 +45,50 @@ internal class TsMerge(private val stop: AtomicBoolean) {
         // Which primary streams carry anything: an audio placeholder carries nothing anywhere, real audio
         // starts a PES within the first segment.
         program.primaryCarrying = HashSet<Int>().also { seen ->
-            val scan = PacketReader(primary.take(EMPTY_SCAN_FILES))
-            while (true) {
-                if (stop.get()) return false
-                val pkt = scan.next() ?: break
-                if (pkt[1].toInt() and 0x40 != 0) seen += pid(pkt)
+            PacketReader(primary.take(EMPTY_SCAN_FILES)).use { scan ->
+                while (true) {
+                    if (stop.get()) return false
+                    val pkt = scan.next() ?: break
+                    if (pkt[1].toInt() and 0x40 != 0) seen += pid(pkt)
+                }
             }
         }
         val p = TsUnits(primary, primary = true, program)
-        val s: () -> Unit? = if (secondaryPacked) PackedUnits(secondary, program) { p.firstTs }::next
-            else TsUnits(secondary, primary = false, program)::next
-        var pu = p.next()
-        var su = s()
-        // Both renditions' first units are read: their PMTs are known, the merged one can be built.
-        for (pkt in program.patPackets()) out.write(pkt)
-        for (pkt in program.pmtPackets()) out.write(pkt)
-        var units = 0L
-        while (pu != null || su != null) {
-            if (stop.get()) return false
-            val takePrimary = su == null || (pu != null && (pu.section < su.section || (pu.section == su.section && pu.ts <= su.ts)))
-            if (takePrimary) {
-                for (pkt in pu!!.packets) {
-                    // The primary's PATs become ours (one continuity count on PID 0), each with the merged PMT.
-                    if (pid(pkt) == 0) {
-                        for (pat in program.patPackets()) out.write(pat)
-                        for (pmt in program.pmtPackets()) out.write(pmt)
-                    } else out.write(pkt)
+        val secondaryTs = if (secondaryPacked) null else TsUnits(secondary, primary = false, program)
+        try {
+            val s: () -> Unit? = if (secondaryPacked) PackedUnits(secondary, program) { p.firstTs }::next
+            else secondaryTs!!::next
+            var pu = p.next()
+            var su = s()
+            // Both renditions' first units are read: their PMTs are known, the merged one can be built.
+            for (pkt in program.patPackets()) out.write(pkt)
+            for (pkt in program.pmtPackets()) out.write(pkt)
+            var units = 0L
+            while (pu != null || su != null) {
+                if (stop.get()) return false
+                val takePrimary = su == null || (pu != null && (pu.section < su.section || (pu.section == su.section && pu.ts <= su.ts)))
+                if (takePrimary) {
+                    for (pkt in pu!!.packets) {
+                        // The primary's PATs become ours (one continuity count on PID 0), each with the merged PMT.
+                        if (pid(pkt) == 0) {
+                            for (pat in program.patPackets()) out.write(pat)
+                            for (pmt in program.pmtPackets()) out.write(pmt)
+                        } else out.write(pkt)
+                    }
+                    pu = p.next()
+                } else {
+                    for (pkt in su!!.packets) out.write(pkt)
+                    su = s()
                 }
-                pu = p.next()
-            } else {
-                for (pkt in su!!.packets) out.write(pkt)
-                su = s()
+                if (program.changed) { program.changed = false; for (pmt in program.pmtPackets()) out.write(pmt) }
+                units++
             }
-            if (program.changed) { program.changed = false; for (pmt in program.pmtPackets()) out.write(pmt) }
-            units++
+            Logger.info("XDM", "TS merge: $units units, secondary PIDs ${program.remap.entries.joinToString { "0x%x->0x%x".format(it.key, it.value) }}")
+            return true
+        } finally {
+            p.close()
+            secondaryTs?.close()
         }
-        Logger.info("XDM", "TS merge: $units units, secondary PIDs ${program.remap.entries.joinToString { "0x%x->0x%x".format(it.key, it.value) }}")
-        return true
     }
 
     // ---- the merged program ----
@@ -190,8 +198,9 @@ internal class TsMerge(private val stop: AtomicBoolean) {
     // ---- TS renditions ----
 
     /** A TS rendition read as units: each starts at a PES start (with a timestamp) of one of its streams. */
-    private class TsUnits(private val inputs: List<Input>, private val primary: Boolean, private val program: Program) {
+    private class TsUnits(private val inputs: List<Input>, private val primary: Boolean, private val program: Program) : Closeable {
         private val packets = PacketReader(inputs)
+        override fun close() = packets.close()
         private var pmtPid = -1
         private var esPids = emptySet<Int>()
         private val clock = SectionClock()
@@ -449,7 +458,11 @@ internal class TsMerge(private val stop: AtomicBoolean) {
     }
 
     /** 188-byte packets from a list of TS files, each read from its media start; 192/204-byte packets cut down. */
-    private class PacketReader(private val inputs: List<Input>) {
+    private class PacketReader(private val inputs: List<Input>) : AutoCloseable {
+        override fun close() {
+            try { input?.close() } catch (_: Exception) {}
+            input = null
+        }
         private var index = -1
         private var input: InputStream? = null
         private var size = 188
@@ -541,7 +554,7 @@ internal class TsMerge(private val stop: AtomicBoolean) {
                 val tag = info[q].toInt() and 0xFF
                 val len = info[q + 1].toInt() and 0xFF
                 if (tag == 0x6A || tag == 0x7A || tag == 0x7B || tag == 0x7C) return true // DVB AC-3, E-AC-3, DTS, AAC
-                if (tag == 0x05 && len >= 4 && String(info, q + 2, 4, Charsets.US_ASCII) in AUDIO_REGISTRATIONS) return true
+                if (tag == 0x05 && len >= 4 && q + 6 <= info.size && String(info, q + 2, 4, Charsets.US_ASCII) in AUDIO_REGISTRATIONS) return true
                 q += 2 + len
             }
             return false

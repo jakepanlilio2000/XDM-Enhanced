@@ -49,11 +49,10 @@ object FileUtils {
         var result = String(arr).trim().trimEnd('.', ' ')
         if (result.isEmpty()) return "_"
 
-        // Avoid reserved device names (matched against the base, ignoring extension).
+        // Avoid reserved device names (matched against the prefix before the first dot, e.g. CON.tar.gz).
         val ext = getExtension(result) ?: ""
-        val base = getFileNameWithoutExtension(result)
-        if (reservedNames.contains(base.uppercase())) {
-            result = "_$base$ext"
+        if (reservedNames.contains(result.substringBefore('.').uppercase(java.util.Locale.ROOT))) {
+            result = "_$result"
         }
 
         // Enforce a length cap while preserving the extension.
@@ -110,10 +109,13 @@ object FileUtils {
             var i = 0
             while (i < ch.size) {
                 if (ch[i] == '%' && i + 2 < ch.size) {
-                    val c = (ch[i + 1].toString() + "" + ch[i + 2]).toInt(16)
-                    builder.append(c.toChar())
-                    i += 2
-                    continue
+                    val hex = "${ch[i + 1]}${ch[i + 2]}"
+                    val c = hex.toIntOrNull(16)
+                    if (c != null) {
+                        builder.append(c.toChar())
+                        i += 3
+                        continue
+                    }
                 }
                 builder.append(ch[i])
                 i++

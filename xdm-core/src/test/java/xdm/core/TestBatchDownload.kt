@@ -299,4 +299,19 @@ class TestBatchDownload {
         assertEquals(DownloadError.LinkExpired, loaded.files[2].error.get(), "error kept")
         assertNull(loaded.files[1].finalName, "no name until the server answered")
     }
+
+    @Test
+    fun appliesServerLastModifiedWhenEnabled() {
+        val serverDate = "Wed, 15 Jan 2025 12:34:56 GMT"
+        val expectedMillis = 1736944496000L
+        server.register("/dated", Endpoint(data(4_000, 9), lastModified = serverDate))
+        val t = task(11, listOf(item("/dated", "dated.bin")))
+        val host = StreamingTestHost(configDir.absolutePath, root.absolutePath, root.absolutePath)
+        BatchDownloaderTask(
+            t, HttpClientImpl(4), host, configDir.absolutePath,
+            E2EConfig(4, maxRetries = 1, getServerTime = true)
+        ).start()
+        assertTrue(host.latch.await(60, TimeUnit.SECONDS), "batch did not finish")
+        assertEquals(expectedMillis, File(t.batchFolder, "dated.bin").lastModified())
+    }
 }

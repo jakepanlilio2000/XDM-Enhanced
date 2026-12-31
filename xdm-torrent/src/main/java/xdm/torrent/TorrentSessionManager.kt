@@ -3,6 +3,7 @@ package xdm.torrent
 import org.libtorrent4j.AlertListener
 import org.libtorrent4j.SessionManager
 import org.libtorrent4j.SettingsPack
+import xdm.core.util.Logger
 import java.io.File
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicReference
@@ -116,19 +117,28 @@ class LibtorrentEngine private constructor() : TorrentEngine {
             sm.maxActiveDownloads(config.maxActiveDownloads)
             sm.maxActiveSeeds(config.maxActiveSeeds)
 
+            val forceProxyActive = config.forceProxy && config.proxyType != TorrentProxyType.NONE
+            val effectiveDht = config.enableDht && !forceProxyActive
+            val effectiveLsd = config.enableLsd && !forceProxyActive
+            val effectiveUpnp = config.enableUpnp && !forceProxyActive
+            val effectiveNatPmp = config.enableNatPmp && !forceProxyActive
+
             val sp = SettingsPack()
             sp.activeLimit(config.maxActiveTotal)
-            sp.setEnableDht(config.enableDht)
-            sp.setEnableLsd(config.enableLsd)
-            sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_upnp.swigValue(), config.enableUpnp)
-            sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_natpmp.swigValue(), config.enableNatPmp)
-            sp.setInteger(org.libtorrent4j.swig.settings_pack.int_types.share_ratio_limit.swigValue(), (config.seedingRatioLimit * 100).toInt())
-            sp.setInteger(org.libtorrent4j.swig.settings_pack.int_types.seed_time_limit.swigValue(), config.seedingTimeLimitSeconds.toInt())
+            sp.setEnableDht(effectiveDht)
+            sp.setEnableLsd(effectiveLsd)
+            sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_upnp.swigValue(), effectiveUpnp)
+            sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.enable_natpmp.swigValue(), effectiveNatPmp)
+            val ratioLimit = if (config.seedingMode == SeedingMode.UNLIMITED) 0 else (config.seedingRatioLimit * 100).toInt()
+            val timeLimit = if (config.seedingMode == SeedingMode.UNLIMITED) 0 else config.seedingTimeLimitSeconds.toInt()
+            sp.setInteger(org.libtorrent4j.swig.settings_pack.int_types.share_ratio_limit.swigValue(), ratioLimit)
+            sp.setInteger(org.libtorrent4j.swig.settings_pack.int_types.seed_time_limit.swigValue(), timeLimit)
+            sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.anonymous_mode.swigValue(), config.anonymousMode)
 
             val port = config.listenPort
             sp.listenInterfaces("0.0.0.0:$port,[::]:$port")
 
-            // Libtorrent proxy integration
+            // Libtorrent proxy integration (note: PEX is a per-torrent flag in libtorrent 2.x, applied in TorrentDownloadTask.start)
             val pType = when (config.proxyType) {
                 TorrentProxyType.NONE -> org.libtorrent4j.swig.settings_pack.proxy_type_t.none
                 TorrentProxyType.SOCKS4 -> org.libtorrent4j.swig.settings_pack.proxy_type_t.socks4
@@ -138,29 +148,34 @@ class LibtorrentEngine private constructor() : TorrentEngine {
                 TorrentProxyType.HTTP_PW -> org.libtorrent4j.swig.settings_pack.proxy_type_t.http_pw
             }
             sp.setInteger(org.libtorrent4j.swig.settings_pack.int_types.proxy_type.swigValue(), pType.swigValue())
-            if (config.proxyHost.isNotEmpty() && config.proxyPort > 0) {
+            if (config.proxyType == TorrentProxyType.NONE) {
+                sp.setString(org.libtorrent4j.swig.settings_pack.string_types.proxy_hostname.swigValue(), "")
+                sp.setInteger(org.libtorrent4j.swig.settings_pack.int_types.proxy_port.swigValue(), 0)
+                sp.setString(org.libtorrent4j.swig.settings_pack.string_types.proxy_username.swigValue(), "")
+                sp.setString(org.libtorrent4j.swig.settings_pack.string_types.proxy_password.swigValue(), "")
+                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_peer_connections.swigValue(), false)
+                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_tracker_connections.swigValue(), false)
+                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_hostnames.swigValue(), false)
+            } else if (config.proxyHost.isNotEmpty() && config.proxyPort > 0) {
                 sp.setString(org.libtorrent4j.swig.settings_pack.string_types.proxy_hostname.swigValue(), config.proxyHost)
                 sp.setInteger(org.libtorrent4j.swig.settings_pack.int_types.proxy_port.swigValue(), config.proxyPort)
-                if (config.proxyUser.isNotEmpty()) {
-                    sp.setString(org.libtorrent4j.swig.settings_pack.string_types.proxy_username.swigValue(), config.proxyUser)
-                    sp.setString(org.libtorrent4j.swig.settings_pack.string_types.proxy_password.swigValue(), config.proxyPass)
-                }
-                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_peer_connections.swigValue(), config.proxyPeerConnections)
-                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_tracker_connections.swigValue(), config.proxyTrackerConnections)
-                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_hostnames.swigValue(), config.proxyHostnames)
-                if (config.anonymousMode) {
-                    sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.anonymous_mode.swigValue(), true)
-                }
+                sp.setString(org.libtorrent4j.swig.settings_pack.string_types.proxy_username.swigValue(), config.proxyUser)
+                sp.setString(org.libtorrent4j.swig.settings_pack.string_types.proxy_password.swigValue(), config.proxyPass)
+                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_peer_connections.swigValue(), if (forceProxyActive) true else config.proxyPeerConnections)
+                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_tracker_connections.swigValue(), if (forceProxyActive) true else config.proxyTrackerConnections)
+                sp.setBoolean(org.libtorrent4j.swig.settings_pack.bool_types.proxy_hostnames.swigValue(), if (forceProxyActive) true else config.proxyHostnames)
             }
 
             sm.applySettings(sp)
 
-            if (config.enableDht && !sm.isDhtRunning) {
+            if (effectiveDht && !sm.isDhtRunning) {
                 sm.startDht()
-            } else if (!config.enableDht && sm.isDhtRunning) {
+            } else if (!effectiveDht && sm.isDhtRunning) {
                 sm.stopDht()
             }
-        } catch (_: Throwable) {}
+        } catch (e: Throwable) {
+            Logger.error("Torrent", "Failed to apply torrent session configuration", e)
+        }
     }
 
     override fun isDhtRunning(): Boolean = sessionManagerRef.get()?.isDhtRunning == true

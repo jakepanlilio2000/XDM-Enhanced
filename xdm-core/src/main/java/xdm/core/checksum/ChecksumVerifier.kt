@@ -181,10 +181,15 @@ class ChecksumVerifier(
     }
 
     private fun fetch(url: String, source: ChecksumSource?): String {
-        // The download's cookie and headers may be credentials: send them only to the host they came from.
-        val sameHost = source != null && hostOf(source.url)?.equals(hostOf(url), ignoreCase = true) == true
-        val headers = if (sameHost) source!!.headers?.filterKeys { it.lowercase() !in DROPPED_HEADERS } else null
-        val cookie = if (sameHost) source!!.cookie else null
+        // The download's cookie and headers may be credentials: send them only to the exact same origin.
+        val sourceUrl = source?.url?.toHttpUrlOrNull()
+        val targetUrl = url.toHttpUrlOrNull()
+        val sameOrigin = sourceUrl != null && targetUrl != null &&
+            sourceUrl.scheme.equals(targetUrl.scheme, ignoreCase = true) &&
+            sourceUrl.host.equals(targetUrl.host, ignoreCase = true) &&
+            sourceUrl.port == targetUrl.port
+        val headers = if (sameOrigin) source!!.headers?.filterKeys { it.lowercase() !in DROPPED_HEADERS } else null
+        val cookie = if (sameOrigin) source!!.cookie else null
         val response = client.getResponse(url, headers, cookie, null).getOrThrow()
         response.use {
             if (it.statusCode !in 200..299) throw HttpStatusException(it.statusCode)
@@ -224,8 +229,6 @@ class ChecksumVerifier(
 
         /** Headers that describe the original file request, not the checksum one. */
         val DROPPED_HEADERS = setOf("range", "if-range", "if-match", "if-none-match", "if-modified-since", "accept-encoding")
-
-        fun hostOf(url: String): String? = url.toHttpUrlOrNull()?.host
 
         fun isHttpUrl(text: String): Boolean = text.toHttpUrlOrNull() != null
     }

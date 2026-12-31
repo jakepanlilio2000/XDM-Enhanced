@@ -48,6 +48,21 @@ object TorrentMetadataParser {
         }
     }
 
+    internal fun extractInfoHash(ti: TorrentInfo): String {
+        val best = runCatching { ti.infoHash()?.toHex()?.lowercase() }.getOrNull()
+        if (!best.isNullOrBlank() && best != "0".repeat(40)) {
+            return best
+        }
+        return runCatching {
+            val ih = ti.swig().info_hashes()
+            when {
+                ih.has_v1() -> ih.v1.to_hex().lowercase()
+                ih.has_v2() -> ih.v2.to_hex().lowercase()
+                else -> best.orEmpty()
+            }
+        }.getOrElse { best.orEmpty() }
+    }
+
     /**
      * Convert libtorrent4j TorrentInfo into application TorrentMetadata.
      */
@@ -69,7 +84,7 @@ object TorrentMetadataParser {
 
         return TorrentMetadata(
             name = safeName,
-            infoHash = ti.infoHash().toHex().lowercase(),
+            infoHash = extractInfoHash(ti),
             totalSize = ti.totalSize(),
             pieceLength = ti.pieceLength(),
             numPieces = ti.numPieces(),

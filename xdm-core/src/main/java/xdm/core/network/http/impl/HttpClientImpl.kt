@@ -13,6 +13,7 @@ import xdm.core.util.Gc
 import xdm.core.util.Logger
 import java.net.InetSocketAddress
 import java.net.Proxy
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
@@ -78,6 +79,7 @@ class HttpClientImpl @JvmOverloads constructor(
             .dns(dns)
             .fastFallback(true)
             .protocols(listOf(Protocol.HTTP_1_1))
+            .addNetworkInterceptor(StripCrossOriginCredentials)
             .addNetworkInterceptor(HostFirst)
             .connectTimeout(30, TimeUnit.SECONDS).readTimeout(readTimeoutSeconds.toLong(), TimeUnit.SECONDS).retryOnConnectionFailure(false)
             .apply {
@@ -231,8 +233,13 @@ class HttpClientImpl @JvmOverloads constructor(
         val cookies: MutableSet<String> = LinkedHashSet()
 
         headers?.forEach { (name, value) ->
-            if (name.lowercase() == "cookie" && value.isNotEmpty()) {
-                cookies.add(value.first())
+            if (name.equals("Cookie", ignoreCase = true)) {
+                for (headerValue in value) {
+                    if (headerValue.isNotBlank()) cookies.add(headerValue)
+                }
+            } else if (name.equals("Host", ignoreCase = true)) {
+                // OkHttp derives Host from the target URL; forwarding a caller's Host breaks CDNs/redirects.
+                return@forEach
             } else {
                 for (headerValue in value) {
                     requestBuilder.addHeader(name, headerValue)
@@ -241,17 +248,15 @@ class HttpClientImpl @JvmOverloads constructor(
         }
 
         if (range != null) {
-            val end = range.end ?: 0
-            if (end <= 0) {
-                requestBuilder.addHeader("Range", String.format("bytes=%d-", range.start))
+            val rangeValue = if (range.end == null) {
+                "bytes=${range.start}-"
             } else {
-                requestBuilder.addHeader(
-                    "Range", String.format("bytes=%d-%d", range.start, range.end)
-                )
+                "bytes=${range.start}-${range.end}"
             }
+            requestBuilder.addHeader("Range", rangeValue)
         }
 
-        cookie?.let { cookies.add(it) }
+        cookie?.let { if (it.isNotBlank()) cookies.add(it) }
         if (cookies.isNotEmpty()) {
             requestBuilder.addHeader("Cookie", cookies.joinToString("; "))
         }
@@ -278,7 +283,8 @@ class HttpClientImpl @JvmOverloads constructor(
             // Only answers that are not data: a segmented download makes thousands of requests.
             // Set-Cookie values are session credentials; log that they came, not what they are.
             if (response.code !in 200..299) {
-                Logger.info("HTTP ${response.code} ${request.url.host}\n" + response.headers.joinToString("\n") { (name, value) ->
+                val sent = describeSentRequest(response.request)
+                Logger.info("HTTP ${response.code} ${response.request.url.host} ($sent)\n" + response.headers.joinToString("\n") { (name, value) ->
                     if (name.equals("Set-Cookie", ignoreCase = true)) "$name: <redacted>" else "$name: $value"
                 })
             }
@@ -287,7 +293,7 @@ class HttpClientImpl @JvmOverloads constructor(
                 contentDisposition = response.headers.get("Content-Disposition"),
                 statusCode = response.code,
                 statusMessage = response.message,
-                contentLength = if (body.contentLength() > 0) body.contentLength() else null,
+                contentLength = if (body.contentLength() >= 0) body.contentLength() else null,
                 contentType = body.contentType()?.let { "${it.type}/${it.subtype}" }
                     ?: response.header("Content-Type"),
                 lastModifiedMillis = response.headers.getDate("Last-Modified")?.time,
@@ -362,6 +368,53 @@ private fun decodeBasic(header: String?): BasicCredentials? {
     val colon = decoded.indexOf(':')
     if (colon < 0) return null
     return BasicCredentials(decoded.substring(0, colon), decoded.substring(colon + 1))
+}
+
+internal fun describeSentRequest(request: Request): String {
+    val loggedValues = listOfNotNull(
+        request.header("Range")?.let { "Range: $it" },
+        request.header("User-Agent")?.let { "User-Agent: $it" },
+    )
+    val otherNames = request.headers.names()
+        .filter { !it.equals("Range", ignoreCase = true) && !it.equals("User-Agent", ignoreCase = true) }
+        .sortedBy { it.lowercase(Locale.ROOT) }
+    return buildString {
+        append("Sent ")
+        append(request.method)
+        if (loggedValues.isNotEmpty()) {
+            append(' ')
+            append(loggedValues.joinToString(", "))
+        }
+        if (otherNames.isNotEmpty()) {
+            append(" [")
+            append(otherNames.joinToString(", "))
+            append(']')
+        }
+    }
+}
+
+/**
+ * Strips credential headers when a redirect crosses `(scheme, host, port)` origins or downgrades
+ * HTTPS to HTTP, while preserving OkHttp's `priorResponse`, `finalUrl`, and TLS refusal hooks.
+ */
+internal object StripCrossOriginCredentials : Interceptor {
+    override fun intercept(chain: Interceptor.Chain): Response {
+        val request = chain.request()
+        val initial = chain.call().request().url
+        val current = request.url
+        val sameOrigin = current.scheme.equals(initial.scheme, ignoreCase = true) &&
+            current.host.equals(initial.host, ignoreCase = true) &&
+            current.port == initial.port
+        val isDowngrade = initial.isHttps && !current.isHttps
+        if (sameOrigin && !isDowngrade) return chain.proceed(request)
+        return chain.proceed(
+            request.newBuilder()
+                .removeHeader("Cookie")
+                .removeHeader("Authorization")
+                .removeHeader("Proxy-Authorization")
+                .build()
+        )
+    }
 }
 
 /**

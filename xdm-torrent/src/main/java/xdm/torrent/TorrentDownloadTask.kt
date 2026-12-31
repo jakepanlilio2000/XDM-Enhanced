@@ -4,6 +4,7 @@ import org.libtorrent4j.ErrorCode
 import org.libtorrent4j.Priority
 import org.libtorrent4j.Sha1Hash
 import org.libtorrent4j.TcpEndpoint
+import org.libtorrent4j.TorrentFlags
 import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.TorrentInfo
 import org.libtorrent4j.TorrentStatus
@@ -20,6 +21,7 @@ import xdm.core.downloaders.TorrentSourceTypes
 import xdm.core.util.FileUtils
 import xdm.core.util.Logger
 import java.io.File
+import java.nio.file.Files
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -31,9 +33,11 @@ class TorrentDownloadTask(
     val source: TorrentSource,
     saveDir: File,
     val engine: TorrentEngine = LibtorrentEngine.instance,
-    val host: DownloadHost? = null,
+    @Volatile
+    var host: DownloadHost? = null,
     initialFileSelection: List<Boolean>? = null,
     peers: List<TcpEndpoint>? = null,
+    @Volatile
     var resumeFile: File? = null,
     val configDir: File? = null,
     initialState: TorrentTaskState? = null,
@@ -56,11 +60,19 @@ class TorrentDownloadTask(
     private val pendingResumeLatch = AtomicReference<CountDownLatch?>()
     private val lastResumeData = AtomicReference<ByteArray?>()
 
+    @Volatile
     private var parsedInfo: TorrentInfo? = null
+    @Volatile
     private var infoHashHex: String = ""
+    @Volatile
     var isCustomName: Boolean = !customName.isNullOrBlank() && !TorrentMetadataParser.isPlaceholderName(customName)
         private set
+    @Volatile
     private var taskName: String = if (isCustomName) FileUtils.sanitizeFileName(customName!!) ?: customName!! else source.name
+
+    @Volatile
+    var cachedSnapshot: TorrentProgressSnapshot? = null
+        private set
 
     fun setCustomDisplayName(newName: String) {
         val safe = FileUtils.sanitizeFileName(newName)?.takeIf { it.isNotBlank() } ?: return
@@ -71,12 +83,16 @@ class TorrentDownloadTask(
     val fileSelection = CopyOnWriteArrayList<Boolean>()
     val knownPeers = CopyOnWriteArrayList<TcpEndpoint>()
 
+    @Volatile
     var downloadLimit: Int = 0
         private set
+    @Volatile
     var uploadLimit: Int = 0
         private set
+    @Volatile
     var seedingRule: SeedingRule = SeedingRule()
 
+    @Volatile
     var forceRecheckOnStart: Boolean = false
     private val failedPiecesCount = java.util.concurrent.atomic.AtomicInteger(0)
 
@@ -114,12 +130,24 @@ class TorrentDownloadTask(
         }
     }
 
+    private fun isHex(hex: String): Boolean =
+        hex.all { it in '0'..'9' || it in 'a'..'f' || it in 'A'..'F' }
+
+    private fun resolveSha1Hash(hex: String): Sha1Hash? {
+        if (hex.isBlank() || !isHex(hex)) return null
+        return when (hex.length) {
+            40 -> runCatching { Sha1Hash.parseHex(hex) }.getOrNull()
+            64 -> runCatching { Sha1Hash.parseHex(hex.substring(0, 40)) }.getOrNull()
+            else -> null
+        }
+    }
+
     fun getHandle(): TorrentHandle? {
         if (isRemoved.get() || stateRef.get() == TorrentTaskState.STOPPED) return null
-        if (infoHashHex.isBlank() || !engine.isRunning()) return null
+        val sha = resolveSha1Hash(infoHashHex) ?: return null
+        if (!engine.isRunning()) return null
 
         return try {
-            val sha = Sha1Hash.parseHex(infoHashHex)
             val found = engine.sessionManager().find(sha)
             if (found != null && found.isValid) found else null
         } catch (_: Throwable) {
@@ -134,6 +162,9 @@ class TorrentDownloadTask(
 
         if (parsedInfo == null && ti != null && ti.isValid) {
             parsedInfo = ti
+            if (infoHashHex.isBlank()) {
+                infoHashHex = TorrentMetadataParser.extractInfoHash(ti)
+            }
             val rawName = ti.name()
             val safe = FileUtils.sanitizeFileName(rawName)?.takeIf { it.isNotBlank() }
             if (safe != null && !isCustomName) {
@@ -147,6 +178,9 @@ class TorrentDownloadTask(
                 taskName = safe
                 nameChanged = taskName != oldName
             }
+        }
+        if (infoHashHex.isBlank() && ti != null && ti.isValid) {
+            infoHashHex = TorrentMetadataParser.extractInfoHash(ti)
         }
 
         if (ti != null && ti.isValid) {
@@ -200,8 +234,10 @@ class TorrentDownloadTask(
                         val bytes = source.file.readBytes()
                         val ti = TorrentInfo(bytes)
                         parsedInfo = ti
-                        taskName = FileUtils.sanitizeFileName(ti.name())?.takeIf { it.isNotBlank() } ?: "torrent"
-                        infoHashHex = ti.infoHash().toHex().lowercase()
+                        if (!isCustomName) {
+                            taskName = FileUtils.sanitizeFileName(ti.name())?.takeIf { it.isNotBlank() } ?: "torrent"
+                        }
+                        infoHashHex = TorrentMetadataParser.extractInfoHash(ti)
                         initFileSelectionIfEmpty(ti.files().numFiles())
                     } catch (e: Throwable) {
                         lastError.set("Failed to read torrent file: ${e.message}")
@@ -217,8 +253,10 @@ class TorrentDownloadTask(
                     TorrentNativeLoader.load()
                     val ti = TorrentInfo(source.bytes)
                     parsedInfo = ti
-                    taskName = FileUtils.sanitizeFileName(ti.name())?.takeIf { it.isNotBlank() } ?: "torrent"
-                    infoHashHex = ti.infoHash().toHex().lowercase()
+                    if (!isCustomName) {
+                        taskName = FileUtils.sanitizeFileName(ti.name())?.takeIf { it.isNotBlank() } ?: "torrent"
+                    }
+                    infoHashHex = TorrentMetadataParser.extractInfoHash(ti)
                     initFileSelectionIfEmpty(ti.files().numFiles())
                 } catch (e: Throwable) {
                     lastError.set("Failed to read torrent bytes: ${e.message}")
@@ -440,7 +478,7 @@ class TorrentDownloadTask(
     @Synchronized
     override fun resume() {
         val cur = stateRef.get()
-        if (cur == TorrentTaskState.DOWNLOADING) return
+        if (cur == TorrentTaskState.DOWNLOADING || cur == TorrentTaskState.FINISHED || cur == TorrentTaskState.SEEDING) return
 
         if (cur == TorrentTaskState.STOPPED || cur == TorrentTaskState.INITIALIZING) {
             start()
@@ -502,10 +540,10 @@ class TorrentDownloadTask(
         updateState(TorrentTaskState.STOPPED)
 
         var handleDeleted = false
-        if (engine.isRunning() && infoHashHex.isNotBlank()) {
+        val sha = resolveSha1Hash(infoHashHex)
+        if (engine.isRunning() && sha != null) {
             try {
                 val sm = engine.sessionManager()
-                val sha = Sha1Hash.parseHex(infoHashHex)
                 val handle = sm.find(sha)
                 if (handle != null && handle.isValid) {
                     if (deleteFiles) {
@@ -533,58 +571,45 @@ class TorrentDownloadTask(
      */
     internal fun deleteFilesSafelyFromDisk() {
         val canonicalSaveDir = try { saveDir.canonicalFile } catch (_: Throwable) { saveDir.absoluteFile }
-        val canonicalSaveDirPath = canonicalSaveDir.path
+        val basePath = canonicalSaveDir.toPath().normalize()
+
+        fun deleteEntrySafely(target: File) {
+            try {
+                val rawPath = target.toPath().toAbsolutePath().normalize()
+                if (!rawPath.startsWith(basePath) || rawPath == basePath) return
+                if (Files.isSymbolicLink(rawPath)) {
+                    Files.deleteIfExists(rawPath)
+                    return
+                }
+                val canonicalTarget = target.canonicalFile
+                val canonicalPath = canonicalTarget.toPath().normalize()
+                if (!canonicalPath.startsWith(basePath) || canonicalPath == basePath) return
+                if (!canonicalTarget.exists()) return
+                if (canonicalTarget.isDirectory) {
+                    FileUtils.deleteFolder(canonicalTarget)
+                } else if (canonicalTarget.isFile) {
+                    Files.deleteIfExists(canonicalPath)
+                }
+            } catch (_: Throwable) {}
+        }
+
         val ti = parsedInfo
         if (ti != null) {
             val fs = ti.files()
             for (i in 0 until fs.numFiles()) {
                 val rel = fs.filePath(i)
                 val safeRel = TorrentMetadataParser.sanitizeTorrentFilePath(rel, i)
-                val f = File(canonicalSaveDir, safeRel)
-                try {
-                    val canonicalFile = f.canonicalFile
-                    if (canonicalFile.path.startsWith(canonicalSaveDirPath + File.separator) && canonicalFile != canonicalSaveDir) {
-                        if (canonicalFile.exists() && canonicalFile.isFile) {
-                            canonicalFile.delete()
-                        }
-                    }
-                } catch (_: Throwable) {}
+                deleteEntrySafely(File(canonicalSaveDir, safeRel))
             }
             val rawName = ti.name()
             val safeName = FileUtils.sanitizeFileName(rawName)?.takeIf { it.isNotBlank() }
             if (safeName != null) {
-                val topFolder = File(canonicalSaveDir, safeName)
-                try {
-                    val canonicalTop = topFolder.canonicalFile
-                    if (canonicalTop.path.startsWith(canonicalSaveDirPath + File.separator) &&
-                        canonicalTop != canonicalSaveDir &&
-                        canonicalTop.exists()
-                    ) {
-                        if (canonicalTop.isDirectory) {
-                            canonicalTop.deleteRecursively()
-                        } else if (canonicalTop.isFile) {
-                            canonicalTop.delete()
-                        }
-                    }
-                } catch (_: Throwable) {}
+                deleteEntrySafely(File(canonicalSaveDir, safeName))
             }
         } else if (taskName.isNotBlank()) {
             val safeName = FileUtils.sanitizeFileName(taskName)?.takeIf { it.isNotBlank() }
             if (safeName != null) {
-                val f = File(canonicalSaveDir, safeName)
-                try {
-                    val canonicalFile = f.canonicalFile
-                    if (canonicalFile.path.startsWith(canonicalSaveDirPath + File.separator) &&
-                        canonicalFile != canonicalSaveDir &&
-                        canonicalFile.exists()
-                    ) {
-                        if (canonicalFile.isDirectory) {
-                            canonicalFile.deleteRecursively()
-                        } else if (canonicalFile.isFile) {
-                            canonicalFile.delete()
-                        }
-                    }
-                } catch (_: Throwable) {}
+                deleteEntrySafely(File(canonicalSaveDir, safeName))
             }
         }
     }
@@ -876,7 +901,7 @@ class TorrentDownloadTask(
             is TorrentSource.TorrentBytes -> Pair(TorrentSourceTypes.TORRENT_BYTES, "")
             is TorrentSource.MagnetUri -> Pair(TorrentSourceTypes.MAGNET_URI, s.uri)
         }
-        val snap = getSnapshot()
+        val snap = latestSnapshot()
         val effectiveState = if (isCompleted) {
             if (state == TorrentTaskState.SEEDING) TorrentTaskState.SEEDING.ordinal else TorrentTaskState.FINISHED.ordinal
         } else {
@@ -896,6 +921,36 @@ class TorrentDownloadTask(
             downloadLimit = downloadLimit,
             uploadLimit = uploadLimit,
             seedingMode = seedingRule.mode.ordinal
+        )
+    }
+
+    /**
+     * Side-effect-free snapshot accessor safe to call on the Swing EDT without invoking JNI.
+     */
+    fun latestSnapshot(): TorrentProgressSnapshot {
+        cachedSnapshot?.let { return it }
+        val total = parsedInfo?.totalSize() ?: 0L
+        val numPieces = parsedInfo?.numPieces() ?: 0
+        val completed = isCompleted
+        return TorrentProgressSnapshot(
+            id = id,
+            infoHash = infoHashHex,
+            name = taskName,
+            state = stateRef.get(),
+            progressPercent = if (completed) 100 else 0,
+            progressFraction = if (completed) 1.0f else 0.0f,
+            downloadedBytes = if (completed) total else 0L,
+            totalBytes = total,
+            downloadRate = 0,
+            uploadRate = 0,
+            numPeers = 0,
+            numSeeds = 0,
+            verifiedPieces = if (completed) numPieces else 0,
+            totalPieces = numPieces,
+            etaSeconds = 0L,
+            errorMessage = lastError.get(),
+            isPrivate = isPrivate,
+            failedPieces = failedPiecesCount.get()
         )
     }
 
@@ -921,7 +976,7 @@ class TorrentDownloadTask(
         if (st == null) {
             val total = parsedInfo?.totalSize() ?: 0L
             val numPieces = parsedInfo?.numPieces() ?: 0
-            return TorrentProgressSnapshot(
+            val snap = TorrentProgressSnapshot(
                 id = id,
                 infoHash = infoHashHex,
                 name = taskName,
@@ -940,6 +995,8 @@ class TorrentDownloadTask(
                 errorMessage = lastError.get(),
                 failedPieces = failedPiecesCount.get()
             )
+            cachedSnapshot = snap
+            return snap
         }
         val totalDone = st.totalDone()
         val totalWantedDone = st.totalWantedDone()
@@ -995,13 +1052,20 @@ class TorrentDownloadTask(
         val seedSecs = st.seedingDuration()
         val queuePos = st.queuePosition()
 
+        val isPaused = try {
+            st.flags().and_(TorrentFlags.PAUSED).non_zero()
+        } catch (_: Throwable) {
+            false
+        }
+
         val derivedState = when {
             stateRef.get() == TorrentTaskState.PAUSED -> TorrentTaskState.PAUSED
             stateRef.get() == TorrentTaskState.STOPPED -> TorrentTaskState.STOPPED
             stateRef.get() == TorrentTaskState.ERROR -> TorrentTaskState.ERROR
             isChecking -> TorrentTaskState.CHECKING_FILES
+            isDone && st.isSeeding && !isPaused && seedingRule.mode != SeedingMode.NEVER -> TorrentTaskState.SEEDING
             isDone && st.isFinished -> TorrentTaskState.FINISHED
-            isDone && st.isSeeding -> TorrentTaskState.SEEDING
+            isDone && st.isSeeding -> TorrentTaskState.FINISHED
             isDone -> TorrentTaskState.FINISHED
             st.state() == TorrentStatus.State.DOWNLOADING_METADATA -> TorrentTaskState.DOWNLOADING_METADATA
             st.state() == TorrentStatus.State.DOWNLOADING -> TorrentTaskState.DOWNLOADING
@@ -1016,7 +1080,7 @@ class TorrentDownloadTask(
             updateState(derivedState)
         }
 
-        if (stateRef.get() == TorrentTaskState.SEEDING) {
+        if (stateRef.get() == TorrentTaskState.SEEDING || (isDone && st.isSeeding && !isPaused)) {
             if (seedingRule.mode == SeedingMode.NEVER) {
                 try { handle?.pause() } catch (_: Throwable) {}
                 updateState(TorrentTaskState.FINISHED)
@@ -1030,7 +1094,7 @@ class TorrentDownloadTask(
             }
         }
 
-        if (isDone && !finishedNotified.getAndSet(true)) {
+        if (isDone && !finishedNotified.get()) {
             onCompleted(effectiveDone)
         }
 
@@ -1063,6 +1127,7 @@ class TorrentDownloadTask(
             checkingProgressPercent = checkingPrg,
             failedPieces = failedPiecesCount.get()
         )
+        cachedSnapshot = snapshot
         listeners.forEach { it.onProgress(this, snapshot) }
         return snapshot
     }
@@ -1086,7 +1151,9 @@ class TorrentDownloadTask(
             if (hasAllData && (st.isFinished || st.isSeeding)) {
                 val finalSize = if (totalWantedDone > 0) totalWantedDone else totalDone
                 onCompleted(finalSize)
-                saveResumeDataSync(1000)
+                try {
+                    handle.saveResumeData(TorrentHandle.SAVE_INFO_DICT)
+                } catch (_: Throwable) {}
             } else {
                 val cur = stateRef.get()
                 if (cur == TorrentTaskState.CHECKING_FILES) {
@@ -1110,6 +1177,7 @@ class TorrentDownloadTask(
     }
 
     internal fun onCompleted(finalSize: Long) {
+        if (!finishedNotified.compareAndSet(false, true)) return
         try {
             getHandle()?.flushCache()
         } catch (_: Throwable) {}

@@ -7,6 +7,7 @@ package xdm.manager
 import xdm.core.downloaders.HttpDownloadTaskInfo
 import xdm.core.network.http.PoolingHttpClient
 import xdm.core.network.http.Range
+import xdm.core.network.http.SensitiveHeaders
 import xdm.core.util.Logger
 import java.util.concurrent.ConcurrentHashMap
 
@@ -24,6 +25,8 @@ class LinkRefresher(
     private val newClient: () -> PoolingHttpClient,
     private val now: () -> Long = System::currentTimeMillis,
 ) {
+    private var clientForTask: ((id: Long, sourceUrl: String) -> PoolingHttpClient)? = null
+
     private class Mark(val downloaded: Long, val at: Long)
 
     private val marks = ConcurrentHashMap<Long, Mark>()
@@ -50,9 +53,12 @@ class LinkRefresher(
      */
     fun resolve(task: HttpDownloadTaskInfo, size: Long?, validator: String?): String? {
         val source = task.sourceUrl ?: return null
-        // Only the source host's own cookies: the ones the file's host was sent stay out of it.
-        val headers = task.headers?.filterKeys { !it.equals("Cookie", ignoreCase = true) }
-        val client = newClient()
+        // Only the source host's own cookies: the ones the file's host was sent stay out of it,
+        // along with credential-bearing headers such as Authorization / Proxy-Authorization.
+        val headers = task.headers?.filterKeys {
+            !it.equals("Cookie", ignoreCase = true) && !SensitiveHeaders.isSensitive(it)
+        }
+        val client = clientForTask?.invoke(task.id, source) ?: newClient()
         try {
             val response = client.getResponse(source, headers, task.sourceCookie, Range(0, 0)).getOrElse {
                 Logger.info("XDM", "Download ${task.id}: source link failed: ${it.message}")
@@ -86,5 +92,12 @@ class LinkRefresher(
     companion object {
         /** The least time between two refreshes of one download. */
         const val MIN_INTERVAL_MS = 30_000L
+
+        internal fun withClientForTask(
+            newClient: (id: Long, sourceUrl: String) -> PoolingHttpClient,
+            now: () -> Long = System::currentTimeMillis,
+        ): LinkRefresher = LinkRefresher({ newClient(0L, "") }, now).apply {
+            clientForTask = newClient
+        }
     }
 }

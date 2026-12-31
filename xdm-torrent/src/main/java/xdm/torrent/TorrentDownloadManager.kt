@@ -3,6 +3,7 @@ package xdm.torrent
 import org.libtorrent4j.AddTorrentParams
 import org.libtorrent4j.AlertListener
 import org.libtorrent4j.TcpEndpoint
+import org.libtorrent4j.TorrentHandle
 import org.libtorrent4j.alerts.AddTorrentAlert
 import org.libtorrent4j.alerts.Alert
 import org.libtorrent4j.alerts.AlertType
@@ -130,23 +131,28 @@ class TorrentDownloadManager(
             initialCategoryId = categoryId,
             customName = customName,
             onRemoveCallback = { t ->
-                tasksById.remove(t.id)
+                tasksById.remove(t.id, t)
                 if (t.infoHash.isNotBlank()) {
-                    tasksByInfoHash.remove(t.infoHash)
+                    tasksByInfoHash.remove(t.infoHash, t)
                 }
             }
         )
 
         // Duplicate check by infoHash
         if (task.infoHash.isNotBlank()) {
-            val existing = tasksByInfoHash[task.infoHash]
+            val existing = tasksByInfoHash.putIfAbsent(task.infoHash, task)
             if (existing != null) {
+                if (existing.host == null && host != null) existing.host = host
                 return existing
             }
-            tasksByInfoHash[task.infoHash] = task
         }
 
-        tasksById[id] = task
+        val existingById = tasksById.putIfAbsent(id, task)
+        if (existingById != null) {
+            if (task.infoHash.isNotBlank()) tasksByInfoHash.remove(task.infoHash, task)
+            if (existingById.host == null && host != null) existingById.host = host
+            return existingById
+        }
         if (verifyExisting) {
             task.forceRecheckOnStart = true
         }
@@ -174,10 +180,16 @@ class TorrentDownloadManager(
         return task
     }
 
-    fun restoreTask(info: TorrentDownloadTaskInfo): TorrentDownloadTask? {
-        tasksById[info.id]?.let { return it }
+    fun restoreTask(info: TorrentDownloadTaskInfo, host: DownloadHost? = null): TorrentDownloadTask? {
+        tasksById[info.id]?.let { existing ->
+            if (existing.host == null && host != null) existing.host = host
+            return existing
+        }
         if (info.infoHash.isNotBlank()) {
-            tasksByInfoHash[info.infoHash.lowercase()]?.let { return it }
+            tasksByInfoHash[info.infoHash.lowercase()]?.let { existing ->
+                if (existing.host == null && host != null) existing.host = host
+                return existing
+            }
         }
 
         val source: TorrentSource? = when (info.sourceType) {
@@ -219,6 +231,7 @@ class TorrentDownloadManager(
             TorrentTaskState.DOWNLOADING,
             TorrentTaskState.CHECKING_FILES,
             TorrentTaskState.DOWNLOADING_METADATA -> TorrentTaskState.PAUSED
+            TorrentTaskState.SEEDING -> TorrentTaskState.FINISHED
             else -> rawState
         }
 
@@ -227,7 +240,7 @@ class TorrentDownloadManager(
             source = source,
             saveDir = saveDir,
             engine = engine,
-            host = null,
+            host = host,
             initialFileSelection = info.fileSelection,
             resumeFile = resumeFile,
             configDir = configDir,
@@ -235,23 +248,28 @@ class TorrentDownloadManager(
             initialCategoryId = info.categoryId,
             customName = if (!TorrentMetadataParser.isPlaceholderName(info.name)) info.name else null,
             onRemoveCallback = { t ->
-                tasksById.remove(t.id)
+                tasksById.remove(t.id, t)
                 if (t.infoHash.isNotBlank()) {
-                    tasksByInfoHash.remove(t.infoHash)
+                    tasksByInfoHash.remove(t.infoHash, t)
                 }
             }
         )
 
         // Duplicate check by infoHash
         if (task.infoHash.isNotBlank()) {
-            val existing = tasksByInfoHash[task.infoHash]
+            val existing = tasksByInfoHash.putIfAbsent(task.infoHash, task)
             if (existing != null) {
+                if (existing.host == null && host != null) existing.host = host
                 return existing
             }
-            tasksByInfoHash[task.infoHash] = task
         }
 
-        tasksById[task.id] = task
+        val existingById = tasksById.putIfAbsent(task.id, task)
+        if (existingById != null) {
+            if (task.infoHash.isNotBlank()) tasksByInfoHash.remove(task.infoHash, task)
+            if (existingById.host == null && host != null) existingById.host = host
+            return existingById
+        }
 
         if (info.downloadLimit > 0) {
             task.setDownloadLimit(info.downloadLimit)
@@ -328,7 +346,7 @@ class TorrentDownloadManager(
     fun removeTask(id: Long, deleteFiles: Boolean = false): Boolean {
         val task = tasksById.remove(id) ?: return false
         if (task.infoHash.isNotBlank()) {
-            tasksByInfoHash.remove(task.infoHash)
+            tasksByInfoHash.remove(task.infoHash, task)
         }
         task.remove(deleteFiles)
         taskInfoDB?.deleteRecord(id)
@@ -396,6 +414,28 @@ class TorrentDownloadManager(
             )
         }
 
+        private fun findTaskForHandle(handle: TorrentHandle): TorrentDownloadTask? {
+            val best = runCatching { handle.infoHash().toHex().lowercase() }.getOrDefault("")
+            if (best.isNotEmpty()) {
+                tasksByInfoHash[best]?.let { return it }
+            }
+            val ih = runCatching { handle.swig().info_hashes() }.getOrNull()
+            if (ih != null) {
+                if (ih.has_v1()) {
+                    val v1 = ih.v1.to_hex().lowercase()
+                    tasksByInfoHash[v1]?.let { return it }
+                }
+                if (ih.has_v2()) {
+                    val v2 = ih.v2.to_hex().lowercase()
+                    tasksByInfoHash[v2]?.let { return it }
+                }
+            }
+            if (best.isNotEmpty()) {
+                tasksById.values.find { it.infoHash == best }?.let { return it }
+            }
+            return null
+        }
+
         override fun alert(alert: Alert<*>?) {
             if (alert == null) return
 
@@ -404,13 +444,13 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            var task = tasksByInfoHash[hash]
+                            val best = handle.infoHash().toHex().lowercase()
+                            var task = findTaskForHandle(handle)
                             if (task == null) {
-                                task = tasksById.values.find { it.infoHash == hash || it.infoHash.isBlank() }
-                                if (task != null) {
-                                    tasksByInfoHash[hash] = task
-                                }
+                                task = tasksById.values.find { it.infoHash == best || it.infoHash.isBlank() }
+                            }
+                            if (task != null) {
+                                tasksByInfoHash.putIfAbsent(best, task)
                             }
                             task?.updateMetadata(handle.getName(), handle.torrentFile())
                         }
@@ -420,8 +460,7 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            val task = tasksByInfoHash[hash]
+                            val task = findTaskForHandle(handle)
                             task?.onPieceFinished(alert.pieceIndex())
                         }
                     } catch (_: Throwable) {}
@@ -430,8 +469,7 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            val task = tasksByInfoHash[hash] ?: tasksById.values.find { it.infoHash == hash }
+                            val task = findTaskForHandle(handle)
                             task?.onHashFailed(alert.pieceIndex())
                         }
                     } catch (_: Throwable) {}
@@ -440,8 +478,7 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            val task = tasksByInfoHash[hash]
+                            val task = findTaskForHandle(handle)
                             val st = handle.status()
                             val total = task?.getTorrentInfo()?.totalSize() ?: st.total()
                             val hasAllData = if (st.totalWanted() > 0) {
@@ -453,7 +490,9 @@ class TorrentDownloadManager(
                             if (hasAllData) {
                                 val finalSize = st.totalDone()
                                 task?.onCompleted(finalSize)
-                                task?.saveResumeDataSync(1000)
+                                try {
+                                    handle.saveResumeData(TorrentHandle.SAVE_INFO_DICT)
+                                } catch (_: Throwable) {}
                             }
                         }
                     } catch (_: Throwable) {}
@@ -462,8 +501,7 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            val task = tasksByInfoHash[hash] ?: tasksById.values.find { it.infoHash == hash }
+                            val task = findTaskForHandle(handle)
                             task?.onTorrentChecked()
                         }
                     } catch (_: Throwable) {}
@@ -472,8 +510,7 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            val task = tasksByInfoHash[hash] ?: tasksById.values.find { it.infoHash == hash }
+                            val task = findTaskForHandle(handle)
                             task?.getSnapshot()
                         }
                     } catch (_: Throwable) {}
@@ -482,8 +519,7 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            val task = tasksByInfoHash[hash]
+                            val task = findTaskForHandle(handle)
                             val msg = alert.error()?.message ?: "Torrent error occurred"
                             task?.handleFailure(msg, DownloadError.InternalError)
                         }
@@ -493,8 +529,7 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            val task = tasksByInfoHash[hash]
+                            val task = findTaskForHandle(handle)
                             val msg = "File error on '${alert.filename()}': ${alert.error()?.message}"
                             task?.handleFailure(msg, DownloadError.OutputWriteError)
                         }
@@ -504,8 +539,7 @@ class TorrentDownloadManager(
                     try {
                         val handle = alert.handle()
                         if (handle != null && handle.isValid) {
-                            val hash = handle.infoHash().toHex().lowercase()
-                            val task = tasksByInfoHash[hash]
+                            val task = findTaskForHandle(handle)
                             task?.updateMetadata(handle.getName(), handle.torrentFile())
                         }
                     } catch (_: Throwable) {}
@@ -515,12 +549,12 @@ class TorrentDownloadManager(
                         val params = alert.params()
                         val bytes = AddTorrentParams.writeResumeDataBuf(params)
                         val handle = alert.handle()
-                        val hash = if (handle != null && handle.isValid) {
-                            handle.infoHash().toHex().lowercase()
+                        val task = if (handle != null && handle.isValid) {
+                            findTaskForHandle(handle)
                         } else {
-                            params?.infoHashes?.best?.toHex()?.lowercase() ?: ""
+                            val hash = params?.infoHashes?.best?.toHex()?.lowercase() ?: ""
+                            if (hash.isNotEmpty()) tasksByInfoHash[hash] ?: tasksById.values.find { it.infoHash == hash } else null
                         }
-                        val task = tasksByInfoHash[hash] ?: tasksById.values.find { it.infoHash == hash }
                         if (task != null && bytes != null) {
                             task.onSaveResumeDataSuccess(bytes)
                         }
@@ -529,16 +563,14 @@ class TorrentDownloadManager(
                 is SaveResumeDataFailedAlert -> {
                     try {
                         val handle = alert.handle()
-                        val hash = if (handle != null && handle.isValid) handle.infoHash().toHex().lowercase() else ""
-                        val task = tasksByInfoHash[hash] ?: tasksById.values.find { it.infoHash == hash }
+                        val task = if (handle != null && handle.isValid) findTaskForHandle(handle) else null
                         task?.onSaveResumeDataFailed(alert.error())
                     } catch (_: Throwable) {}
                 }
                 is FastresumeRejectedAlert -> {
                     try {
                         val handle = alert.handle()
-                        val hash = if (handle != null && handle.isValid) handle.infoHash().toHex().lowercase() else ""
-                        val task = tasksByInfoHash[hash] ?: tasksById.values.find { it.infoHash == hash }
+                        val task = if (handle != null && handle.isValid) findTaskForHandle(handle) else null
                         task?.onFastresumeRejected(alert.error())
                     } catch (_: Throwable) {}
                 }

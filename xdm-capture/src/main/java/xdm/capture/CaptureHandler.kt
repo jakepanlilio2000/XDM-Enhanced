@@ -36,7 +36,8 @@ object CaptureHandler {
         "content-type",
         "content-length",
         "content-encoding",
-        "accept-encoding"
+        "accept-encoding",
+        "host"
     )
 
     /**

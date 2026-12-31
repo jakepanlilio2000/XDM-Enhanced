@@ -457,9 +457,10 @@ class TransmuxingMuxer(
                 it.repairTimeline = discontinuous
                 it.remuxCheckFallback = { losslessFallbackFor(inputs) }
             }
-        // Sample records of long streams spill to scratch files here; dropped when muxing ends.
-        val spill = SampleSpill.open(File(tempDir))
+        var spill: SampleSpill? = null
         return try {
+            // Sample records of long streams spill to scratch files here; dropped when muxing ends.
+            spill = SampleSpill.open(File(tempDir))
             val tracks = body(writer)
             // A track with frames but no decoder configuration (H.264/H.265 with no SPS read: none in the
             // segments, or one that didn't parse) can't be written: the writers would leave it out.
@@ -492,7 +493,7 @@ class TransmuxingMuxer(
             }
             false
         } finally {
-            spill.close()
+            try { spill?.close() } catch (_: Throwable) {}
         }
     }
 

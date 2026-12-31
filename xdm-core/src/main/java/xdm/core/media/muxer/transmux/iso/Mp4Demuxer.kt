@@ -106,10 +106,11 @@ class Mp4Demuxer(private val sink: SampleSink) {
             // complete child boxes still count, and samples whose data is missing are dropped.
             val contentLen = minOf(size, end - pos) - headerLen
             when (type) {
-                "moov" -> if (contentLen >= 0) parseMoov(readBox(raf, pos + headerLen, contentLen.toInt()), raf)
-                "moof" -> if (contentLen >= 0) parseMoof(readBox(raf, pos + headerLen, contentLen.toInt()), pos, raf)
+                "moov" -> if (contentLen in 0..MAX_METADATA_BOX_BYTES) parseMoov(readBox(raf, pos + headerLen, contentLen.toInt()), raf)
+                "moof" -> if (contentLen in 0..MAX_METADATA_BOX_BYTES) parseMoof(readBox(raf, pos + headerLen, contentLen.toInt()), pos, raf)
                 // ftyp/styp/sidx/free/mdat etc: nothing to do (mdat is read on demand by offset).
             }
+            if (size > end - pos) break
             pos += size
         }
     }
@@ -454,25 +455,31 @@ class Mp4Demuxer(private val sink: SampleSink) {
         var p = ParsableByteArray(data); p.seek(stszOff + 4)
         val sampleSizeDefault = p.readUnsignedInt()
         val sampleCount = p.readInt()
-        if (sampleCount == 0) return
+        if (sampleCount <= 0 || sampleCount > MAX_TABLE_ENTRIES) return
         val sizes = IntArray(sampleCount) { if (sampleSizeDefault != 0L) sampleSizeDefault.toInt() else p.readInt() }
 
         // Chunk offsets.
         val chunkOffsets: LongArray = if (co64Off >= 0) {
-            p = ParsableByteArray(data); p.seek(co64Off + 4); val n = p.readInt(); LongArray(n) { p.readUnsignedInt() shl 32 or p.readUnsignedInt() }
+            p = ParsableByteArray(data); p.seek(co64Off + 4); val n = p.readInt()
+            if (n < 0 || n > MAX_TABLE_ENTRIES) return
+            LongArray(n) { p.readUnsignedInt() shl 32 or p.readUnsignedInt() }
         } else {
-            p = ParsableByteArray(data); p.seek(stcoOff + 4); val n = p.readInt(); LongArray(n) { p.readUnsignedInt() }
+            p = ParsableByteArray(data); p.seek(stcoOff + 4); val n = p.readInt()
+            if (n < 0 || n > MAX_TABLE_ENTRIES) return
+            LongArray(n) { p.readUnsignedInt() }
         }
 
         // stsc: samples per chunk runs.
         p = ParsableByteArray(data); p.seek(stscOff + 4)
         val stscCount = p.readInt()
+        if (stscCount < 0 || stscCount > MAX_TABLE_ENTRIES) return
         val firstChunk = IntArray(stscCount); val samplesPerChunk = IntArray(stscCount); val chunkEntry = IntArray(stscCount)
         for (i in 0 until stscCount) { firstChunk[i] = p.readInt(); samplesPerChunk[i] = p.readInt(); chunkEntry[i] = p.readInt() }
 
         // stts: durations.
         p = ParsableByteArray(data); p.seek(sttsOff + 4)
         val sttsCount = p.readInt()
+        if (sttsCount < 0 || sttsCount > MAX_TABLE_ENTRIES) return
         val sttsSampleN = IntArray(sttsCount); val sttsDelta = LongArray(sttsCount)
         for (i in 0 until sttsCount) { sttsSampleN[i] = p.readInt(); sttsDelta[i] = p.readUnsignedInt() }
 
@@ -480,13 +487,17 @@ class Mp4Demuxer(private val sink: SampleSink) {
         var cttsSampleN: IntArray? = null; var cttsOffset: IntArray? = null
         if (cttsOff >= 0) {
             p = ParsableByteArray(data); p.seek(cttsOff + 4)
-            val c = p.readInt(); cttsSampleN = IntArray(c); cttsOffset = IntArray(c)
+            val c = p.readInt()
+            if (c < 0 || c > MAX_TABLE_ENTRIES) return
+            cttsSampleN = IntArray(c); cttsOffset = IntArray(c)
             for (i in 0 until c) { cttsSampleN!![i] = p.readInt(); cttsOffset!![i] = p.readInt() }
         }
 
         // stss: sync samples (1-based). If absent, all samples are sync.
         val syncSet: HashSet<Int>? = if (stssOff >= 0) {
-            p = ParsableByteArray(data); p.seek(stssOff + 4); val c = p.readInt(); HashSet<Int>(c * 2).apply { repeat(c) { add(p.readInt()) } }
+            p = ParsableByteArray(data); p.seek(stssOff + 4); val c = p.readInt()
+            if (c < 0 || c > MAX_TABLE_ENTRIES) return
+            HashSet<Int>(minOf(c * 2, MAX_TABLE_ENTRIES)).apply { repeat(c) { add(p.readInt()) } }
         } else null
 
         // Reconstruct per-sample file offsets (and sample entries) from the chunk table.
@@ -610,5 +621,10 @@ class Mp4Demuxer(private val sink: SampleSink) {
             body(type, p + headerLen, (p + size).toInt())
             p += size.toInt()
         }
+    }
+
+    private companion object {
+        const val MAX_METADATA_BOX_BYTES = 64L * 1024L * 1024L
+        const val MAX_TABLE_ENTRIES = 5_000_000
     }
 }

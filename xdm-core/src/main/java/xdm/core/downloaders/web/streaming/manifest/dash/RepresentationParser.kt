@@ -63,10 +63,11 @@ fun parseAdaptationSet(
     if (containsTrickMode(xmlAdaptationSet)) {
         return representations
     }
+    val hasAdaptationSegmentBase = hasParentSegmentBase || getDirectChildTag(xmlAdaptationSet, "SegmentBase") != null
     val xmlRepresentations = (xmlAdaptationSet as Element).getElementsByTagName("Representation")
     for (i in 0..<xmlRepresentations.length) {
         val rep = parseRepresentation(
-            xmlRepresentations.item(i), baseUrl, periodDuration, hasParentSegmentBase, budget
+            xmlRepresentations.item(i), baseUrl, periodDuration, hasAdaptationSegmentBase, budget
         )
         if (rep != null) {
             budget.commit(rep.segments.size)
@@ -323,8 +324,8 @@ private fun parseRepresentation(
     baseUrl = resolveBaseUrl(xmlRepresentation, baseUrl)
 
     // SegmentBase
-    val segmentBaseNodes = (xmlRepresentation as Element).getElementsByTagName("SegmentBase")
-    if (segmentBaseNodes.length > 0 || hasParentSegmentBase) {
+    val hasOwnSegmentBase = getDirectChildTag(xmlRepresentation, "SegmentBase") != null
+    if (hasOwnSegmentBase || hasParentSegmentBase) {
         return Representation(
             width, height, codec, bandwidth, periodDuration, listOf(DashSegment(baseUrl)), mimeType, lang
         )

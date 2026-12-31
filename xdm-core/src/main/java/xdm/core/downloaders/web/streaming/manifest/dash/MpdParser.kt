@@ -12,6 +12,7 @@ import xdm.core.downloaders.web.streaming.manifest.common.parseManifestUrl
 import xdm.core.downloaders.web.streaming.manifest.common.resolveUri
 import xdm.core.util.Logger
 import java.io.InputStream
+import java.util.concurrent.atomic.AtomicInteger
 import javax.xml.XMLConstants
 import javax.xml.parsers.DocumentBuilderFactory
 import javax.xml.parsers.ParserConfigurationException
@@ -30,6 +31,7 @@ fun interface XlinkResolver {
 private const val XLINK_HREF = "xlink:href"
 private const val RESOLVE_TO_ZERO = "urn:mpeg:dash:resolve-to-zero:2013"
 private const val MAX_XLINK_DEPTH = 5
+private const val MAX_XLINK_FETCHES = 32
 
 
 fun parseMpdManifest(
@@ -68,11 +70,12 @@ fun parseMpdManifest(
     // pulled in from a remote Period (or AdaptationSet) is treated exactly like inline content — in
     // particular it is subject to the same ContentProtection check. Period hrefs resolve against the
     // document base; AdaptationSet hrefs against their (resolved) period base.
-    resolveXlinks(root, "Period", baseUrl, xlinkResolver, 0)
+    val xlinkFetchCount = AtomicInteger(0)
+    resolveXlinks(root, "Period", baseUrl, xlinkResolver, 0, xlinkFetchCount)
     val xlinkPeriods = root.getElementsByTagName("Period")
     for (i in 0..<xlinkPeriods.length) {
         val period = xlinkPeriods.item(i) as Element
-        resolveXlinks(period, "AdaptationSet", resolveBaseUrl(period, baseUrl), xlinkResolver, 0)
+        resolveXlinks(period, "AdaptationSet", resolveBaseUrl(period, baseUrl), xlinkResolver, 0, xlinkFetchCount)
     }
 
     if (root.getElementsByTagName("ContentProtection").length != 0) {
@@ -117,6 +120,12 @@ private fun newSecureFactory(): DocumentBuilderFactory {
             Logger.info("XDM", "XML secure processing not supported by ${factory.javaClass.name}: ${e.message}")
         }
     }
+    runCatching { factory.setFeature("http://apache.org/xml/features/disallow-doctype-decl", true) }
+    runCatching { factory.setFeature("http://xml.org/sax/features/external-general-entities", false) }
+    runCatching { factory.setFeature("http://xml.org/sax/features/external-parameter-entities", false) }
+    runCatching { factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false) }
+    factory.isXIncludeAware = false
+    factory.isExpandEntityReferences = false
     factory.isNamespaceAware = false
     return factory
 }
@@ -130,7 +139,12 @@ private fun newSecureFactory(): DocumentBuilderFactory {
  * placeholders of the same kind, resolved recursively up to [MAX_XLINK_DEPTH].
  */
 private fun resolveXlinks(
-    parent: Element, tagName: String, baseUrl: HttpUrl, resolver: XlinkResolver?, depth: Int
+    parent: Element,
+    tagName: String,
+    baseUrl: HttpUrl,
+    resolver: XlinkResolver?,
+    depth: Int,
+    fetchCount: AtomicInteger,
 ) {
     val targets = ArrayList<Element>()
     val children = parent.childNodes
@@ -146,11 +160,11 @@ private fun resolveXlinks(
         val href = placeholder.getAttribute(XLINK_HREF)
         val replacements = when {
             href == RESOLVE_TO_ZERO || resolver == null || depth >= MAX_XLINK_DEPTH -> emptyList()
-            else -> fetchRemoteElements(href, tagName, baseUrl, resolver)
+            else -> fetchRemoteElements(href, tagName, baseUrl, resolver, fetchCount)
         }
         for (remote in replacements) {
             val imported = doc.importNode(remote, true) as Element
-            resolveXlinks(imported, tagName, baseUrl, resolver, depth + 1)
+            resolveXlinks(imported, tagName, baseUrl, resolver, depth + 1, fetchCount)
             parent.insertBefore(imported, placeholder)
         }
         parent.removeChild(placeholder)
@@ -159,7 +173,11 @@ private fun resolveXlinks(
 
 /** Fetches [href] (resolved against [baseUrl]) and returns the top-level [tagName] elements it contains. */
 private fun fetchRemoteElements(
-    href: String, tagName: String, baseUrl: HttpUrl, resolver: XlinkResolver
+    href: String,
+    tagName: String,
+    baseUrl: HttpUrl,
+    resolver: XlinkResolver,
+    fetchCount: AtomicInteger,
 ): List<Element> {
     val abs = try {
         resolveUri(baseUrl, href).toString()
@@ -167,6 +185,7 @@ private fun fetchRemoteElements(
         return emptyList()
     }
     if (!abs.startsWith("http://", true) && !abs.startsWith("https://", true)) return emptyList()
+    if (fetchCount.incrementAndGet() > MAX_XLINK_FETCHES) return emptyList()
     val body = resolver.resolve(abs)?.let(::stripXmlProlog) ?: return emptyList()
     return try {
         // Wrap so multiple top-level remote elements (a valid remote entity) parse under one root.

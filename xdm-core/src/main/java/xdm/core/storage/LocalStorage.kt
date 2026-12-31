@@ -49,7 +49,13 @@ private class LocalFolder(private val dir: File) : StorageFolder {
         val file = f(name)
         PlatformFiles.ops.createSparse(file, length)
         // A file that was already there, or a presize that failed: size it with setLength.
-        return LocalOutput(RandomAccessFile(file, "rw")).apply { if (length() != length) setLength(length) }
+        val raf = RandomAccessFile(file, "rw")
+        return try {
+            LocalOutput(raf).also { if (it.length() != length) it.setLength(length) }
+        } catch (t: Throwable) {
+            try { raf.close() } catch (_: Throwable) {}
+            throw t
+        }
     }
 
     override fun openPositional(name: String, create: Boolean, length: Long?): PositionalOutput {
@@ -82,6 +88,14 @@ private class LocalFolder(private val dir: File) : StorageFolder {
     override fun force(name: String) = MoveOps.force(f(name))
 
     override fun sync() = FileUtils.syncDirectory(dir)
+
+    override fun setLastModified(name: String, millis: Long): Boolean = try {
+        f(name).setLastModified(millis)
+    } catch (_: IllegalArgumentException) {
+        false
+    } catch (_: SecurityException) {
+        false
+    }
 
     override fun equals(other: Any?) = other is LocalFolder && other.dir == dir
     override fun hashCode() = dir.hashCode()

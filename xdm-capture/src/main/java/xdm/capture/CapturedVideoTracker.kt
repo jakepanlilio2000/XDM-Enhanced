@@ -323,10 +323,14 @@ class CapturedVideoTracker : ICapturedVideoTracker {
         tabId: String
     ): Boolean = list.values.removeIf { (_, display) -> display.tabId == tabId }
 
-    private val hlsVideoList = LinkedHashMap<Long, Pair<HlsDownloadTaskInfo, StreamingVideoDisplayInfo>>()
-    private val dashVideoList = LinkedHashMap<Long, Pair<DashDownloadTaskInfo, StreamingVideoDisplayInfo>>()
-    private val httpVideoList = LinkedHashMap<Long, Pair<HttpDownloadTaskInfo, StreamingVideoDisplayInfo>>()
-    private val subtitleList = LinkedHashMap<Long, CapturedSubtitle>()
+    private fun <V> boundedMap(): LinkedHashMap<Long, V> = object : LinkedHashMap<Long, V>(16, 0.75f, true) {
+        override fun removeEldestEntry(eldest: MutableMap.MutableEntry<Long, V>) = size > MAX_TRACKED_VIDEOS
+    }
+
+    private val hlsVideoList = boundedMap<Pair<HlsDownloadTaskInfo, StreamingVideoDisplayInfo>>()
+    private val dashVideoList = boundedMap<Pair<DashDownloadTaskInfo, StreamingVideoDisplayInfo>>()
+    private val httpVideoList = boundedMap<Pair<HttpDownloadTaskInfo, StreamingVideoDisplayInfo>>()
+    private val subtitleList = boundedMap<CapturedSubtitle>()
 
     /** Restarted HLS/DASH downloads waiting for their dialog; a few at most, oldest dropped first. */
     private val restarts = object : LinkedHashMap<Long, StreamingDownloadTaskInfo>() {
@@ -344,6 +348,9 @@ class CapturedVideoTracker : ICapturedVideoTracker {
         return newFileName!!
     }
 }
+
+/** Most videos kept in each in-memory capture list before least-recently-used entries are evicted. */
+private const val MAX_TRACKED_VIDEOS = 512
 
 /** Most subtitle files kept per tab: a page with every language of every episode stays usable. */
 const val MAX_SUBTITLES_PER_TAB = 30

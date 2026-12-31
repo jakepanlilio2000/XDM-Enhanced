@@ -34,6 +34,7 @@ private const val HTTP_KNOWN_FILE_SIZE = 20
 private const val HTTP_CONVERT_TO_SRT = 21
 private const val HTTP_SOURCE_URL = 22
 private const val HTTP_SOURCE_COOKIE = 23
+private const val HTTP_REQUESTED_FILE_NAME = 26
 
 private const val HLS_AUDIO_URL = 20
 private const val HLS_AUDIO_ONLY = 21
@@ -279,6 +280,7 @@ class TaskInfoDB(private val configDir: String) {
             var convertToSrt = false
             var sourceUrl: String? = null
             var sourceCookie: String? = null
+            var requestedFileName: String? = null
             while (true) {
                 val no = r.next()
                 if (no == -1) break
@@ -288,6 +290,7 @@ class TaskInfoDB(private val configDir: String) {
                     HTTP_CONVERT_TO_SRT -> convertToSrt = r.bool()
                     HTTP_SOURCE_URL -> sourceUrl = r.string()
                     HTTP_SOURCE_COOKIE -> sourceCookie = r.string()
+                    HTTP_REQUESTED_FILE_NAME -> requestedFileName = r.string()
                     else -> r.skip()
                 }
             }
@@ -308,6 +311,7 @@ class TaskInfoDB(private val configDir: String) {
                 convertToSrt = convertToSrt,
                 sourceUrl = sourceUrl,
                 sourceCookie = sourceCookie,
+                requestedFileName = requestedFileName,
             )
         }
         return null
@@ -410,6 +414,7 @@ class TaskInfoDB(private val configDir: String) {
     }
 
     /** Returns whether the task info reached the disk; callers that delete files after it must check. */
+    @Synchronized
     fun saveHttpTask(task: HttpDownloadTaskInfo): Boolean =
         AtomicIO.writeTransacted("task-${task.id}.info", configDir, ownerOnly = true) { out ->
             TaggedFile.write(out) {
@@ -422,9 +427,11 @@ class TaskInfoDB(private val configDir: String) {
                 if (task.convertToSrt) bool(HTTP_CONVERT_TO_SRT, true)
                 task.sourceUrl?.let { string(HTTP_SOURCE_URL, it) }
                 task.sourceCookie?.let { string(HTTP_SOURCE_COOKIE, it) }
+                task.requestedFileName?.let { string(HTTP_REQUESTED_FILE_NAME, it) }
             }
         }.onFailure { Logger.error("XDM", "Error saving task info ${task.id}", it) }.isSuccess
 
+    @Synchronized
     fun saveHlsTask(task: HlsDownloadTaskInfo) {
         AtomicIO.writeTransacted("task-${task.id}.info", configDir, ownerOnly = true) { out ->
             TaggedFile.write(out) {
@@ -443,6 +450,7 @@ class TaskInfoDB(private val configDir: String) {
         }.onFailure { Logger.error("XDM", "Error saving task info ${task.id}", it) }
     }
 
+    @Synchronized
     fun saveDashTask(task: DashDownloadTaskInfo) {
         AtomicIO.writeTransacted("task-${task.id}.info", configDir, ownerOnly = true) { out ->
             TaggedFile.write(out) {
@@ -535,6 +543,7 @@ class TaskInfoDB(private val configDir: String) {
         )
     }
 
+    @Synchronized
     fun saveBatchTask(task: BatchDownloadTaskInfo) {
         AtomicIO.writeTransacted("task-${task.id}.info", configDir, ownerOnly = true) { out ->
             TaggedFile.write(out) {

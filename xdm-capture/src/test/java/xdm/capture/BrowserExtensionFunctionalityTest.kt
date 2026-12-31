@@ -286,12 +286,12 @@ class BrowserExtensionFunctionalityTest {
 
         assertTrue(chromeManifest.contains("\"content_scripts\""), "Chrome manifest must declare content_scripts")
         assertTrue(chromeManifest.contains("overlay.js"), "Chrome content_scripts must include overlay.js")
-        assertTrue(chromeManifest.contains("overlay.css"), "Chrome content_scripts must include overlay.css")
+        assertFalse(chromeManifest.contains("\"overlay.css\""), "Chrome content_scripts must not inject redundant light-DOM overlay.css (styles live in Shadow DOM)")
         assertTrue(chromeManifest.contains("\"all_frames\": true"), "Chrome content_scripts must support embedded iframe players")
 
         assertTrue(firefoxManifest.contains("\"content_scripts\""), "Firefox manifest must declare content_scripts")
         assertTrue(firefoxManifest.contains("app/overlay.js"), "Firefox content_scripts must include app/overlay.js")
-        assertTrue(firefoxManifest.contains("app/overlay.css"), "Firefox content_scripts must include app/overlay.css")
+        assertFalse(firefoxManifest.contains("\"app/overlay.css\""), "Firefox content_scripts must not inject redundant light-DOM overlay.css (styles live in Shadow DOM)")
         assertTrue(firefoxManifest.contains("\"all_frames\": true"), "Firefox content_scripts must support embedded iframe players")
     }
 

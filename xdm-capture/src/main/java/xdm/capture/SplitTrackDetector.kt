@@ -93,7 +93,14 @@ class SplitTrackDetector(private val env: Env) {
             asset.candidates[track.trackKey] = candidate
             if (worthProbing(asset, candidate)) probe = candidate else candidate.status = Status.SKIPPED
         }
-        probe?.let { c -> env.execute { runProbe(tabId, track.assetKey, c) } }
+        probe?.let { c ->
+            try {
+                env.execute { runProbe(tabId, track.assetKey, c) }
+            } catch (e: java.util.concurrent.RejectedExecutionException) {
+                Logger.info("XDM", "Split-track probe rejected (executor busy): ${c.url.url}")
+                synchronized(this) { c.status = Status.FAILED }
+            }
+        }
         return true
     }
 
@@ -176,7 +183,12 @@ class SplitTrackDetector(private val env: Env) {
             .filter { it.status == Status.SKIPPED && it.url.audio == failed.url.audio }
             .maxByOrNull { it.url.rank ?: 0 } ?: return
         next.status = Status.PENDING
-        env.execute { runProbe(next.msg.tabId ?: "-1", next.url.assetKey, next) }
+        try {
+            env.execute { runProbe(next.msg.tabId ?: "-1", next.url.assetKey, next) }
+        } catch (e: java.util.concurrent.RejectedExecutionException) {
+            Logger.info("XDM", "Split-track promotion rejected (executor busy): ${next.url.url}")
+            next.status = Status.FAILED
+        }
     }
 
     /** The capture to publish for [asset] now, or null if it has no pair yet or the pair is unchanged. */

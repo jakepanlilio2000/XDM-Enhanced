@@ -181,6 +181,7 @@ abstract class StreamingDownloaderTask(
         stopRequested.set(true)
         Thread {
             context.stopFlag.set(true)
+            throttle.disable()
             muxer.stop()
             executorService.shutdownNow()
             // Closing the client also cancels in-flight segment calls stuck in a read.
@@ -196,7 +197,6 @@ abstract class StreamingDownloaderTask(
             }
             awaitWorker()
             saveContext()
-            throttle.disable()
             context.downloadHost.onDownloadPaused(context.id, PauseEvent.PausedByUser)
         }.start()
     }
@@ -445,13 +445,9 @@ abstract class StreamingDownloaderTask(
 
     private fun isMp4(): Boolean {
         return context.chunks.any {
-            it.contentType?.let { t ->
-                if (t.contains("mp4")) return true
-            }
-            getFileExtFromUrl(it.url)?.let { e ->
-                return e.endsWith(".mp4") || e.endsWith(".m4s") || e.endsWith(".m4v") || e.endsWith(".fmp4")
-            }
-            return false
+            if (it.contentType?.contains("mp4") == true) return@any true
+            val e = getFileExtFromUrl(it.url) ?: return@any false
+            e.endsWith(".mp4") || e.endsWith(".m4s") || e.endsWith(".m4v") || e.endsWith(".fmp4")
         }
     }
 
@@ -744,6 +740,9 @@ abstract class StreamingDownloaderTask(
     }
 
     private fun onChunkProgress(pc: StreamingChunk, downloaded: Long) {
+        var snapshotToSend: DownloadStatusInfo.ProgressInfo? = null
+        var shouldSave = false
+        val totalNow: Long
         synchronized(this) {
             val update = progressTracker.update(
                 downloadedBytes = downloaded,
@@ -751,41 +750,43 @@ abstract class StreamingDownloaderTask(
                 chunks = context.chunks,
                 context.pieceCompletedCount.get()
             )
-            prgInfo.apply {
-                this.progress = progressTracker.progress
-                this.downloaded = progressTracker.streamDownloadedBytes
-                this.eta = progressTracker.eta
-                this.speed = progressTracker.downloadSpeed
-                this.segments = progressTracker.segmentData
-            }
-            context.downloaded.addAndGet(downloaded)
-            // Data came in: the download is not waiting on the server any more.
-            if (prgInfo.retryAt != 0L) {
-                prgInfo.retryAt = 0
-                context.downloadHost.onDownloadProgress(prgInfo)
-            }
-            if (update) {
-                context.downloadHost.onDownloadProgress(prgInfo)
+            totalNow = context.downloaded.addAndGet(downloaded)
+            val clearedWait = downloaded > 0 && prgInfo.retryAt != 0L
+            if (clearedWait) prgInfo.retryAt = 0
+            if (update || clearedWait) {
+                prgInfo.apply {
+                    this.progress = progressTracker.progress
+                    this.downloaded = progressTracker.streamDownloadedBytes
+                    this.eta = progressTracker.eta
+                    this.speed = progressTracker.downloadSpeed
+                    this.segments = progressTracker.segmentData
+                }
+                snapshotToSend = prgInfo.copy(segments = progressTracker.segmentData.toList())
             }
             val now = System.currentTimeMillis()
             if (now - lastUpdate > 5000) {
-                saveContext()
+                shouldSave = true
                 lastUpdate = now
             }
-            throttle.throttleIfNeeded(context.downloaded.get())
         }
+        snapshotToSend?.let { context.downloadHost.onDownloadProgress(it) }
+        if (shouldSave) saveContext()
+        if (!context.stopFlag.get()) throttle.throttleIfNeeded(totalNow)
     }
 
     private fun onChunkComplete(pc: StreamingChunk, latch: CountDownLatch) {
-        latch.countDown()
-        synchronized(this) {
-            if (context.stopFlag.get()) return
-            if (pc.status.get() == ChunkStatus.Finished) {
-                context.pieceCompletedCount.addAndGet(1)
-            } else if (pc.status.get() == ChunkStatus.Failed) {
-                lastFailure = pc.error.get()
+        try {
+            synchronized(this) {
+                if (context.stopFlag.get()) return
+                if (pc.status.get() == ChunkStatus.Finished) {
+                    context.pieceCompletedCount.addAndGet(1)
+                } else if (pc.status.get() == ChunkStatus.Failed) {
+                    lastFailure = pc.error.get()
+                }
+                saveContext()
             }
-            saveContext()
+        } finally {
+            latch.countDown()
         }
     }
 

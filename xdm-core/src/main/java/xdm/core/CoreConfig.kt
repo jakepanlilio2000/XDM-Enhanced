@@ -21,6 +21,9 @@ interface CoreConfig {
     /** Seconds a connection may go without receiving data before the read times out and is retried. */
     val readTimeoutSeconds: Int get() = DEFAULT_READ_TIMEOUT_SECONDS
 
+    /** Whether to apply the server's Last-Modified timestamp to finished files. */
+    val getServerTime: Boolean get() = false
+
     fun toProxy(): Proxy?
 
     companion object {

@@ -97,7 +97,8 @@ object Logger {
     }
 
     private val USER_INFO_REGEX = Regex("://([^:@\\s]+):([^@\\s]+)@")
-    private val AUTH_HEADER_REGEX = Regex("(?i)\\b(Authorization|Proxy-Authorization):\\s*(Bearer|Basic)\\s+[^\\s,\"]+")
+    private val AUTH_HEADER_REGEX = Regex("(?i)\\b(Authorization|Proxy-Authorization):[ \\t]*(Bearer|Basic|NTLM|Negotiate|Digest|Token)[ \\t]+[^\\r\\n]+")
+    private val AUTH_HEADER_FALLBACK_REGEX = Regex("(?i)\\b(Authorization|Proxy-Authorization):(?![ \\t]*(?:Bearer|Basic|NTLM|Negotiate|Digest|Token)[ \\t]+\\[REDACTED\\])[ \\t]*[^\\r\\n]+")
     private val COOKIE_HEADER_REGEX = Regex("(?i)\\bCookie:\\s*[^\\r\\n]+")
 
     fun sanitizeLog(msg: String): String {
@@ -107,6 +108,7 @@ object Logger {
         }
         if (s.contains("Authorization", ignoreCase = true)) {
             s = AUTH_HEADER_REGEX.replace(s, "$1: $2 [REDACTED]")
+            s = AUTH_HEADER_FALLBACK_REGEX.replace(s, "$1: [REDACTED]")
         }
         if (s.contains("Cookie:", ignoreCase = true)) {
             s = COOKIE_HEADER_REGEX.replace(s, "Cookie: [REDACTED]")
@@ -125,7 +127,11 @@ object Logger {
 
     private fun writeThrowable(t: Throwable?) {
         t ?: return
-        fileStream?.let { t.printStackTrace(it) }
+        fileStream?.let { stream ->
+            val sw = java.io.StringWriter()
+            t.printStackTrace(java.io.PrintWriter(sw))
+            stream.print(sanitizeLog(sw.toString()))
+        }
     }
 
     /**

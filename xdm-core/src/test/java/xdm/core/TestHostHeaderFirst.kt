@@ -92,4 +92,19 @@ class TestHostHeaderFirst {
         assertEquals("Host: 127.0.0.1:${first.port}", first.requests.single()[1], "first hop")
         assertEquals("Host: 127.0.0.1:${target.port}", target.requests.single()[1], "redirect hop")
     }
+
+    @Test
+    fun callersHost_isReplacedByTheUrlsOwn() {
+        val s = server(ok)
+        val headers = LinkedHashMap(browserHeaders).apply {
+            put("Host", listOf("stale.cdn.example"))
+        }
+        val client = HttpClientImpl(1).also { clients.add(it) }
+        val code = client.getResponse("http://127.0.0.1:${s.port}/asset.bin", headers, null, null)
+            .getOrThrow().use { it.statusCode }
+        assertEquals(200, code, "status")
+        val head = s.requests.single()
+        assertEquals("Host: 127.0.0.1:${s.port}", head[1], "URL host wins over caller Host")
+        assertEquals(1, head.count { it.startsWith("Host:", ignoreCase = true) }, "exactly one Host header")
+    }
 }

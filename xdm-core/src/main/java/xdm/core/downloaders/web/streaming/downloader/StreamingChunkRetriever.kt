@@ -51,25 +51,47 @@ class StreamingChunkRetriever(
         val retry = PartRetry(clock, maxRetries)
         // After a 416 to a resumed request: ask for the whole segment again.
         var fromStart = false
+        var asked = piece.url
         // Ready (or Failed, from an earlier run) until a thread takes it: the progress window lists the live ones.
         piece.status.updateAndGet { if (it == ChunkStatus.Finished) it else ChunkStatus.Downloading }
         try {
             while (!stopFlag.get()) {
                 if (piece.status.get() == ChunkStatus.Finished) return
-                val downloadedBefore = piece.downloaded.get()
+                val tempFile = File(fileNameCallback(piece))
+                var downloadedBefore = piece.downloaded.get()
+                val byteRange = piece.byteRange
+                if (byteRange != null) {
+                    val len = byteRange.second
+                    val onDisk = if (tempFile.isFile) tempFile.length() else 0L
+                    if (downloadedBefore >= len) {
+                        if (onDisk >= len) {
+                            piece.length.set(len)
+                            piece.status.set(ChunkStatus.Finished)
+                            piece.error.set(null)
+                            return
+                        }
+                        downloadedBefore = onDisk.coerceAtMost(len)
+                        piece.downloaded.set(downloadedBefore)
+                    } else if (downloadedBefore > onDisk) {
+                        downloadedBefore = onDisk
+                        piece.downloaded.set(downloadedBefore)
+                    }
+                }
                 // byteRange is (offset, length) per the HLS/DASH parsers; an HTTP Range needs the
                 // absolute inclusive end (offset + length - 1), not the raw length. Passing the
                 // length straight through requested "bytes=offset-length", corrupting every
                 // single-file byte-range segment. A null byteRange means "whole resource".
-                val (offset, absEnd) = piece.byteRange?.let { (off, len) -> off to (off + len - 1) }
+                val (offset, absEnd) = byteRange?.let { (off, len) -> off to (off + len - 1) }
                     ?: (0L to null)
-                val realRange = Range(offset + if (fromStart) 0 else downloadedBefore, absEnd)
+                val start = offset + if (fromStart) 0L else downloadedBefore
+                val realRange = if (byteRange == null && start == 0L) null else Range(start, absEnd)
+                asked = if (realRange == null) piece.url else "${piece.url} [bytes=${realRange.start}-${realRange.end ?: ""}]"
                 val decision: RetryDecision = try {
                     httpClient.getResponse(piece.url, headers, cookie, realRange).getOrThrow().use { response ->
                         if (stopFlag.get()) return
                         val code: Int = response.statusCode
                         if (code != 200 && code != 206) {
-                            if (code == 416 && piece.byteRange == null && downloadedBefore > 0 && !fromStart) {
+                            if (code == 416 && byteRange == null && downloadedBefore > 0 && !fromStart) {
                                 // The rest asked for doesn't exist: start the segment over.
                                 fromStart = true
                                 return@use RetryDecision.Wait(0)
@@ -77,12 +99,12 @@ class StreamingChunkRetriever(
                             val retryAfter = RetryPolicy.retryAfterMs(response.getHeader("Retry-After"))
                             val trouble = RetryPolicy.classify(
                                 code, response.getHeader("WWW-Authenticate"), retryAfter != null, notFoundIsRefusal = true
-                            ) ?: return fail(DownloadError.InvalidResponse, "answered $code")
-                            return@use retry.next(trouble, retryAfter).also { logRetry(it, code.toString()) }
+                            ) ?: return fail(DownloadError.InvalidResponse, "answered $code", asked)
+                            return@use retry.next(trouble, retryAfter).also { logRetry(it, code.toString(), asked) }
                         }
                         // A byte-range segment must come as that range: a 200 is the whole file it is cut from.
-                        if (piece.byteRange != null && code != 206) {
-                            return fail(DownloadError.ResumeNotSupported, "server ignored the byte range ($code)")
+                        if (byteRange != null && code != 206) {
+                            return fail(DownloadError.ResumeNotSupported, "server ignored the byte range ($code)", asked)
                         }
                         // The whole segment again (a 200 to a resumed request, or asked from the start):
                         // write it from byte 0, counting only the bytes beyond what was already counted.
@@ -91,8 +113,12 @@ class StreamingChunkRetriever(
                             // On a resumed segment the 206 reports what is left, not the whole segment.
                             piece.length.set(writeFrom + it)
                         }
+                        val expectedLen = if (byteRange != null) {
+                            byteRange.second
+                        } else {
+                            response.contentLength?.let { writeFrom + it } ?: 0L
+                        }
                         response.contentType?.let { piece.contentType = it }
-                        val tempFile = File(fileNameCallback(piece))
                         RandomAccessFile(tempFile, "rw").use { raf ->
                             this.piece.fileHandle.set(raf)
                             this.fileHandle.set(raf)
@@ -103,6 +129,9 @@ class StreamingChunkRetriever(
                                 while (!stopFlag.get()) {
                                     val x: Int = res.read(buffer)
                                     if (x == -1) {
+                                        if (expectedLen > 0 && pos < expectedLen) {
+                                            throw IOException("Premature EOF: got $pos of $expectedLen bytes")
+                                        }
                                         piece.status.set(ChunkStatus.Finished)
                                         piece.error.set(null)
                                         return
@@ -111,7 +140,7 @@ class StreamingChunkRetriever(
                                         raf.write(buffer, 0, x)
                                     } catch (io: IOException) {
                                         Logger.error("XDM", "Unable to write to file", io)
-                                        return fail(DownloadError.DiskSpaceError, "write failed")
+                                        return fail(DownloadError.DiskSpaceError, "write failed", asked)
                                     }
                                     pos += x
                                     retry.onData()
@@ -128,12 +157,12 @@ class StreamingChunkRetriever(
                     }
                 } catch (ex: IOException) {
                     if (stopFlag.get()) return
-                    if (isTlsVerificationError(ex)) return fail(DownloadError.TlsError, "TLS verification failed")
+                    if (isTlsVerificationError(ex)) return fail(DownloadError.TlsError, "TLS verification failed", asked)
                     if (piece.downloaded.get() > downloadedBefore) retry.onData()
-                    retry.next(Trouble.Network).also { logRetry(it, ex.message ?: ex.javaClass.simpleName) }
+                    retry.next(Trouble.Network).also { logRetry(it, ex.message ?: ex.javaClass.simpleName, asked) }
                 }
                 when (decision) {
-                    is RetryDecision.GiveUp -> return fail(decision.error, "gave up")
+                    is RetryDecision.GiveUp -> return fail(decision.error, "gave up", asked)
                     is RetryDecision.Wait -> if (decision.ms > 0) {
                         waitCallback(piece, System.currentTimeMillis() + decision.ms)
                         try {
@@ -157,15 +186,15 @@ class StreamingChunkRetriever(
         }
     }
 
-    private fun fail(error: DownloadError, why: String) {
-        Logger.error("XDM", "Segment ${piece.sequence} failed: $why, $error")
+    private fun fail(error: DownloadError, why: String, asked: String) {
+        Logger.error("XDM", "${piece.tag} ${piece.sequence} ($asked) failed: $why, $error")
         piece.status.set(ChunkStatus.Failed)
         piece.error.set(error)
     }
 
-    private fun logRetry(decision: RetryDecision, what: String) {
+    private fun logRetry(decision: RetryDecision, what: String, asked: String) {
         if (decision is RetryDecision.Wait) {
-            Logger.info("XDM", "Segment ${piece.sequence}: $what, again in ${decision.ms} ms")
+            Logger.info("XDM", "${piece.tag} ${piece.sequence} ($asked): $what, again in ${decision.ms} ms")
         }
     }
 

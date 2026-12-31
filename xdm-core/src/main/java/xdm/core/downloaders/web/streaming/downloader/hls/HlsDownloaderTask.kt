@@ -306,7 +306,7 @@ class HlsDownloaderTask : StreamingDownloaderTask {
                 }
             }
         }
-        counter.await()
+        if (!awaitUnlessStopped(counter)) return
         if (error.get()) {
             throw IOException("Unable to get keys")
         }

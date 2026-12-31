@@ -46,14 +46,20 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         }
 
         private fun inflate(data: ByteArray): ByteArray {
+            val maxInflateBytes = 32 * 1024 * 1024
             val inflater = java.util.zip.Inflater()
             try {
                 inflater.setInput(data)
-                val out = java.io.ByteArrayOutputStream(data.size * 2)
+                val out = java.io.ByteArrayOutputStream(minOf(data.size * 2, 1024 * 1024))
                 val buf = ByteArray(64 * 1024)
+                var total = 0
                 while (!inflater.finished()) {
                     val n = inflater.inflate(buf)
                     if (n == 0 && (inflater.needsInput() || inflater.needsDictionary())) break
+                    total += n
+                    if (total > maxInflateBytes) {
+                        throw java.io.IOException("Matroska ContentEncoding inflate exceeded $maxInflateBytes bytes")
+                    }
                     out.write(buf, 0, n)
                 }
                 return out.toByteArray()
@@ -118,6 +124,7 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         while (reader.position() < end) {
             val id = reader.readId(); if (id < 0) break
             val size = reader.readSize(); val ds = reader.position(); val de = ds + size
+            if (size < 0 || ds + size > end) break
             if (id == Ebml.TIMECODE_SCALE) timecodeScaleNs = reader.readUInt(size.toInt())
             reader.seek(de)
         }
@@ -130,6 +137,7 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         while (reader.position() < end) {
             val id = reader.readId(); if (id < 0) break
             val size = reader.readSize(); val ds = reader.position(); val de = ds + size
+            if (size < 0 || ds + size > end) break
             if (id == Ebml.TRACK_ENTRY && de <= end) parseTrackEntry(ds, de)
             reader.seek(de)
         }
@@ -151,6 +159,7 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         while (reader.position() < end) {
             val id = reader.readId(); if (id < 0) break
             val size = reader.readSize(); val ds = reader.position(); val de = ds + size
+            if (size < 0 || ds + size > end) break
             when (id) {
                 Ebml.TRACK_NUMBER -> number = reader.readUInt(size.toInt())
                 Ebml.TRACK_TYPE -> type = reader.readUInt(size.toInt())
@@ -224,19 +233,22 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         while (reader.position() < end) {
             val id = reader.readId(); if (id < 0) break
             val size = reader.readSize(); val ds = reader.position(); val de = ds + size
+            if (size < 0 || ds + size > end) break
             if (id == Ebml.CONTENT_ENCODING) {
                 // Defaults from the spec: order 0, scope 1 (frames), type 0 (compression), algo 0 (zlib).
                 var order = 0L; var scope = 1L; var type = 0L; var algo = 0L; var settings: ByteArray? = null
                 while (reader.position() < de) {
                     val cid = reader.readId(); if (cid < 0) break
                     val csize = reader.readSize(); val cds = reader.position(); val cde = cds + csize
+                    if (csize < 0 || cds + csize > de) break
                     when (cid) {
                         Ebml.CONTENT_ENCODING_ORDER -> order = reader.readUInt(csize.toInt())
                         Ebml.CONTENT_ENCODING_SCOPE -> scope = reader.readUInt(csize.toInt())
                         Ebml.CONTENT_ENCODING_TYPE -> type = reader.readUInt(csize.toInt())
                         Ebml.CONTENT_COMPRESSION -> while (reader.position() < cde) {
                             val pid = reader.readId(); if (pid < 0) break
-                            val psize = reader.readSize(); val pde = reader.position() + psize
+                            val psize = reader.readSize(); val pds = reader.position(); val pde = pds + psize
+                            if (psize < 0 || pds + psize > cde) break
                             when (pid) {
                                 Ebml.CONTENT_COMP_ALGO -> algo = reader.readUInt(psize.toInt())
                                 Ebml.CONTENT_COMP_SETTINGS -> settings = reader.readBytes(psize.toInt())
@@ -260,6 +272,7 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         while (reader.position() < end) {
             val id = reader.readId(); if (id < 0) break
             val size = reader.readSize(); val ds = reader.position(); val de = ds + size
+            if (size < 0 || ds + size > end) break
             when (id) {
                 Ebml.PIXEL_WIDTH -> w = reader.readUInt(size.toInt()).toInt()
                 Ebml.PIXEL_HEIGHT -> h = reader.readUInt(size.toInt()).toInt()
@@ -281,6 +294,7 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         while (reader.position() < end) {
             val id = reader.readId(); if (id < 0) break
             val size = reader.readSize(); val de = reader.position() + size
+            if (size < 0 || reader.position() + size > end) break
             when (id) {
                 Ebml.PROJECTION_TYPE -> type = reader.readUInt(size.toInt())
                 Ebml.PROJECTION_POSE_YAW -> yaw = reader.readFloat(size.toInt())
@@ -303,6 +317,7 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         while (reader.position() < end) {
             val id = reader.readId(); if (id < 0) break
             val size = reader.readSize(); val de = reader.position() + size
+            if (size < 0 || reader.position() + size > end) break
             when (id) {
                 Ebml.SAMPLING_FREQUENCY -> sr = reader.readFloat(size.toInt())
                 Ebml.CHANNELS -> ch = reader.readUInt(size.toInt()).toInt()
@@ -350,6 +365,7 @@ class MatroskaDemuxer(private val sink: SampleSink) {
         while (reader.position() < end) {
             val id = reader.readId(); if (id < 0) break
             val size = reader.readSize(); val ds = reader.position(); val de = ds + size
+            if (size < 0 || ds + size > end) break
             when (id) {
                 Ebml.BLOCK -> { blockStart = ds; blockEnd = de }
                 Ebml.REFERENCE_BLOCK -> hasReference = true

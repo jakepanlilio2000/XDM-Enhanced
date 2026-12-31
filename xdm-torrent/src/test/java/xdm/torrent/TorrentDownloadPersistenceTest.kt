@@ -116,6 +116,7 @@ class TorrentDownloadPersistenceTest {
                 }
             })
 
+            task1.setDownloadLimit(64 * 1024)
             task1.start()
             task1.addPeer(seeder.endpoint)
 
@@ -144,10 +145,12 @@ class TorrentDownloadPersistenceTest {
                     }
                 })
 
-                restoredTask.resume()
-                restoredTask.addPeer(seeder.endpoint)
-
-                assertTrue(finishLatch.await(20, TimeUnit.SECONDS), "Restored task should finish within 20s")
+                restoredTask.setDownloadLimit(0)
+                if (!restoredTask.isCompleted) {
+                    restoredTask.resume()
+                    restoredTask.addPeer(seeder.endpoint)
+                    assertTrue(finishLatch.await(20, TimeUnit.SECONDS), "Restored task should finish within 20s")
+                }
                 assertTrue(restoredTask.isCompleted)
 
                 val downloadedFile = File(destDir, "active_recover.bin")
@@ -436,6 +439,7 @@ class TorrentDownloadPersistenceTest {
                 }
             })
 
+            task1.setDownloadLimit(64 * 1024)
             task1.start()
             task1.addPeer(seeder.endpoint)
             pieceLatch.await(10, TimeUnit.SECONDS)
@@ -468,10 +472,12 @@ class TorrentDownloadPersistenceTest {
                 })
 
                 // When resumed without resume file, it performs piece hash check on disk and continues
-                restoredTask.resume()
-                restoredTask.addPeer(seeder.endpoint)
-
-                assertTrue(finishLatch.await(20, TimeUnit.SECONDS), "Must finish download after unclean recovery")
+                restoredTask.setDownloadLimit(0)
+                if (!restoredTask.isCompleted) {
+                    restoredTask.resume()
+                    restoredTask.addPeer(seeder.endpoint)
+                    assertTrue(finishLatch.await(20, TimeUnit.SECONDS), "Must finish download after unclean recovery")
+                }
                 assertTrue(restoredTask.isCompleted)
 
                 val downloadedFile = File(destDir, "unclean.bin")

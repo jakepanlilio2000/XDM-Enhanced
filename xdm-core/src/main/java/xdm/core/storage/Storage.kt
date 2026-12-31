@@ -116,6 +116,9 @@ interface StorageFolder {
     /** Makes renames in this folder durable, where the platform needs it. Best effort; never throws. */
     fun sync() {}
 
+    /** Sets the last-modified timestamp of [name] in epoch milliseconds. Best effort; never throws. */
+    fun setLastModified(name: String, millis: Long): Boolean = false
+
     /** The file [name] in this folder. */
     fun file(name: String): StorageFile = StorageFile(this, name)
 }
