@@ -4,7 +4,160 @@ Detailed changelog and binary checksum records for all published releases of **X
 
 ---
 
-## [1.2.0] — 2026-11-24 (Latest Stable Release)
+## [1.3.0] — 2026-12-31 (Latest Stable Release)
+
+Stability, performance, extension, and toolchain release featuring **JDK `25.0.5.1`**, upgraded dependencies (`kotlin 2.5.0`, `kotlinx-serialization 1.13.0`, `junit 5.14.5`, `flatlaf 3.8.1`, `conscrypt 2.10.0`, `libtorrent4j 2.1.0-39`), refreshed AppCDS archives, browser extension fixes, and hardened packaging and CI pipelines.
+
+### Highlights &amp; Key Improvements
+
+- **Core Engine, Streaming &amp; BitTorrent Hardening:** Improved HTTP redirect/credential handling, `Host` header stripping, byte-range resumption, multi-chunk `SpeedLimiter` pacing, queue reordering controls, persistent schedule defaults, owner-restricted SHA-256-verified `libtorrent4j` extraction, hybrid/v2 info-hash matching, and deduplicated completion notifications.
+- **Desktop UI, Skins, Plugins &amp; Performance:** Exported all 12 `xdm.plugin.api.*` packages in `packaging/module/module-info.java`, fixed `PluginDownloadBridge` stale-callback races, cached OS theme probes in `ThemeManager` (~3.4 ms/swap locally), offloaded EDT snapshots (`latestSnapshot()`), fixed Linux non-writable root folder fallback, and bumped `checksum-verifier` and `ytdlp-downloader` sample plugins to `1.1.0`.
+- **Browser Extensions (Chromium MV3 `3.5.5` &amp; Firefox MV2 `1.1.5`):** Fixed Firefox duplicate globals and Promise-only `browser.*` APIs, XSS escaping, batched `MutationObserver` updates in `overlay.js`, `connector.js` state transitions, and `requestFileExts` sync support.
+
+### Published Assets &amp; Checksums (`v1.3.0`)
+
+Verify all release binaries against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/SHA256SUMS.txt) on the [`v1.3.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0):
+
+> Note: `xdm-app-1.3.0-arm64.dmg` was omitted from the initial `v1.3.0` release due to a temporary GitHub-hosted `macos-15` runner capacity timeout.
+
+<table class="checksum-table">
+  <thead>
+    <tr>
+      <th style="width: 45%;">Asset Filename</th>
+      <th>SHA-256 Checksum</th>
+    </tr>
+  </thead>
+  <tbody>
+    <tr>
+      <td><strong>XDM-Enhanced-Setup-v1.3.0-win-x64.exe</strong></td>
+      <td><code>1380cb1dfc3f80e32a3cb49350b5590ab2736147d02336a2663561300f526e75</code></td>
+    </tr>
+    <tr>
+      <td><strong>XDM-Enhanced-v1.3.0-windows-x64.zip</strong></td>
+      <td><code>6222a9e1e64979796c3d38ca92d794d6f60ec480f94bc4bc6a1b45d6b789a996</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-1.3.0-x64.msi</strong></td>
+      <td><code>250f680de66d4d1747f4e37770a66d1bc9d0bbe5719c61fb525d55ea8523cd28</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdmsetup-1.3.0.msi</strong></td>
+      <td><code>250f680de66d4d1747f4e37770a66d1bc9d0bbe5719c61fb525d55ea8523cd28</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-1.3.0-arm64.msi</strong></td>
+      <td><code>cea30e24454eb2838765322442c638d34f1d5ab595980b3af54aa142dff2e6f2</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-x64.dmg</strong></td>
+      <td><code>32fbc182e3d876bfb4b84d2b5e1269e343deaf565d7565dcd9f2590cc0cd5477</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app_1.3.0_amd64.deb</strong></td>
+      <td><code>05badf90e6a62a2892ffe0eb713dbf8cf6ca5ac67e7b80be35d8957d3e78add1</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app_1.3.0_arm64.deb</strong></td>
+      <td><code>e85a5cb491ba1a273adf628fd3e825dd610f60cec322125f6e2cf5f41437e589</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-1.x86_64.rpm</strong></td>
+      <td><code>d607a6e83f1b631885b8e51c1a85dc6d36524e5e9c46c4877669a84303b69ea4</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-1.aarch64.rpm</strong></td>
+      <td><code>6c28f6485aa3ef9d89de1d39d0f0c56fb1b9d90dac257b3d49d9e6cf4c1243af</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-1-x86_64.pkg.tar.zst</strong></td>
+      <td><code>c1f6a97dbb013a20eb237232656769f1c161b480cf389453c03c07f7172ee09d</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-1-aarch64.pkg.tar.zst</strong></td>
+      <td><code>4266cda13f9c8ce508d47097a686ce06ad15a106d0c17f907e5f3b98aa528bc8</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-linux-x64.tar.gz</strong></td>
+      <td><code>0ddd864278cd4b1bf13da73d746ff211ebee42f66b82867a4f371c02a3e37401</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0-linux-arm64.tar.gz</strong></td>
+      <td><code>69b3a9f91bb45e14310939e1c13406bde9e4a333c3c35c152f799153c6d456fb</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-app-1.3.0.jar</strong></td>
+      <td><code>399332988050e5fdb1871fa71c762dcf9a7296e6297664b7298b7e5b32c15d43</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdm-plugin-api-1.3.0.jar</strong></td>
+      <td><code>5bdfb117ae7c233de7aec11df400e0bca4349ca8b91f113c3709472bfce6826a</code></td>
+    </tr>
+    <tr>
+      <td><strong>XDM-Enhanced-Extension-Chromium-v1.3.0.zip</strong></td>
+      <td><code>6e31dbc427eb89afaa29b8a2083b3293ccae96d274e30afcc9e1d405072b4960</code></td>
+    </tr>
+    <tr>
+      <td><strong>XDM-Enhanced-Extension-Firefox-v1.3.0.xpi</strong></td>
+      <td><code>67a089b34cec57d27724b37aa0ee3b5ca4f849c61cb6607383e1bee5859e228e</code></td>
+    </tr>
+    <tr>
+      <td><strong>XDM-Enhanced-Extension-Firefox-v1.3.0.zip</strong></td>
+      <td><code>67a089b34cec57d27724b37aa0ee3b5ca4f849c61cb6607383e1bee5859e228e</code></td>
+    </tr>
+    <tr>
+      <td><strong>retro-hifi.xdmskin</strong></td>
+      <td><code>8db5f5a4c4968abd2d8bc021d93b6665f8408e11d8e6097ee60de74f80092a33</code></td>
+    </tr>
+    <tr>
+      <td><strong>anime-sakura.xdmskin</strong></td>
+      <td><code>262b909a917c624d6a66b97e4e37e8f7bc4e7ff5eafb9421ac309b0621f4a8df</code></td>
+    </tr>
+    <tr>
+      <td><strong>steampunk-brass.xdmskin</strong></td>
+      <td><code>807a3d116f8880faae8fc025097ae7f6ae1153975460e8ecdbca9d30a85b87c7</code></td>
+    </tr>
+    <tr>
+      <td><strong>modern-aurora.xdmskin</strong></td>
+      <td><code>ed41d8a69f247ce6c801185254091becc0b385de40ddd9849025e893bbac3155</code></td>
+    </tr>
+    <tr>
+      <td><strong>synthwave-outrun.xdmskin</strong></td>
+      <td><code>d0cf3e53e2b9adc7bc4b112a53013e499200185799fdbd3047a6d8f13532eeac</code></td>
+    </tr>
+    <tr>
+      <td><strong>cyber-neon.xdmskin</strong></td>
+      <td><code>ebbbea188f217c1a916ac5a1998c6817404e3485a801f57f159e90bf962382b5</code></td>
+    </tr>
+    <tr>
+      <td><strong>ytdlp-downloader.xdmplugin</strong></td>
+      <td><code>feaafa5d8e8ad2551ddf629ca7880ef06c282f992ead0f93e796f142150d6619</code></td>
+    </tr>
+    <tr>
+      <td><strong>proxy-provider.xdmplugin</strong></td>
+      <td><code>603b0188f2dadf8a41cab2f5e5ab3251ab97688059ec4bee83688a7adc89d5c2</code></td>
+    </tr>
+    <tr>
+      <td><strong>vpn-status.xdmplugin</strong></td>
+      <td><code>e4490047d8b240beeb3267f3c03abe91ca46ef1a9ee5161996d3c4fe6765ba16</code></td>
+    </tr>
+    <tr>
+      <td><strong>ui-notification.xdmplugin</strong></td>
+      <td><code>97194e499c8e6ed35f2ea4eded0f543aee6015854d0b8be2995d6200462df76f</code></td>
+    </tr>
+    <tr>
+      <td><strong>v2-sample-plugin.xdmplugin</strong></td>
+      <td><code>8172b4f22c046890a67014b6b9efdf38e18c3b8d179a07039bf2fc76ef7f37ef</code></td>
+    </tr>
+    <tr>
+      <td><strong>checksum-verifier.xdmplugin</strong></td>
+      <td><code>8e13741bb0598b3d89a8457355ea64f5991016950b351ae9e3aaa4af58a45318</code></td>
+    </tr>
+  </tbody>
+</table>
+
+---
+
+## [1.2.0] — 2026-11-24 (Previous Stable Release)
 
 Feature release introducing **Skin Schema v3** custom window chrome and widget styling, **5 new sample `.xdmskin` theme packages**, and **1:1 Original XDM (`subhra74/xdm`)** UI parity while keeping full **Modular Plugin SDK v2** compatibility.
 

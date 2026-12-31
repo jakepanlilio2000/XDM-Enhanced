@@ -9,12 +9,12 @@ Understand the release channel hierarchy, update mechanisms, and cryptographic i
 XDM Enhanced distributes builds through two release channels:
 
 ### Stable Channel (Recommended)
-- **Current Version:** `v1.2.0` (Published: November 24, 2026).
+- **Current Version:** `v1.3.0` (Published: December 31, 2026).
 - **Target Audience:** General users and production environments.
 - **Characteristics:** Introduces Skin Schema v3 custom window chrome and widgets, 5 new sample `.xdmskin` packages (`retro-hifi`, `anime-sakura`, `steampunk-brass`, `modern-aurora`, `synthwave-outrun`), and 1:1 `subhra74/xdm` Original XDM UI parity alongside graduated Modular Plugin SDK v2 (`API 1.1.0` / Spec `2.0.0`), multi-platform packaging, HLS/DASH muxing fixes, and early `preferIPv4Stack`.
 
 ### Pre-release Channel (Beta / Preview)
-- **Status:** `v1.2.0` is active on the Stable Channel. When upcoming releases enter preview, beta builds are published here.
+- **Status:** `v1.3.0` is active on the Stable Channel. When upcoming releases enter preview, beta builds are published here.
 - **Archive:** Historical stable and beta releases (`v1.1.0`, `v1.1.0-beta.1`, `v1.0.2`, `v1.0.0-rc.1`, and `v1.0.0-beta.1` through `v1.0.0-beta.6`) remain archived on GitHub Releases.
 
 ---
@@ -23,7 +23,47 @@ XDM Enhanced distributes builds through two release channels:
 
 Every official release includes a CI-generated `SHA256SUMS.txt` manifest. Verifying checksums ensures that your download was not tampered with, intercepted, or corrupted during transit.
 
-### Verified Hashes for `v1.2.0` (Current Stable)
+### Verified Hashes for `v1.3.0` (Current Stable)
+
+Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/SHA256SUMS.txt) attached to the [`v1.3.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0):
+
+> Note: `xdm-app-1.3.0-arm64.dmg` was omitted from the initial `v1.3.0` release due to a temporary GitHub-hosted `macos-15` runner capacity timeout.
+
+| Package Filename | Target System / Type | SHA-256 Hash |
+|:---|:---|:---|
+| `XDM-Enhanced-Setup-v1.3.0-win-x64.exe` | Windows x64 NSIS Setup | `1380cb1dfc3f80e32a3cb49350b5590ab2736147d02336a2663561300f526e75` |
+| `XDM-Enhanced-v1.3.0-windows-x64.zip` | Windows x64 Portable | `6222a9e1e64979796c3d38ca92d794d6f60ec480f94bc4bc6a1b45d6b789a996` |
+| `xdm-1.3.0-x64.msi` | Windows x64 MSI | `250f680de66d4d1747f4e37770a66d1bc9d0bbe5719c61fb525d55ea8523cd28` |
+| `xdmsetup-1.3.0.msi` | Windows x64 Legacy Update MSI | `250f680de66d4d1747f4e37770a66d1bc9d0bbe5719c61fb525d55ea8523cd28` |
+| `xdm-1.3.0-arm64.msi` | Windows ARM64 MSI | `cea30e24454eb2838765322442c638d34f1d5ab595980b3af54aa142dff2e6f2` |
+| `xdm-app-1.3.0-x64.dmg` | macOS Intel DMG | `32fbc182e3d876bfb4b84d2b5e1269e343deaf565d7565dcd9f2590cc0cd5477` |
+| `xdm-app_1.3.0_amd64.deb` | Debian / Ubuntu Linux x64 | `05badf90e6a62a2892ffe0eb713dbf8cf6ca5ac67e7b80be35d8957d3e78add1` |
+| `xdm-app_1.3.0_arm64.deb` | Debian / Ubuntu Linux ARM64 | `e85a5cb491ba1a273adf628fd3e825dd610f60cec322125f6e2cf5f41437e589` |
+| `xdm-app-1.3.0-1.x86_64.rpm` | Fedora / RHEL Linux x64 | `d607a6e83f1b631885b8e51c1a85dc6d36524e5e9c46c4877669a84303b69ea4` |
+| `xdm-app-1.3.0-1.aarch64.rpm` | Fedora / RHEL Linux ARM64 | `6c28f6485aa3ef9d89de1d39d0f0c56fb1b9d90dac257b3d49d9e6cf4c1243af` |
+| `xdm-app-1.3.0-1-x86_64.pkg.tar.zst` | Arch Linux / Manjaro x64 | `c1f6a97dbb013a20eb237232656769f1c161b480cf389453c03c07f7172ee09d` |
+| `xdm-app-1.3.0-1-aarch64.pkg.tar.zst` | Arch Linux / Manjaro ARM64 | `4266cda13f9c8ce508d47097a686ce06ad15a106d0c17f907e5f3b98aa528bc8` |
+| `xdm-app-1.3.0-linux-x64.tar.gz` | Linux x64 Portable | `0ddd864278cd4b1bf13da73d746ff211ebee42f66b82867a4f371c02a3e37401` |
+| `xdm-app-1.3.0-linux-arm64.tar.gz` | Linux ARM64 Portable | `69b3a9f91bb45e14310939e1c13406bde9e4a333c3c35c152f799153c6d456fb` |
+| `xdm-app-1.3.0.jar` | Universal Java 25 Application | `399332988050e5fdb1871fa71c762dcf9a7296e6297664b7298b7e5b32c15d43` |
+| `xdm-plugin-api-1.3.0.jar` | Public Plugin API JAR | `5bdfb117ae7c233de7aec11df400e0bca4349ca8b91f113c3709472bfce6826a` |
+| `XDM-Enhanced-Extension-Chromium-v1.3.0.zip` | Chromium Extension (MV3) | `6e31dbc427eb89afaa29b8a2083b3293ccae96d274e30afcc9e1d405072b4960` |
+| `XDM-Enhanced-Extension-Firefox-v1.3.0.xpi` | Firefox Add-on (MV2) | `67a089b34cec57d27724b37aa0ee3b5ca4f849c61cb6607383e1bee5859e228e` |
+| `XDM-Enhanced-Extension-Firefox-v1.3.0.zip` | Firefox Extension Zip (MV2) | `67a089b34cec57d27724b37aa0ee3b5ca4f849c61cb6607383e1bee5859e228e` |
+| `retro-hifi.xdmskin` | Schema v3 Retro Console Skin | `8db5f5a4c4968abd2d8bc021d93b6665f8408e11d8e6097ee60de74f80092a33` |
+| `anime-sakura.xdmskin` | Schema v3 Anime Pastel Skin | `262b909a917c624d6a66b97e4e37e8f7bc4e7ff5eafb9421ac309b0621f4a8df` |
+| `steampunk-brass.xdmskin` | Schema v3 Clockwork Brass Skin | `807a3d116f8880faae8fc025097ae7f6ae1153975460e8ecdbca9d30a85b87c7` |
+| `modern-aurora.xdmskin` | Schema v3 Modern Glass Skin | `ed41d8a69f247ce6c801185254091becc0b385de40ddd9849025e893bbac3155` |
+| `synthwave-outrun.xdmskin` | Schema v3 80s Outrun Skin | `d0cf3e53e2b9adc7bc4b112a53013e499200185799fdbd3047a6d8f13532eeac` |
+| `cyber-neon.xdmskin` | Schema v2 Cyber Reference Skin | `ebbbea188f217c1a916ac5a1998c6817404e3485a801f57f159e90bf962382b5` |
+| `ytdlp-downloader.xdmplugin` | Media Engine Plugin | `feaafa5d8e8ad2551ddf629ca7880ef06c282f992ead0f93e796f142150d6619` |
+| `proxy-provider.xdmplugin` | Network Proxy Plugin | `603b0188f2dadf8a41cab2f5e5ab3251ab97688059ec4bee83688a7adc89d5c2` |
+| `vpn-status.xdmplugin` | VPN Telemetry Plugin | `e4490047d8b240beeb3267f3c03abe91ca46ef1a9ee5161996d3c4fe6765ba16` |
+| `ui-notification.xdmplugin` | UI & Toast Alerts Plugin | `97194e499c8e6ed35f2ea4eded0f543aee6015854d0b8be2995d6200462df76f` |
+| `v2-sample-plugin.xdmplugin` | Reference SDK v2 Plugin | `8172b4f22c046890a67014b6b9efdf38e18c3b8d179a07039bf2fc76ef7f37ef` |
+| `checksum-verifier.xdmplugin` | Checksum Plugin | `8e13741bb0598b3d89a8457355ea64f5991016950b351ae9e3aaa4af58a45318` |
+
+### Verified Hashes for `v1.2.0` (Previous Stable)
 
 Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/SHA256SUMS.txt) attached to the [`v1.2.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.2.0):
 
