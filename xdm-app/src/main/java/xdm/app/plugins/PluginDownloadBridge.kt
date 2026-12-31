@@ -146,7 +146,7 @@ object PluginDownloadBridge {
 
         task.addProgressListener(object : DownloadProgressListener {
             override fun onProgress(event: DownloadProgressEvent) {
-                handleProgress(id, record, event, finalFolder)
+                handleProgress(id, task, record, event, finalFolder)
             }
         })
 
@@ -173,13 +173,14 @@ object PluginDownloadBridge {
 
     private fun handleProgress(
         id: Long,
+        sourceTask: PluginDownloadTask,
         record: DbRecord,
         event: DownloadProgressEvent,
         folder: String
     ) {
         synchronized(record) {
-            if (deletedTasks.contains(id) || completedTasks.contains(id)) {
-                // Task is deleted or terminal FINISHED; ignore late progress, failure or duplicate finished events
+            if (deletedTasks.contains(id) || completedTasks.contains(id) || activeTasks[id] !== sourceTask) {
+                // Task is deleted, terminal FINISHED, or replaced by a newer instance; ignore stale callbacks
                 return
             }
 
@@ -289,8 +290,10 @@ object PluginDownloadBridge {
             }
         }
         AppContext.db.getById(id)?.let { rec ->
-            rec.status = RecordStatus.PAUSED
-            AppContext.db.update(rec)
+            synchronized(rec) {
+                rec.status = RecordStatus.PAUSED
+                AppContext.db.update(rec)
+            }
             EngineContext.ui.downloadUpdated(id)
             EngineContext.ui.downloadPaused(id)
         }
@@ -333,9 +336,13 @@ object PluginDownloadBridge {
                             activeAdapters[id] = adapter
                             val record = AppContext.db.getById(id)
                             if (record != null) {
+                                synchronized(record) {
+                                    record.status = RecordStatus.DOWNLOADING
+                                    AppContext.db.update(record)
+                                }
                                 newTask.addProgressListener(object : DownloadProgressListener {
                                     override fun onProgress(event: DownloadProgressEvent) {
-                                        handleProgress(id, record, event, meta.targetFolder)
+                                        handleProgress(id, newTask, record, event, meta.targetFolder)
                                     }
                                 })
                             }
@@ -352,9 +359,17 @@ object PluginDownloadBridge {
         }
         if (started) {
             AppContext.db.getById(id)?.let { rec ->
-                rec.status = RecordStatus.DOWNLOADING
-                AppContext.db.update(rec)
-                EngineContext.ui.downloadUpdated(id)
+                var updated = false
+                synchronized(rec) {
+                    if (!completedTasks.contains(id) && !failedTasks.contains(id) && activeTasks[id] != null) {
+                        rec.status = RecordStatus.DOWNLOADING
+                        AppContext.db.update(rec)
+                        updated = true
+                    }
+                }
+                if (updated) {
+                    EngineContext.ui.downloadUpdated(id)
+                }
             }
         }
     }
