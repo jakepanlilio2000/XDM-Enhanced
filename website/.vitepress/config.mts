@@ -25,7 +25,7 @@ export default defineConfig({
     ['meta', { property: 'og:type', content: 'website' }],
     ['meta', { property: 'og:title', content: 'XDM Enhanced — High-Speed Modular Download Manager' }],
     ['meta', { property: 'og:description', content: 'An independent open-source download accelerator with BitTorrent 2.0, dynamic FlatLaf skins, decoupled Java plugins, and companion browser extensions.' }],
-    ['meta', { property: 'og:image', content: '/XDM-Enhanced/assets/site/branding/app-icon-template.svg' }],
+    ['meta', { property: 'og:image', content: 'https://jakepanlilio2000.github.io/XDM-Enhanced/assets/site/screenshots/real/main-window-dark.png' }],
     ['meta', { name: 'twitter:card', content: 'summary_large_image' }]
   ],
 
@@ -50,7 +50,7 @@ export default defineConfig({
           { text: 'BitTorrent & Magnets', link: '/docs/torrent-guide' },
           { text: 'Post-Download Rules', link: '/docs/automation' },
           { text: 'Troubleshooting & FAQ', link: '/troubleshooting' },
-          { text: 'Community Wiki (Staged)', link: 'https://github.com/jakepanlilio2000/XDM-Enhanced/wiki' }
+          { text: 'Community Wiki', link: 'https://github.com/jakepanlilio2000/XDM-Enhanced/wiki' }
         ]
       },
       {
@@ -149,7 +149,7 @@ export default defineConfig({
     ],
 
     footer: {
-      message: 'Released under the GNU GPL v3.0 / Apache-2.0 Licenses. Independently maintained fork of Xtreme Download Manager by subhra74.',
+      message: 'Released under the GNU GPL v3.0 (GPL-3.0-or-later) License. Independently maintained fork of Xtreme Download Manager by subhra74.',
       copyright: 'Copyright © 2026 XDM Enhanced Contributors'
     },
 

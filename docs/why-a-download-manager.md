@@ -125,4 +125,4 @@ The internet has changed enormously since the days of dial-up, but some things s
 Download managers were born to work around slow, unreliable internet. Today they work around the *hidden* limits of
 fast internet — and they keep your downloads organised while they do it.
 
-That is what XDM is for. Give it a try: [download XDM](https://xtremedownloadmanager.com/#downloads).
+That is what XDM Enhanced is for. Give it a try: [download XDM Enhanced](https://jakepanlilio2000.github.io/XDM-Enhanced/downloads).

@@ -37,7 +37,7 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 
 - **Dual Extension Support:**
   - **Chromium-based browsers** (Chrome, Edge, Brave, Opera, Vivaldi): Modern Manifest V3 extension.
-  - **Mozilla Firefox:** Native Manifest V2 extension signed and installable via `.xpi`.
+  - **Mozilla Firefox:** Native Manifest V2 extension (release `.xpi` builds are currently unsigned).
 - **Local-Only Loopback Bridge:** Secure HTTP communication on `http://127.0.0.1:8597` with strict origin checking, localhost binding, and DNS rebinding defense (HTTP 403 Forbidden on unrecognized hosts).
 - **Floating Video Sniffer:** Non-intrusive floating grab button injected into HTML5 video players using Shadow DOM style isolation to prevent webpage CSS interference.
 - **Quality & Format Inspector:** Detects video streams (MP4, WebM, HLS/DASH) across resolutions from 4K down to 480p, indicating muxed audio tracks and estimated file sizes.
@@ -48,7 +48,7 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 ## 4. Full-App Custom Skin Engine (Schema v3)
 
 - **Dual Built-in Presets:**
-  - **XDM Enhanced:** Modern FlatLaf theme with responsive light/dark palettes, rounded buttons, and emerald/purple/blue/amber accent swatches.
+  - **XDM Enhanced:** Modern FlatLaf theme with responsive light/dark palettes, rounded buttons, and 6 accent presets (**Blue**, **Cyan**, **Green**, **Amber**, **Purple**, **Rose**).
   - **Original XDM (`classic_xdm`):** 1:1 visual and layout parity with [`subhra74/xdm`](https://github.com/subhra74/xdm) (`AppToolBar`, `FilterListPanel`, upstream classic row layout, FlatMac Dark/Light palettes).
 - **Schema v3 Custom Window Chrome & Widgets (`.xdmskin`):**
   - Custom titlebars with gradient fills, header textures, alignment options, live speed/transfer ticker (`LcdStatsTicker`), and toggleable compact **WindowShade** collapse.
@@ -62,17 +62,18 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 
 ## 5. Modular Java Plugin Platform (SDK v2)
 
-- **Independent SPI Compilation:** Plugins compile exclusively against `xdm-plugin-api.jar` (Specification 2.0.0) with zero access to internal desktop classes (`xdm.app.*`, `xdm.core.*`, `xdm.manager.*`).
-- **Expanded Service Provider Interfaces:**
-  - `PluginDownloadEngine`: Register native or subprocess media extractors (`yt-dlp`, aria2) with first-class progress telemetry and pause/resume lifecycle.
-  - `PluginNetworkManager` & `ProxyProfile`: Supply authenticated SOCKS5/HTTP/HTTPS proxy configurations.
-  - `PluginVpnIntegration`: Provide non-privileged status and connectivity monitoring for WireGuard and OpenVPN clients.
-  - `PluginUiContext` & `PluginView`: Contribute custom tab views, side-panel widgets, and desktop toast alerts following active FlatLaf skins.
-  - `PluginSettings`: Type-safe configuration persistence with JSON backing and masked credential storage.
-- **Honest Security & Quarantine Posture:** In-process plugins run with user account privileges. Untrusted plugins are quarantined by default. Extractors defend against Zip Slip traversal, symlinks, and archive bombs.
-- **Modernized Plugin Manager UX:** Status badges (`ACTIVE`, `DISABLED`, `QUARANTINED`, `CRASHED`, `RECOVERY_MODE`), toggle controls, and one-click diagnostic bundle export with credential scrubbing.
-- **Fault-Tolerant Watchdogs & Safe Mode:** 10-second watchdog timers isolate plugin startup from the UI Event Dispatch Thread. Starting with `--safe-mode` disables all third-party plugins for disaster recovery.
-- **Transparent Legacy v1 Coexistence:** Backward compatibility adapter ensures existing v1 plugins run without recompilation.
+- **Independent SPI Compilation:** Plugins compile exclusively against `xdm-plugin-api.jar` (Maven artifact `1.2.0`; host `PluginManager.API_VERSION = "1.1.0"`) with zero access to internal desktop classes (`xdm.app.*`, `xdm.core.*`, `xdm.manager.*`).
+- **Expanded Service Provider Interfaces (`xdm.plugin.api.*`):**
+  - `DownloadProvider` & `PluginDownloadTask`: Register external or custom download engines (such as `yt-dlp`) with progress listeners and pause/resume/cancel lifecycle.
+  - `ProxyProvider` & `ProxyResolution`: Supply scoped per-URI SOCKS5/HTTP/HTTPS proxy resolution.
+  - `VpnStatusProvider` & `VpnStatus`: Provide non-privileged status and telemetry monitoring for external VPN clients.
+  - `PostDownloadProcessor` & `ProcessingResult`: Chain sequential post-download verification, inspection, or transformation steps.
+  - UI Contributors (`ContextMenuContributor`, `ToolbarContributor`, `SettingsPanelContributor`, `DashboardWidgetContributor`, `DownloadDetailsSectionContributor`, `StatusIndicatorContributor`) & `PluginTheme`: Contribute Swing components adapted to active FlatLaf skins.
+  - `PluginConfig`, `EventTopics`, `PluginEventListener`, & `Registration`: Persistent configuration, typed event bus pub/sub, and disposable registration handles.
+- **Honest Security & Quarantine Posture:** In-process plugins run with user account privileges. Newly discovered plugins default to `UNTRUSTED` quarantine until explicitly approved. Extractors defend against Zip Slip traversal and disallowed executable extensions (25 MB single entry / 50 MB total archive limits).
+- **Plugin Manager UX:** Clear status states (`DISCOVERED`, `UNTRUSTED`, `ACTIVE`, `DISABLED`, `FAULTED`, `INCOMPATIBLE`, `NEEDS_RESTART`), enable/disable toggles, and diagnostic export with credential scrubbing.
+- **Fault-Tolerant Watchdogs & Safe Mode:** 5-second init watchdog timers (`INIT_TIMEOUT_MS = 5000L`) and automatic quarantine after 3 consecutive failures isolate startup crashes. Starting with `--safe-mode` or `--no-plugins` disables all third-party plugins for disaster recovery.
+- **Backward Compatibility:** Early v1 plugins implementing `XdmPlugin` continue to load and coexist alongside v2 SPI consumers.
 
 ---
 
@@ -89,6 +90,6 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 In **XDM Enhanced v1.2.0**, users should take note of the following operating parameters:
 
 1. **yt-dlp Binary Path:** The `ytdlp-downloader.xdmplugin` requires a pre-installed `yt-dlp` executable on the host system. The executable path must be configured in Settings > Plugins.
-2. **Relocated Executable Repair:** If you move the portable XDM folder to a new directory or drive letter, run **Settings > Browser > Repair Integration** to update Windows protocol handler and native messaging paths.
+2. **Relocated Executable Repair:** If you move the portable XDM folder to a new directory or drive letter, run **Settings > Browser > Repair Integration** to update the Windows `xdm-app://` protocol handler registration.
 3. **Firewall Rule on Port 8597:** The browser extension communicates strictly over local loopback (`127.0.0.1:8597`). Overly aggressive third-party firewalls blocking localhost loopback traffic may trigger a false "Disconnected" badge.
 

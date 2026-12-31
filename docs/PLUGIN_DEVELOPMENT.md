@@ -32,7 +32,7 @@ Plugins compile against the public `xdm-plugin-api` artifact with `provided` sco
         <dependency>
             <groupId>xdm</groupId>
             <artifactId>xdm-plugin-api</artifactId>
-            <version>1.1.0</version>
+            <version>1.2.0</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>
@@ -251,7 +251,7 @@ Plugins cannot mutate or corrupt the host application's internal download queue 
 - **Zip Slip Defense:** Directory traversal sequences (`..`, absolute paths, drive letters) in archives throw an immediate `SecurityException`.
 - **Symlink Defense:** Symbolic links in archives are strictly forbidden (`LinkOption.NOFOLLOW_LINKS`).
 - **Native Binary Defense:** Archives containing executable binaries (`.exe`, `.dll`, `.so`, `.sh`, `.bat`, `.cmd`) are rejected at validation and extraction time.
-- **Zip Bomb Defense:** Maximum single entry size is limited to 250 MB; total uncompressed archive size is limited to 500 MB.
+- **Zip Bomb Defense:** Maximum single entry size is limited to **25 MB** (`MAX_ENTRY_BYTES`); total uncompressed archive size is limited to **50 MB** (`MAX_UNCOMPRESSED_BYTES`); maximum entry count is **1,000 files**.
 
 ### 5.6 Subprocess Invocation Safety
 If a plugin executes an external CLI tool (such as `yt-dlp` or `ffmpeg`):
@@ -392,17 +392,19 @@ cp target/my-xdm-plugin-1.0.0.jar target/my-xdm-plugin.xdmplugin
 
 ### 9.2 Directory Layout in `plugins/`
 Users can also drop unpacked plugin folders into the application plugins directory:
-- **Windows:** `%APPDATA%\xdman\plugins\<plugin-id>\`
-- **Linux:** `~/.config/xdman/plugins/<plugin-id>/`
-- **macOS:** `~/Library/Application Support/xdman/plugins/<plugin-id>/`
+- **Windows:** `%LOCALAPPDATA%\xdm-enhanced\plugins\<plugin-id>\`
+- **Linux:** `~/.local/share/xdm-enhanced/plugins/<plugin-id>/` (or `$XDG_DATA_HOME/xdm-enhanced/plugins/<plugin-id>/`)
+- **macOS:** `~/Library/Application Support/xdm-enhanced/plugins/<plugin-id>/`
 
 ---
 
 ## 10. Sample Projects Reference
 
-Four complete, standalone sample projects are available under `sample-plugins/`:
+Six complete, standalone sample projects are available under `sample-plugins/`:
 
-1. [`sample-plugins/ytdlp-downloader-plugin`](../sample-plugins/ytdlp-downloader-plugin/): Full download provider with visible progress tasks and CLI subprocess integration.
-2. [`sample-plugins/proxy-provider-sample`](../sample-plugins/proxy-provider-sample/): Scoped SOCKS5/HTTP proxy configuration with fail-closed security.
-3. [`sample-plugins/vpn-status-sample`](../sample-plugins/vpn-status-sample/): Non-privileged VPN client status discovery and server profile telemetry.
-4. [`sample-plugins/ui-notification-sample`](../sample-plugins/ui-notification-sample/): Context menus, toolbar actions, status pills, details tabs, and event notifications.
+1. [`sample-plugins/checksum-verifier-plugin`](../sample-plugins/checksum-verifier-plugin/): Automated SHA-256 verification and right-click checksum inspection.
+2. [`sample-plugins/ytdlp-downloader-plugin`](../sample-plugins/ytdlp-downloader-plugin/): Full download provider with visible progress tasks and CLI subprocess integration.
+3. [`sample-plugins/proxy-provider-sample`](../sample-plugins/proxy-provider-sample/): Scoped SOCKS5/HTTP proxy configuration with fail-closed security.
+4. [`sample-plugins/vpn-status-sample`](../sample-plugins/vpn-status-sample/): Non-privileged VPN client status discovery and server profile telemetry.
+5. [`sample-plugins/ui-notification-sample`](../sample-plugins/ui-notification-sample/): Context menus, toolbar actions, status pills, details tabs, and event notifications.
+6. [`sample-plugins/v2-sample-plugin`](../sample-plugins/v2-sample-plugin/): Complete SDK v2 sample demonstrating `PostDownloadProcessor`, `Registration` handles, dashboard widgets, and typed event topics.

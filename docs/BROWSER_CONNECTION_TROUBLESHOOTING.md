@@ -48,8 +48,8 @@ XDM Enhanced uses a secure, local-only communication pipeline:
 
 | Browser Family | Supported Browsers | Extension Type | Minimum Version | Protocol Handler Support |
 | :--- | :--- | :--- | :--- | :--- |
-| **Chromium** | Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi, Arc | Manifest V3 (MV3) | Chrome 88+ | `xdm-app://launch` |
-| **Firefox** | Mozilla Firefox, Floorp, Zen, LibreWolf, Waterfox | Manifest V2 (MV2) | Firefox 78+ | `xdm-app://launch` |
+| **Chromium** | Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi, Arc | Manifest V3 (MV3) | Chrome 103+ | `xdm-app://launch` |
+| **Firefox** | Mozilla Firefox, Floorp, Zen, LibreWolf, Waterfox | Manifest V2 (MV2) | Firefox 109+ | `xdm-app://launch` |
 
 | Operating System | Supported Versions | Architecture | User-Level Protocol Registration |
 | :--- | :--- | :--- | :--- |
@@ -131,7 +131,7 @@ curl -v http://127.0.0.1:8597/sync
 HTTP/1.1 200 OK
 Content-Type: application/json; charset=utf-8
 
-{"enabled":true,"fileExts":[...],"instanceId":"...","appVersion":"1.1.0",...}
+{"enabled":true,"fileExts":[...],"instanceId":"...","appVersion":"1.2.0",...}
 ```
 
 ### Step 2: Verify Listening Port
@@ -183,7 +183,7 @@ xdg-mime query default x-scheme-handler/xdm-app
 3. Under **XDM Enhanced - Browser Integration**, click **Inspect views: service worker**.
 4. In the DevTools Console, inspect live connector logs:
    - `[XDM] tryConnect(): attempting http://127.0.0.1:8597/sync`
-   - `[XDM] Connected to XDM Enhanced v1.1.0`
+   - `[XDM] Connected to XDM Enhanced v1.2.0`
    - Look for any `ERR_CONNECTION_REFUSED` or timeout exceptions.
 
 **Firefox:**
@@ -236,9 +236,9 @@ If upgrading between major versions or repairing a corrupted browser installatio
 If you encounter an issue not resolved by this guide, please file a report on the [XDM Enhanced GitHub Issue Tracker](https://github.com/jakepanlilio2000/XDM-Enhanced/issues).
 
 ### Where to Find Logs
-- **Windows:** `%APPDATA%\xdm-app\logs\`
-- **Linux:** `~/.config/xdm-app/logs/` or `~/.local/share/xdm-app/logs/`
-- **macOS:** `~/Library/Application Support/xdm-app/logs/`
+- **Windows:** `%LOCALAPPDATA%\xdm-enhanced\logs\`
+- **Linux:** `~/.local/share/xdm-enhanced/logs/` (or `$XDG_DATA_HOME/xdm-enhanced/logs/`)
+- **macOS:** `~/Library/Application Support/xdm-enhanced/logs/`
 
 ### Sanitization Requirements
 > [!CAUTION]

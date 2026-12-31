@@ -9,12 +9,11 @@ translations and documentation are all welcome.
   agree on the approach before you spend time on it.
 - **Security issues:** please do **not** open a public issue. Report it privately through
   [GitHub's private vulnerability reporting](https://github.com/jakepanlilio2000/XDM-Enhanced/security/advisories/new).
-- **Translations:** see [TRANSLATING.md](TRANSLATING.md). Translations go through Weblate and do not
-  need a pull request.
+- **Translations:** see [TRANSLATING.md](TRANSLATING.md). Translations for this fork are submitted via pull requests into `xdm-app/src/main/resources/lang/<code>.txt`.
 
 ## Building and testing
 
-See [Building from source](README.md#-building-from-source) in the README. In short:
+See [Building from source](README.md#building-from-source) in the README. In short:
 
 ```bash
 mvn -q -pl xdm-app -am package
@@ -32,9 +31,15 @@ pull request, and add tests for new behaviour where practical.
 
 | Module | What it is |
 |---|---|
-| `xdm-core` | Download engine (HTTP, HLS, DASH, muxing). Pure Kotlin/JVM, JDK 8, **no UI dependencies**. |
-| `xdm-app` | The desktop app: Swing UI and browser integration. |
-| `browser-extension` | The Chrome and Firefox extensions. |
+| `xdm-plugin-api` | Public Java SPI contract JAR (zero internal dependencies) for third-party plugins. |
+| `xdm-core` | Download engine (HTTP, HLS, DASH, muxing). Pure Kotlin/JVM, JDK 8 bytecode target, **no UI dependencies**. |
+| `xdm-capture` | Browser capture parsing, HLS/DASH playlist analysis, and subtitle detection. |
+| `xdm-torrent` | Native BitTorrent and magnet engine wrapping `libtorrent4j` (Rasterbar `libtorrent` 2.x). |
+| `xdm-manager` | Download queue scheduler, categories, retry policies, and persistence models. |
+| `xdm-app` | The desktop app: Swing UI, FlatLaf skin engine, plugin manager, updater, and browser integration. |
+| `browser-extension` | The Chromium (MV3) and Firefox (MV2) companion extensions. |
+| `sample-plugins` | Six standalone reference plugin projects demonstrating Plugin API v1/v2 SPIs. |
+| `sample-skins` | Six reference `.xdmskin` packages (Schema v2 and v3). |
 
 ## Code guidelines
 
@@ -98,8 +103,7 @@ git commit -s -m "Fix resume after a server restart"
 ```
 
 To have it added to every commit automatically (also from GitHub Desktop, which has no sign-off
-option), install the repository's hook once per clone, as shown in
-[Building from source](README.md#-building-from-source):
+option), install the repository's hook once per clone:
 
 ```bash
 cp .githooks/prepare-commit-msg .git/hooks/ && chmod +x .git/hooks/prepare-commit-msg

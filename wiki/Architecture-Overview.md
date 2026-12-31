@@ -6,26 +6,36 @@ This document describes the high-level architecture, module boundaries, and conc
 
 ## 1. Modular Subsystem Layout
 
-The codebase is organized into four decoupled submodules:
+The codebase is organized into six Maven submodules declared in the root `pom.xml`:
 
 ```
-[ xdm-plugin-api ] ◄── (Public Java Interface / SPI v2)
+[ xdm-plugin-api ]  ◄── (Public Java 8 SPI v2, no internal deps)
         ▲
-        │ Implements
+        │ Implements & enforces via PluginFilteringClassLoader
 [ xdm-app ] ────────► [ xdm-manager ] ────────► [ xdm-core ]
-  (Swing GUI, FlatLaf,   (Queue Schedulers,      (Segmented Engine,
-   Skins, Task Bridge,    Category Rules,         Sockets, Chunk Maps,
-   Native Messaging)      Speed Throttles)        libtorrent4j)
+  (Java 25 / Swing,     (Records, queues,         (Java 8 bytecode,
+   FlatLaf, Skins,       categories,               HTTP/HTTPS engine,
+   PluginManager,        LinkRefresher)            muxers, atomic I/O)
+   Loopback 8597)           │                         ▲
+        │                   │                         │
+        ├───────────────────┴──► [ xdm-capture ] ─────┤
+        │                         (Media filter,      │
+        │                          playlists, batch)  │
+        └──────────────────────► [ xdm-torrent ] ─────┘
+                                  (libtorrent4j +
+                                   native bindings)
 ```
 
 ### Module Responsibilities
 
 | Submodule | Target Runtime | Core Responsibilities |
 |:---|:---:|:---|
-| **`xdm-plugin-api`** | Java 8+ | Public Service Provider Interface (SPI). Contains no internal application dependencies. Declares `PluginService`, `PluginContext`, `PluginEventBus`, and capability tags. Published independently as `xdm-plugin-api.jar`. |
-| **`xdm-core`** | Kotlin / Java | High-throughput byte streaming engine, HTTP/HTTPS client pooling, direct disk block allocation, SHA-256 integrity verifiers, and `libtorrent4j` native wrappers. |
-| **`xdm-manager`** | Kotlin | Download task lifecycle management, priority queues, automated category routing, bandwidth throttle controllers, and resume schedulers. |
-| **`xdm-app`** | Kotlin / Swing | FlatLaf modern desktop user interface, `.xdmskin` package extraction, `PluginDownloadBridge` task adapter, local loopback HTTP server (`127.0.0.1:8597`), and system tray integration. |
+| **`xdm-plugin-api`** | Java 8 | Public Service Provider Interface (SPI) with zero internal application dependencies. Declares `XdmPlugin`, `PluginContext`, `Registration`, `DownloadProvider`, `PluginDownloadTask`, `UrlRecognizer`, `FormatDetector`, `MediaProvider`, `PostDownloadProcessor`, `PostDownloadHook`, `ProxyProvider`, `VpnStatusProvider`, `MetadataEnricher`, `PluginTheme`, `EventTopics`, `EventSubscription`, `PluginCapability`, and UI contributors. Published as `xdm-plugin-api-1.2.0.jar` (host `PluginManager.API_VERSION = "1.1.0"`). |
+| **`xdm-core`** | Java 8 bytecode (Kotlin) | HTTP/HTTPS segmented streaming engine, Conscrypt TLS, retry policies, media muxers, filename/header sanitization, atomic I/O, and logging with credential scrubbing. |
+| **`xdm-capture`** | Java 8 bytecode (Kotlin) | Browser capture message parsing (`ExtensionMessage`), `MediaFilter`, `CapturedVideoTracker`, `PlaylistTextCache`, `SplitTrackDetector`, `SubtitleDetector`, and `BatchVideoGrouper`. |
+| **`xdm-torrent`** | Java 8 bytecode (Kotlin) | BitTorrent v1/v2 session lifecycle, metadata parsing/sanitization, existing-data detection, and `org.libtorrent4j` bindings (`libtorrent4j-windows`, `libtorrent4j-linux`, `libtorrent4j-macos`). |
+| **`xdm-manager`** | Java 8 bytecode (Kotlin) | Download records and persistence (`Records`, `RecordFiles`, `DuplicateIndex`), category rules (`CategoryRules`), `DownloadManager`, `EngineContext`, and `LinkRefresher`. |
+| **`xdm-app`** | Java 25 (Kotlin / Swing) | FlatLaf desktop UI, `.xdmskin` Schema v1–v3 engine (`SkinManager`, `SkinPackageValidator`, `SkinStyleResolver`), `PluginManager`, `PluginEventBus`, `PluginDownloadBridge`, `PluginFilteringClassLoader`, local loopback HTTP server (`127.0.0.1:8597`), `xdm-app://` protocol launch handling, and system tray integration (`java.lang.foreign` requires JDK 25). |
 
 ---
 
@@ -37,28 +47,29 @@ To ensure a smooth, lag-free user experience, XDM Enhanced enforces strict separ
 [ Swing Event Dispatch Thread (EDT) ]
       │ (Triggers UI updates, repaints, modal rendering)
       ▼
-[ Background Worker Thread Pools ]
-      ├── Preflight Daemon Pool   (Lightweight HTTP HEAD metadata probes)
-      ├── Segment Worker Pool     (Multi-socket chunk download workers)
-      ├── BitTorrent Engine Pool  (libtorrent4j native peer networking)
-      └── Subprocess Daemon Pool  (Asynchronous yt-dlp stdout/stderr consumers)
+[ Background Worker Threads & Engine Sessions ]
+      ├── Preflight / Probe Workers  (Lightweight HTTP HEAD / 1-byte Range metadata probes)
+      ├── Segment Download Workers   (Multi-socket HTTP/HTTPS chunk workers)
+      ├── BitTorrent Session Loop    (libtorrent4j native peer networking in xdm-torrent)
+      └── Plugin Async Pool          (PluginContext.executeAsync & subprocess stream readers)
 ```
 
 - **EDT Protection:** No network operations, disk I/O, or external process execution is ever permitted on the Swing Event Dispatch Thread.
-- **Direct Block Assembly:** Each chunk worker writes directly to calculated byte offsets in pre-allocated disk storage, eliminating thread lock contention.
+- **Direct Block Assembly:** Each chunk worker writes directly to calculated byte offsets in pre-allocated disk storage, eliminating secondary copy passes.
 
 ---
 
 ## 3. Local Loopback Communication Architecture
 
-The browser extension communicates with the desktop client over a local HTTP pipeline:
+The browser extension communicates directly with the desktop client over a local HTTP server (`BrowserIntegration.kt`) paired with the `xdm-app://` launch protocol:
 
-- **Host & Port:** `http://127.0.0.1:8597`
-- **DNS Rebinding Defense:** The desktop server validates the `Host` and `Origin` headers on every incoming request. Non-localhost or malformed origin headers receive an immediate `403 Forbidden`.
+- **Host & Port:** `http://127.0.0.1:8597` (also serves as the process-wide single-instance lock via `BrowserIntegration.acquire`).
+- **DNS Rebinding & CSRF Defense:** `BrowserIntegration.RequestFilter` validates `Host` (`127.0.0.1:8597` or `localhost:8597` only) and `Origin` (only `chrome-extension://`, `moz-extension://`, `extension://`, or `safari-web-extension://` when present) — rejecting anything else with `403 Forbidden`. State-changing routes accept `POST` only (`405 Method Not Allowed` for other methods).
 - **Endpoints:**
-  - `GET /sync`: Health check, active version verification, and settings exchange.
-  - `POST /download`: Dispatches captured URL, cookies, and headers to the New Download dialog.
-  - `POST /media`: Streams detected audio/video playlists to the floating sniffer menu.
+  - `GET /sync`: Returns `ConfigDto` (`enabled`, `fileExts`, `blockedHosts`, `requestFileExts`, `mediaTypes`, `matchingHosts`, `videoList`, `version`, `instanceId`, `appVersion`).
+  - `POST /poll`: Long-poll event channel returning updated `ConfigDto`, `ByeDto` (`{"bye":true}`) on shutdown, or `204 No Content`.
+  - `POST /download`, `POST /batch`, `POST /media`, `POST /vid`: Dispatches intercepted downloads, bulk link batches, media manifests, and captured video selections.
+  - `POST /preview`, `POST /clear`, `POST /clear-tab`, `POST /tab-update`, `POST /show`, `POST /shutdown`: Popup MP4 keyframe previews, tab state tracking, single-instance window activation, and graceful shutdown.
 
 ---
 

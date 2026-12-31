@@ -6,20 +6,20 @@ Learn how to implement custom download providers via the **SDK v2 `DownloadProvi
 
 ## 1. The Central Download Provider Architecture
 
-In SDK v2, download providers register directly through `PluginContext.registerDownloadProvider`:
+In SDK v2, download providers register via `void PluginContext.registerDownloadProvider(DownloadProvider provider)` and submit active tasks through `long PluginContext.submitPluginTask(PluginDownloadRequest request, PluginDownloadTask task)` (which returns a non-negative task ID, or `-1L` on failure):
 
 ```
 [ External Engine / yt-dlp Subprocess ]
                    │
-                   ▼ (Progress & Status Events)
-┌──────────────────────────────────────────────┐
-│ DownloadProvider & PluginDownloadTask        │
-│   ├── canHandle(url) -> boolean              │
-│   ├── createTask(url, destDir, options)      │
-│   └── start(), pause(), resume(), cancel()   │
-└──────────────────────────────────────────────┘
+                   ▼ (DownloadProgressEvent notifications)
+┌──────────────────────────────────────────────────────────┐
+│ DownloadProvider & PluginDownloadTask                    │
+│   ├── canHandle(String url) -> boolean                   │
+│   ├── createDownloadTask(PluginDownloadRequest request)  │
+│   └── start(), pause(), resume(), cancel()               │
+└──────────────────────────────────────────────────────────┘
                    │
-                   ▼
+                   ▼ (PluginDownloadBridge)
 [ Main Transfer Table / Classic Cards / Tray ]
 ```
 
@@ -32,16 +32,11 @@ In SDK v2, download providers register directly through `PluginContext.registerD
 ```java
 package com.example.plugin;
 
-import xdm.plugin.api.download.*;
-import java.io.File;
-import java.util.Map;
+import xdm.plugin.api.download.DownloadProvider;
+import xdm.plugin.api.download.PluginDownloadTask;
+import xdm.plugin.api.models.PluginDownloadRequest;
 
 public class MyDownloadProvider implements DownloadProvider {
-    @Override
-    public String getId() {
-        return "my-downloader";
-    }
-
     @Override
     public String getName() {
         return "My Custom Media Downloader";
@@ -53,10 +48,17 @@ public class MyDownloadProvider implements DownloadProvider {
     }
 
     @Override
-    public PluginDownloadTask createTask(String url, File destinationDir, Map<String, Object> options) {
-        return new MyDownloadTask(url, destinationDir, options);
+    public PluginDownloadTask createDownloadTask(PluginDownloadRequest request) throws Exception {
+        return new MyDownloadTask(request);
     }
 }
+```
+
+Registering the provider in `XdmPlugin.init(PluginContext context)`:
+
+```java
+// Note: registerDownloadProvider and registerUrlRecognizer both return void.
+context.registerDownloadProvider(new MyDownloadProvider());
 ```
 
 ### 2.2 Implementing `PluginDownloadTask`
@@ -64,46 +66,74 @@ public class MyDownloadProvider implements DownloadProvider {
 ```java
 package com.example.plugin;
 
-import xdm.plugin.api.download.*;
+import xdm.plugin.api.download.DownloadProgressEvent;
+import xdm.plugin.api.download.DownloadProgressListener;
+import xdm.plugin.api.download.PluginDownloadTask;
+import xdm.plugin.api.models.PluginDownloadRequest;
 import java.io.File;
-import java.util.Map;
-import java.util.UUID;
-import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 public class MyDownloadTask implements PluginDownloadTask {
-    private final String id = UUID.randomUUID().toString();
-    private final String url;
-    private final File destinationDir;
-    private final List<TaskProgressListener> listeners = new CopyOnWriteArrayList<>();
-    private volatile DownloadStatus status = DownloadStatus.QUEUED;
+    private final PluginDownloadRequest request;
+    private final List<DownloadProgressListener> listeners = new CopyOnWriteArrayList<>();
+    private volatile TaskState state = TaskState.READY;
+    private volatile long downloadedBytes = 0L;
+    private volatile long totalBytes = -1L;
+    private volatile float transferSpeed = 0f;
+    private volatile String errorMessage = null;
 
-    public MyDownloadTask(String url, File destinationDir, Map<String, Object> options) {
-        this.url = url;
-        this.destinationDir = destinationDir;
+    public MyDownloadTask(PluginDownloadRequest request) {
+        this.request = request;
     }
 
-    @Override public String getId() { return id; }
-    @Override public String getUrl() { return url; }
-    @Override public File getDestinationFile() { return new File(destinationDir, "download.mp4"); }
-    @Override public DownloadStatus getStatus() { return status; }
-
-    @Override
-    public void addListener(TaskProgressListener listener) {
-        listeners.add(listener);
+    @Override public void start() {
+        state = TaskState.DOWNLOADING;
+        notifyProgress("Starting transfer");
+        // Launch asynchronous transfer and emit DownloadProgressEvent updates
     }
 
-    @Override
-    public void start() {
-        this.status = DownloadStatus.DOWNLOADING;
-        // Launch asynchronous transfer and notify listeners
+    @Override public void pause() { state = TaskState.PAUSED; notifyProgress("Paused"); }
+    @Override public void resume() { state = TaskState.DOWNLOADING; notifyProgress("Resumed"); }
+    @Override public void cancel() { state = TaskState.CANCELED; notifyProgress("Canceled"); }
+
+    @Override public TaskState getState() { return state; }
+    @Override public long getDownloadedBytes() { return downloadedBytes; }
+    @Override public long getTotalBytes() { return totalBytes; }
+    @Override public float getTransferSpeed() { return transferSpeed; }
+    @Override public String getErrorMessage() { return errorMessage; }
+
+    @Override public File getOutputFile() {
+        if (request.getDestinationFolder() == null || request.getFileName() == null) return null;
+        return new File(request.getDestinationFolder(), request.getFileName());
     }
 
-    @Override public void pause() { this.status = DownloadStatus.PAUSED; }
-    @Override public void resume() { this.status = DownloadStatus.DOWNLOADING; }
-    @Override public void cancel() { this.status = DownloadStatus.CANCELLED; }
+    @Override public void addProgressListener(DownloadProgressListener listener) {
+        if (listener != null) listeners.add(listener);
+    }
+
+    @Override public void removeProgressListener(DownloadProgressListener listener) {
+        listeners.remove(listener);
+    }
+
+    private void notifyProgress(String message) {
+        DownloadProgressEvent event = new DownloadProgressEvent(
+            downloadedBytes, totalBytes, transferSpeed, -1L, state, message
+        );
+        for (DownloadProgressListener listener : listeners) {
+            listener.onProgress(event);
+        }
+    }
 }
 ```
+
+### 2.3 Returning Results from Post-Download Processors (`ProcessingResult`)
+
+When implementing a `PostDownloadProcessor`, return a `xdm.plugin.api.processors.ProcessingResult` using one of its factory helpers:
+- `ProcessingResult.success()` / `ProcessingResult.success(String message)`
+- `ProcessingResult.modified(File newFile, String message)`
+- `ProcessingResult.rejected(String reason)`
+- `ProcessingResult.skipped(String reason)`
 
 ---
 
@@ -155,8 +185,8 @@ readerThread.start();
 
 ## Related Developer Articles & Official Guides
 
-* Detailed Guide: `docs/PLUGIN_DEVELOPMENT.md`
-* Complete API Reference: `docs/PLUGIN_API_REFERENCE.md`
+* Detailed Guide: [`docs/PLUGIN_DEVELOPMENT.md`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_DEVELOPMENT.md)
+* Complete API Reference: [`docs/PLUGIN_API_REFERENCE.md`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_API_REFERENCE.md)
 * [[Plugin SDK Quick Start|Plugin-SDK-Quick-Start]]: Building your plugin.
 * [[Plugin API Version Compatibility|Plugin-API-Version-Compatibility]]: Ensuring version range safety.
-* Sample implementation: `sample-plugins/ytdlp-downloader-plugin/`.
+* Sample implementation: [`sample-plugins/ytdlp-downloader-plugin/`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins/ytdlp-downloader-plugin).

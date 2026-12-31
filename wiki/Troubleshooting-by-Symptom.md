@@ -53,12 +53,12 @@ Use this symptom-based diagnostic decision tree to locate quick resolutions for 
 
 ---
 
-### Symptom 4: Native Host Not Found (`host_missing`)
-- **Symptoms:** The extension options panel reports `host_missing`, or native messaging handshakes fail.
-- **Probable Causes:** XDM Enhanced portable folder was relocated, breaking absolute paths in Windows registry manifests.
+### Symptom 4: Protocol Handler or Integration Endpoint Missing (`host_missing`)
+- **Symptoms:** The extension options panel reports `host_missing`, or clicking **Launch XDM** fails because the `xdm-app://` protocol handler is missing or points to a moved folder.
+- **Probable Causes:** XDM Enhanced portable folder was relocated, breaking absolute paths in the per-user `HKCU\Software\Classes\xdm-app` protocol registration.
 - **Resolution:**
   1. Open desktop XDM Enhanced.
-  2. Go to **Settings > Browser Integration** &rarr; click **Repair Integration**.
+  2. Go to **Settings > Browser** &rarr; click **Repair Integration**.
   3. Restart your browser.
 
 ---
@@ -76,14 +76,14 @@ Use this symptom-based diagnostic decision tree to locate quick resolutions for 
 ---
 
 ### Symptom 6: Plugin Fails to Load on Startup
-- **Symptoms:** An installed plugin does not appear in the active list, or Settings > Plugins shows a red error status.
+- **Symptoms:** An installed plugin does not appear in the active list, or **Settings > Plugins** shows a red error status.
 - **Probable Causes:**
-  1. The plugin requires an API version incompatible with host version `v1.1.0`.
-  2. The plugin threw an unhandled exception during `onInitialize()`.
+  1. The plugin requires an API version incompatible with host API version `1.1.0` (XDM Enhanced `v1.2.0`).
+  2. The plugin threw an unhandled exception during `init(PluginContext context)`.
 - **Resolution:**
-  1. Select the plugin in **Settings > Plugins** &rarr; click **View Details** to inspect the stack trace.
-  2. Verify that `plugin.json` specifies a compatible API range (e.g. `[1.0.0, 2.0.0)`).
-  3. Click **Disable** or **Uninstall** to restore host stability.
+  1. Select the plugin in **Settings > Plugins** &rarr; click **View Logs** (or **Export Diagnostics...**) to inspect the sanitized fault reason.
+  2. Verify that `plugin.json` specifies compatible `minApiVersion` / `apiCompatibility` values (e.g. `"minApiVersion": "1.1.0"`, `"apiCompatibility": ">=1.0.0 <2.0.0"`).
+  3. Click **Disable** or **Remove** to restore host stability (or launch with `--safe-mode` / `--no-plugins`).
 
 ---
 
@@ -95,17 +95,17 @@ Use this symptom-based diagnostic decision tree to locate quick resolutions for 
 - **Resolution:**
   1. Ensure `yt-dlp.exe` is installed and runnable from command prompt (`yt-dlp --version`).
   2. In XDM Enhanced &rarr; **Settings > Plugins** &rarr; select **yt-dlp Downloader** &rarr; click **Configure** &rarr; set the absolute path to your `yt-dlp` executable.
-  3. Ensure the plugin version is updated to `v1.0.1` or higher (which introduces the public `PluginDownloadBridge` integration).
+  3. Ensure the plugin package is from the latest release (`v1.2.0` `ytdlp-downloader.xdmplugin`), which routes tasks through `PluginDownloadBridge`.
 
 ---
 
 ### Symptom 8: Windows SmartScreen or "Access Denied" Warning
 - **Symptoms:** Windows displays "Windows protected your PC" or installer denies file copy permissions.
-- **Probable Causes:** Pre-release community builds are unsigned or test-signed; installation to `C:\Program Files` requires administrative privileges.
+- **Probable Causes:** Community release builds are currently unsigned; installation to `C:\Program Files` requires administrative privileges.
 - **Resolution:**
   1. On the Windows SmartScreen dialog, click **More info** &rarr; click **Run anyway**.
   2. Right-click the installer `.exe` &rarr; choose **Run as administrator**.
-  3. Or use the [Windows Portable Bundle](Installation-Guide#option-b-windows-portable-bundle-zero-install) which requires zero administrator rights.
+  3. Or use the [Windows Portable Bundle](Installation-Guide#option-c-windows-portable-bundle-zero-install) which requires zero administrator rights.
 
 ---
 

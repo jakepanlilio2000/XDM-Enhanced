@@ -12,13 +12,13 @@ To create an independent plugin, add `xdm-plugin-api` to your Maven `pom.xml`:
 <dependency>
     <groupId>xdm</groupId>
     <artifactId>xdm-plugin-api</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <scope>provided</scope>
 </dependency>
 ```
 
 > [!TIP]
-> The `xdm-plugin-api.jar` is available in official releases and locally in repository builds. Always specify `provided` scope because the host application supplies the API runtime at execution.
+> The `xdm-plugin-api-1.2.0.jar` artifact is published in official releases and local repository builds. The host runtime reports `PluginManager.API_VERSION = "1.1.0"`. Always specify `provided` scope because the host application supplies the API runtime at execution.
 
 ---
 
@@ -28,13 +28,16 @@ Every plugin package must include a `plugin.json` in `src/main/resources/`:
 
 ```json
 {
-  "id": "com.example.sample-plugin",
+  "manifestVersion": 2,
+  "id": "sample-verifier-plugin",
   "name": "Sample Verifier Plugin",
   "version": "1.0.0",
+  "minAppVersion": "1.0.0-beta.4",
   "minApiVersion": "1.1.0",
+  "apiCompatibility": ">=1.1.0 <2.0.0",
   "author": "Community Developer",
   "description": "Demonstrates SDK v2 extension points and typed event bus.",
-  "license": "Apache-2.0",
+  "license": "GPL-3.0-or-later",
   "entryPoint": "com.example.plugin.SamplePlugin",
   "capabilities": [
     "SETTINGS_PANEL",
@@ -44,9 +47,10 @@ Every plugin package must include a `plugin.json` in `src/main/resources/`:
 ```
 
 ### Version Compatibility & Semantic Matching
-- **`minApiVersion`:** Declares the minimum host release required (e.g. `"1.1.0"`).
-- **`apiVersion`:** Supports Maven semantic range syntax (e.g. `"[2.0.0, 3.0.0)"`).
-- **Legacy Compatibility:** Plugins implementing early v1 interfaces continue to operate through an automated `LegacyPluginAdapter` bridge.
+- **`id`:** Must match `^[a-zA-Z0-9_-]{3,64}$` (no dots; hyphenated or underscored IDs only) and must not be a reserved namespace (`core`, `app`, `system`, `xdm`, etc.).
+- **`minApiVersion` / `maxApiVersion`:** Declares the minimum/maximum host API version (`PluginManager.API_VERSION` is `"1.1.0"`).
+- **`apiCompatibility`:** Supports version range syntax (e.g., `">=1.1.0 <2.0.0"`).
+- **Backward Compatibility:** Early plugins implementing `XdmPlugin` continue to load and operate alongside SDK v2 SPIs.
 
 ---
 
@@ -71,7 +75,7 @@ public class SamplePlugin implements XdmPlugin {
 
     @Override
     public String getId() {
-        return "com.example.sample-plugin";
+        return "sample-verifier-plugin";
     }
 
     @Override
@@ -112,15 +116,9 @@ To integrate external download engines (such as `yt-dlp` or specialized protocol
 ```java
 import xdm.plugin.api.download.DownloadProvider;
 import xdm.plugin.api.download.PluginDownloadTask;
-import java.io.File;
-import java.util.Map;
+import xdm.plugin.api.models.PluginDownloadRequest;
 
 public class MyDownloadProvider implements DownloadProvider {
-    @Override
-    public String getId() {
-        return "my-downloader";
-    }
-
     @Override
     public String getName() {
         return "Custom Media Downloader";
@@ -132,15 +130,15 @@ public class MyDownloadProvider implements DownloadProvider {
     }
 
     @Override
-    public PluginDownloadTask createTask(String url, File destinationDir, Map<String, Object> options) {
-        return new MyDownloadTask(url, destinationDir, options);
+    public PluginDownloadTask createDownloadTask(PluginDownloadRequest request) throws Exception {
+        return new MyDownloadTask(request);
     }
 }
 ```
 
-Register your provider in `init()`:
+Register your provider in `init()` (note: `registerDownloadProvider` returns `void`):
 ```java
-registrations.add(context.registerDownloadProvider(new MyDownloadProvider()));
+context.registerDownloadProvider(new MyDownloadProvider());
 ```
 
 ---
@@ -190,10 +188,11 @@ When invoking external helper binaries (such as `yt-dlp` or `ffmpeg`):
 - **API Reference Specification:** [`docs/PLUGIN_API_REFERENCE.md` ↗](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_API_REFERENCE.md)
 - **V1 to V2 Migration Guide:** [`docs/PLUGIN_V1_TO_V2_MIGRATION_GUIDE.md` ↗](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_V1_TO_V2_MIGRATION_GUIDE.md)
 - **User Guide:** [`docs/PLUGIN_MANAGER_USER_GUIDE.md` ↗](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_MANAGER_USER_GUIDE.md)
-- **5 Compilable Reference Plugins in Repo:** [`sample-plugins/` ↗](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins)
-  - `proxy-provider-sample`: SOCKS5/HTTP proxy management
-  - `vpn-status-sample`: WireGuard/OpenVPN telemetry
-  - `ui-notification-sample`: Custom tabs and desktop toast alerts
-  - `v2-sample-plugin`: Lifecycle and event bus
+- **6 Compilable Reference Plugins in Repo:** [`sample-plugins/` ↗](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins)
+  - `checksum-verifier-plugin`: Automated SHA-256 verification and context-menu inspection
+  - `proxy-provider-sample`: Scoped SOCKS5/HTTP proxy profile management
+  - `vpn-status-sample`: Non-privileged VPN client telemetry and status profiles
+  - `ui-notification-sample`: Context menus, toolbar buttons, status pills, details tabs, and toast alerts
+  - `v2-sample-plugin`: `PostDownloadProcessor`, `Registration` handles, dashboard widgets, and event topics
   - `ytdlp-downloader-plugin`: External media extractor bridge
 - **Community Wiki Quick Start:** [Plugin SDK Quick Start ↗](https://github.com/jakepanlilio2000/XDM-Enhanced/wiki/Plugin-SDK-Quick-Start)

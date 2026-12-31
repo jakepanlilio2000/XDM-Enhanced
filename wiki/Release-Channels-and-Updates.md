@@ -134,6 +134,9 @@ Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio20
 | `XDM-Enhanced-Extension-Chromium-v1.0.2.zip` | `ad21a2275fcea5214ccc943168d8ce496c81416b2f8adca4edf65f770c90f790` |
 | `XDM-Enhanced-Extension-Firefox-v1.0.2.xpi` | `8c3f2f1b90a113dbccd1ce771223779cb7dbcaa164bb024250a4e7b7ef9eeaac` |
 | `xdm-plugin-api-1.0.2.jar` | `f62619835012abe755763c7e4bd09e77c16c0259af145566321e263aba8520b3` |
+| `checksum-verifier.xdmplugin` | `c8f915c32a984515db8991537089f9324be18ab5c67421d419c5d30a83582806` |
+| `ytdlp-downloader.xdmplugin` | `8a484eff37e95d961e028c80b353ff84580d275a51e166860f5cfec29a5bf189` |
+| `cyber-neon.xdmskin` | `5e8293da37215dbafff6a41a88495bdefcc0faa3f942c878ada69664ec05ef0f` |
 
 ### How to Verify Checksums Locally
 
@@ -154,12 +157,12 @@ sha256sum XDM-Enhanced-Setup-v1.2.0-win-x64.exe
 ### Updating the Windows Installer
 1. Download the latest installer `.exe` from [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
 2. Run the installer without uninstalling your previous version.
-3. The installer automatically overwrites binaries while preserving all user settings, download history, and category rules located in `~/.xdm/`.
+3. The installer automatically overwrites binaries while preserving all user settings, download history (`xdm-app.config`, `active-downloads.dat`), skins, and plugins stored in the OS per-user `xdm-enhanced` folder (`%LOCALAPPDATA%\xdm-enhanced` on Windows, `~/Library/Application Support/xdm-enhanced` on macOS, `~/.local/share/xdm-enhanced` on Linux).
 
 ### Updating the Windows Portable Bundle
 1. Exit the running XDM Enhanced portable instance.
 2. Download and extract the newer portable `.zip` to a new folder.
-3. Copy the `data/` folder (or `settings.json` and `downloads.db`) from your old portable folder into the new one.
+3. By default, the portable ZIP shares your per-user `%LOCALAPPDATA%\xdm-enhanced` profile, so your settings and downloads are preserved automatically. If you use an isolated profile via `-Dxdm.data.dir=<path>`, point the new version at the same directory (or copy that directory containing `xdm-app.config` and `active-downloads.dat`).
 4. Launch `xdm-app.exe`.
 
 ---

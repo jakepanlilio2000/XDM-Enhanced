@@ -10,11 +10,9 @@ It takes two seconds, and every star helps more people find XDM.
 
 You'll need a GitHub account to star. It's free, and you only need to sign up once.
 
-## 🎬 Subscribe on YouTube
+## 🎬 Upstream Video Channel
 
-Please subscribe [My channel on YouTube](https://www.youtube.com/@subhro74-dg) for XDM videos and tips. 
-Once videos are up, leave a comment under one: what you use XDM for, what you like, or what you'd like to see next.
-Hearing from users is what keeps XDM's development going.
+The original upstream XDM author maintains a [YouTube channel](https://www.youtube.com/@subhro74-dg) covering upstream XDM videos and tips. (This channel is maintained by upstream author `subhra74`, not by the XDM Enhanced fork maintainers.)
 
 ## 💬 Share XDM on Reddit
 

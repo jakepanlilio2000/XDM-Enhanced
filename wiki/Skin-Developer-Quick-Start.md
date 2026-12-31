@@ -35,44 +35,138 @@ my-custom-skin/
 
 ## 3. Creating the `skin.json` Descriptor
 
-Create `skin.json` in the root of your folder:
+Create `skin.json` at the root of your folder using **Schema Version 3** (see `sample-skins/retro-hifi/skin.json` and `sample-skins/cyber-neon/skin.json` for full examples). Note that `id` must match `^[a-zA-Z0-9_-]{3,64}$` (hyphenated or underscored — no dots), and allowed asset extensions are `.png`, `.jpg`, `.jpeg`, `.gif`, `.webp`, `.ttf`, `.otf`, `.json`, `.txt`, and `.md` (`.svg` is not supported in `.xdmskin` archives):
 
 ```json
 {
-  "id": "com.example.neon-cyan",
+  "schemaVersion": 3,
+  "id": "neon-cyan-sample",
   "name": "Neon Cyan Theme",
   "version": "1.0.0",
   "author": "Community Designer",
-  "description": "High-contrast dark theme with cyan accent swatches.",
-  "baseTheme": "DARK",
-  "colors": {
-    "accent": "#06b6d4",
-    "background": "#0b1120",
-    "sidebar": "#070b14",
-    "cardBackground": "#111827",
-    "textPrimary": "#f8fafc",
-    "textSecondary": "#94a3b8",
-    "border": "#1e293b"
+  "description": "High-contrast dark and light theme with cyan accent swatches and custom chrome.",
+  "minAppVersion": "1.2.0",
+  "license": "MIT",
+  "homepage": "https://github.com/jakepanlilio2000/XDM-Enhanced",
+  "geometry": {
+    "componentArc": 10,
+    "buttonArc": 8,
+    "rowHeight": 50,
+    "sidebarWidth": 210
   },
-  "backgrounds": {
-    "mainWindow": {
-      "image": "backgrounds/main-window.png",
-      "mode": "COVER",
-      "opacity": 0.20
+  "accents": {
+    "dark": "#06B6D4",
+    "light": "#0284C7"
+  },
+  "colors": {
+    "dark": {
+      "windowBackground": "#0B1120",
+      "panelBackground": "#0F172A",
+      "sidebarBackground": "#070B14",
+      "sidebarBorder": "#1E293B",
+      "sidebarForeground": "#E2E8F0",
+      "sidebarSelectedForeground": "#06B6D4",
+      "sidebarSelectionBackground": "#162338",
+      "sidebarHoverBackground": "#101826",
+      "listBackground": "#0B1120",
+      "listTitleForeground": "#F8FAFC",
+      "listSelectionBackground": "#162338",
+      "listHoverBackground": "#101826"
     },
-    "modalDialog": {
-      "image": "backgrounds/modal-backdrop.png",
-      "mode": "CENTER",
-      "opacity": 0.25
+    "light": {
+      "windowBackground": "#F0F4F8",
+      "panelBackground": "#FFFFFF",
+      "sidebarBackground": "#E2E8F0",
+      "sidebarBorder": "#CBD5E1",
+      "sidebarForeground": "#0F172A",
+      "sidebarSelectedForeground": "#0284C7",
+      "sidebarSelectionBackground": "#BAE6FD",
+      "sidebarHoverBackground": "#E0F2FE",
+      "listBackground": "#FFFFFF",
+      "listTitleForeground": "#0F172A",
+      "listSelectionBackground": "#E0F2FE",
+      "listHoverBackground": "#F0F9FF"
     }
   },
-  "styling": {
-    "buttonArc": 8,
-    "cardArc": 12,
-    "toolbarPadding": 6
+  "wallpaper": {
+    "dark": "backgrounds/main-window.png",
+    "light": "backgrounds/modal-backdrop.png",
+    "mode": "fill",
+    "opacity": 0.18
+  },
+  "layout": {
+    "toolbarPosition": "top",
+    "sidebarPosition": "left",
+    "showStatusBar": true,
+    "showSearchBar": true,
+    "showMenuBar": true,
+    "chromeMode": "custom"
+  },
+  "window": {
+    "customTitleBar": true,
+    "hideNativeTitleBar": true,
+    "titleBarHeight": 34,
+    "titleText": "XDM Enhanced",
+    "titleAlignment": "left",
+    "showAppIcon": true,
+    "showWindowShadeButton": true,
+    "windowShadeHeight": 42,
+    "showStatsTicker": false,
+    "controlButtonsStyle": "minimal",
+    "titleBarGradientStartDark": "#111827",
+    "titleBarGradientEndDark": "#0B1120",
+    "titleBarGradientStartLight": "#E2E8F0",
+    "titleBarGradientEndLight": "#CBD5E1",
+    "titleBarForegroundDark": "#F8FAFC",
+    "titleBarForegroundLight": "#0F172A",
+    "frameBorderWidth": 2,
+    "frameCornerArc": 8,
+    "frameBorderDark": "#1E293B",
+    "frameBorderLight": "#CBD5E1"
+  },
+  "widgets": {
+    "progressBarStyle": "gradient_glow",
+    "progressTrackDark": "#1E293B",
+    "progressTrackLight": "#E2E8F0",
+    "progressFillStartDark": "#06B6D4",
+    "progressFillEndDark": "#3B82F6",
+    "progressFillStartLight": "#0284C7",
+    "progressFillEndLight": "#2563EB",
+    "buttonBevelStyle": "neon_outline",
+    "showScanlines": false
+  },
+  "icons": {
+    "toolbar": {
+      "ADD_URL": "icons/toolbar/add.png",
+      "SETTINGS": "icons/toolbar/settings.png"
+    },
+    "categories": {
+      "videos": "icons/categories/videos.png",
+      "compressed": "icons/categories/compressed.png"
+    }
+  },
+  "regions": {
+    "download_modal": {
+      "background": "#0F172A",
+      "backgroundLight": "#FFFFFF",
+      "cornerArc": 12,
+      "buttonArc": 8
+    },
+    "settings": {
+      "background": "#0B1120",
+      "backgroundLight": "#F0F4F8",
+      "cornerArc": 12,
+      "buttonArc": 8
+    }
+  },
+  "uiDefaults": {
+    "Component.arc": "10",
+    "Button.arc": "8"
   }
 }
 ```
+
+> **Tip:** `schemaVersion: 2` omits `window` and `widgets` while still supporting `regions` (see `sample-skins/cyber-neon/skin.json`). Use `schemaVersion: 1` for minimal color, geometry, wallpaper, and icon themes.
 
 ---
 

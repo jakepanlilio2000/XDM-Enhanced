@@ -8,7 +8,7 @@ Learn how to build, compile, and package a decoupled third-party plugin for **XD
 
 - Liberica JDK 25 or OpenJDK 25 (or JDK 8+ for plugin compilation).
 - Apache Maven 3.9+.
-- Public plugin API dependency: `xdm-plugin-api-1.2.0.jar` (available in local Maven repository or repository builds).
+- Public plugin API dependency: Maven artifact `xdm:xdm-plugin-api:1.2.0` (`xdm-plugin-api-1.2.0.jar`; host runtime `PluginManager.API_VERSION` is `"1.1.0"`).
 
 ---
 
@@ -48,14 +48,15 @@ Create a new Maven project with `pom.xml`:
 
 ## 3. Creating the Plugin Manifest (`plugin.json`)
 
-Create `src/main/resources/plugin.json`:
+Create `src/main/resources/plugin.json`. Plugin `id` must match `^[a-zA-Z0-9_-]{3,64}$` (hyphenated/underscored — **no dots**):
 
 ```json
 {
-  "id": "com.example.sample-plugin",
+  "id": "sample-verifier-plugin",
   "name": "Sample Verifier Plugin",
   "version": "1.0.0",
   "minApiVersion": "1.1.0",
+  "apiCompatibility": ">=1.1.0 <2.0.0",
   "author": "Community Developer",
   "description": "Demonstrates SDK v2 extension points and typed event bus.",
   "license": "Apache-2.0",
@@ -79,6 +80,7 @@ package com.example.plugin;
 import xdm.plugin.api.*;
 import xdm.plugin.api.events.EventSubscription;
 import xdm.plugin.api.events.EventTopics;
+import xdm.plugin.api.ui.PluginTheme;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -90,7 +92,7 @@ public class SamplePlugin implements XdmPlugin {
 
     @Override
     public String getId() {
-        return "com.example.sample-plugin";
+        return "sample-verifier-plugin";
     }
 
     @Override
@@ -98,13 +100,23 @@ public class SamplePlugin implements XdmPlugin {
         this.context = context;
         context.logInfo("SamplePlugin initialized successfully.");
 
-        // Subscribe to decoupled progress/completion events via typed EventTopics
+        // Subscribe to decoupled events via typed EventTopics
         eventSub = context.subscribeTopic(EventTopics.DOWNLOAD_COMPLETED, (topic, event) -> {
             context.logInfo("Received completion event on topic: " + topic);
             context.showNotification("Download Finished", "Task completed notification from sample plugin", NotificationLevel.INFO);
         });
 
-        // Register custom settings panel or other UI components
+        // Observe host appearance metrics via PluginTheme
+        PluginTheme theme = context.getTheme();
+        if (theme != null) {
+            context.logInfo("Active skin: " + theme.getActiveSkinId() + ", dark=" + theme.isDark());
+        }
+
+        // Note: registerDownloadProvider(...) and registerUrlRecognizer(...) return void.
+        // SDK v2 contributor helpers (registerSettings, registerContextMenu, registerToolbar,
+        // registerDetailsSection, registerStatusIndicator, registerDashboardWidget,
+        // registerPostDownloadProcessor, registerProxyProvider, registerVpnStatusProvider,
+        // registerMetadataEnricher) return disposable Registration handles:
         // registrations.add(context.registerSettings(new SampleSettingsPanel()));
     }
 
@@ -138,16 +150,23 @@ public class SamplePlugin implements XdmPlugin {
    # Rename .jar to .xdmplugin
    mv target/sample-plugin-1.0.0.jar target/sample-plugin.xdmplugin
    ```
-3. Install the plugin in XDM Enhanced via **Settings > Plugins > Install Plugin**.
+3. Install the plugin in XDM Enhanced via **Settings > Plugins > Install from File...** (`Alt+I`).
 
 ---
 
 ## Related Developer Articles & Official Guides
 
-* Detailed Guide: `docs/PLUGIN_DEVELOPMENT.md`
-* Complete API Reference: `docs/PLUGIN_API_REFERENCE.md`
-* V1 to V2 Migration Guide: `docs/PLUGIN_V1_TO_V2_MIGRATION_GUIDE.md`
-* User Guide: `docs/PLUGIN_MANAGER_USER_GUIDE.md`
+* Detailed Guide: [`docs/PLUGIN_DEVELOPMENT.md`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_DEVELOPMENT.md)
+* Complete API Reference: [`docs/PLUGIN_API_REFERENCE.md`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_API_REFERENCE.md)
+* V1 to V2 Migration Guide: [`docs/PLUGIN_V1_TO_V2_MIGRATION_GUIDE.md`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_V1_TO_V2_MIGRATION_GUIDE.md)
+* User Guide: [`docs/PLUGIN_MANAGER_USER_GUIDE.md`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_MANAGER_USER_GUIDE.md)
+* Security & Trust Model: [`docs/PLUGIN_SECURITY_AND_TRUST_MODEL.md`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/docs/PLUGIN_SECURITY_AND_TRUST_MODEL.md)
 * [[Plugin API Version Compatibility|Plugin-API-Version-Compatibility]]: Managing version ranges.
 * [[Provider Task Integration|Provider-Task-Integration]]: Submitting tasks to the central download list.
-* Sample plugins in repository: `sample-plugins/` (`ytdlp-downloader-plugin`, `proxy-provider-sample`, `vpn-status-sample`, `ui-notification-sample`).
+* All 6 sample plugins in [`sample-plugins/`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins):
+  - [`checksum-verifier-plugin`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins/checksum-verifier-plugin) (`checksum-verifier.xdmplugin`)
+  - [`proxy-provider-sample`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins/proxy-provider-sample) (`proxy-provider.xdmplugin`)
+  - [`ui-notification-sample`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins/ui-notification-sample) (`ui-notification.xdmplugin`)
+  - [`v2-sample-plugin`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins/v2-sample-plugin) (`v2-sample-plugin.xdmplugin`)
+  - [`vpn-status-sample`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins/vpn-status-sample) (`vpn-status.xdmplugin`)
+  - [`ytdlp-downloader-plugin`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-plugins/ytdlp-downloader-plugin) (`ytdlp-downloader.xdmplugin`)

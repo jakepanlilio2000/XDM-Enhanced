@@ -19,9 +19,9 @@ We welcome pull requests from community developers! To ensure seamless review an
    - Java: Follow standard Oracle Java style conventions.
    - Preserve existing code comments and docstrings.
 4. Add comprehensive unit and regression tests under `xdm-app/src/test/java/xdm/`.
-5. Run the full regression suite to ensure zero regressions:
+5. Run the full regression suite to ensure zero regressions (root `pom.xml` sets `<skipTests>true</skipTests>` by default, so include `-DskipTests=false`; configure `~/.m2/toolchains.xml` from [`packaging/toolchains.sample.xml`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/packaging/toolchains.sample.xml)):
    ```bash
-   mvn clean test
+   mvn clean test -DskipTests=false
    ```
 
 ---
@@ -29,8 +29,8 @@ We welcome pull requests from community developers! To ensure seamless review an
 ## 2. Pull Request (PR) Checklist
 
 Before submitting your PR, confirm the following items:
-- [ ] Code compiles without warnings on JDK 25.
-- [ ] `mvn test` passes 100% cleanly.
+- [ ] Code compiles without warnings on JDK 25 (via `~/.m2/toolchains.xml`).
+- [ ] `mvn test -DskipTests=false` passes 100% cleanly.
 - [ ] No internal application classes (`xdm.app.*`) are leaked into `xdm-plugin-api`.
 - [ ] Subprocess executions strictly pass discrete array/list arguments (no command-line shell string concatenation).
 - [ ] New features include corresponding documentation updates.

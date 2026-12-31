@@ -43,6 +43,10 @@ Verify all release binaries against [`SHA256SUMS.txt`](https://github.com/jakepa
       <td><code>b7aa6922f5739b6d91864f24b349cf1ea922ea903c0d88cdb92f9c7e938e8d98</code></td>
     </tr>
     <tr>
+      <td><strong>xdmsetup-1.2.0.msi</strong></td>
+      <td><code>b7aa6922f5739b6d91864f24b349cf1ea922ea903c0d88cdb92f9c7e938e8d98</code></td>
+    </tr>
+    <tr>
       <td><strong>xdm-1.2.0-arm64.msi</strong></td>
       <td><code>af74795226fa79988d12994872eb1b4dec6b3a23ced5b55c01fdb6e6663dda87</code></td>
     </tr>
@@ -157,12 +161,12 @@ Verify all release binaries against [`SHA256SUMS.txt`](https://github.com/jakepa
 
 ## [1.1.0] — 2026-11-24
 
-First stable release of the `1.1.x` line — graduating the **Modular Plugin SDK v2** (`xdm-plugin-api:1.1.0`, Specification 2.0.0) and syncing upstream core media muxing, HLS playlist capture, link refresh, IPv4 networking, and desktop accessibility fixes.
+First stable release of the `1.1.x` line — graduating the **Modular Plugin SDK v2** (`xdm-plugin-api:1.1.0`, host `API_VERSION = "1.1.0"`) and syncing upstream core media muxing, HLS playlist capture, link refresh, IPv4 networking, and desktop accessibility fixes.
 
 ### Highlights & Key Improvements
 
 - **Plugin SDK v2 Graduation & Bridge Fix (`xdm-plugin-api:1.1.0`):**
-  - Stabilized the decoupled public SPI framework (`XdmPlugin`, `PluginDownloadEngine`, `ProxyProvider`, `VpnStatusProvider`, `PostDownloadProcessor`, `EventTopics`, `Registration`) with classloader isolation (`PluginFilteringClassLoader`), quarantine trust prompts, and `--safe-mode` / `--no-plugins` recovery flags.
+  - Stabilized the decoupled public SPI framework (`XdmPlugin`, `DownloadProvider`, `PluginDownloadTask`, `ProxyProvider`, `VpnStatusProvider`, `PostDownloadProcessor`, `EventTopics`, `Registration`) with classloader isolation (`PluginFilteringClassLoader`), quarantine trust prompts, and `--safe-mode` / `--no-plugins` recovery flags.
   - Fixed a signed ID collision in `PluginDownloadBridge.submitPluginTask` where negative values from `CoreUtils.uniqueId()` could violate the `< 0` error-return convention expected by plugins such as `ytdlp-downloader`.
 - **Media Muxing & Streaming Improvements:**
   - Ported upstream `xdm-core` muxer and codec handling fixes (Ogg, TS, MKV, MP4/ISO, AAC/Opus/FLAC/AC3/Vorbis, container commit paths).
@@ -298,24 +302,24 @@ Beta Preview Release of **XDM Enhanced** — introducing the **Modular Plugin SD
 ### Highlights & Key Improvements
 
 - **Decoupled Public SPI (`xdm-plugin-api`):**
-  - Plugins compile exclusively against `xdm-plugin-api:1.0.2` (Specification 2.0.0) without access to internal host classes (`xdm.app.*`, `xdm.core.*`, `xdm.manager.*`).
+  - Plugins compile exclusively against `xdm-plugin-api` (host `API_VERSION = "1.1.0"`) without access to internal host classes (`xdm.app.*`, `xdm.core.*`, `xdm.manager.*`).
   - Runtime classloaders enforce strict boundary isolation between host internals and plugin extensions.
 - **Extended Service Provider Interfaces:**
-  - `PluginDownloadEngine`: Register external or custom download engines (e.g., yt-dlp, aria2, FFmpeg streams) with first-class progress tracking, cancellation, and pause/resume lifecycle.
-  - `PluginNetworkManager` & `ProxyProfile`: Programmatically supply authenticated SOCKS5/HTTP/HTTPS proxy configurations.
-  - `PluginVpnIntegration`: Provide non-privileged status and connectivity monitoring for WireGuard and OpenVPN clients.
-  - `PluginUiContext` & `PluginView`: Contribute custom tab views, side-panel widgets, and desktop toast notifications adhering to active Light, Dark, System, and custom FlatLaf skins.
-  - `PluginSettings`: Type-safe configuration persistence with JSON backing and masked credential storage.
-- **Transparent Legacy v1 Compatibility:**
-  - Seamless coexistence via `LegacyPluginAdapter`. Legacy plugins targeting `xdm.plugin.Plugin` load and operate without recompilation or manifest modifications.
+  - `DownloadProvider` & `PluginDownloadTask`: Register external or custom download engines (e.g., yt-dlp) with progress listeners, cancellation, and pause/resume lifecycle.
+  - `ProxyProvider` & `ProxyResolution`: Programmatically supply scoped SOCKS5/HTTP/HTTPS proxy resolution.
+  - `VpnStatusProvider` & `VpnStatus`: Provide non-privileged status and telemetry monitoring for external VPN clients.
+  - UI Contributors (`ContextMenuContributor`, `ToolbarContributor`, `SettingsPanelContributor`, `DashboardWidgetContributor`, `DownloadDetailsSectionContributor`, `StatusIndicatorContributor`) & `PluginTheme`: Contribute custom Swing views and notifications adhering to active Light, Dark, System, and custom FlatLaf skins.
+  - `PluginConfig`: Key-value configuration persistence per plugin.
+- **Backward Compatibility:**
+  - Early v1 plugins implementing `XdmPlugin` continue to load and operate without breaking changes.
 - **Honest Security Posture & Quarantine:**
   - In-process Java plugins execute with user OS account privileges. Newly discovered plugins default to `UNTRUSTED` quarantine until explicitly approved.
-  - Extractors enforce strict zip-slip, symlink, archive bomb, and binary blacklists.
-- **Modernized Plugin Manager UX:**
-  - Zero dead buttons. Comprehensive status badges (`ACTIVE`, `DISABLED`, `QUARANTINED`, `CRASHED`, `RECOVERY_MODE`), toggle controls, and one-click diagnostic bundle export with credential scrubbing.
+  - Extractors enforce strict zip-slip checks, archive size limits (25 MB single / 50 MB total), and executable extension blacklists.
+- **Plugin Manager UX:**
+  - Status badges (`DISCOVERED`, `UNTRUSTED`, `ACTIVE`, `DISABLED`, `FAULTED`, `INCOMPATIBLE`, `NEEDS_RESTART`), toggle controls, and diagnostic export with credential scrubbing.
 - **Fault Tolerance & Safe Mode:**
-  - 10-second watchdog timers isolate plugin startup from the UI Event Dispatch Thread.
-  - Starting with `--safe-mode` disables third-party plugins for disaster recovery.
+  - 5-second watchdog timers (`INIT_TIMEOUT_MS = 5000L`) isolate plugin startup from blocking the app.
+  - Starting with `--safe-mode` or `--no-plugins` disables third-party plugins for disaster recovery.
 - **Multi-Platform Native Installers:**
   - Windows: NSIS Setup `.exe`, portable `.zip`, and enterprise MSI installers for x64 and ARM64.
   - macOS: Universal DMG disk images for Apple Silicon (M1-M4) and Intel x64.
@@ -627,7 +631,7 @@ Official Stable Release of **XDM Enhanced** — high-speed multi-connection segm
   - Safe subprocess execution via `ProcessBuilder` with explicit array argument passing to eliminate shell injection vulnerabilities.
 - **Browser Connection Self-Diagnostics & Troubleshooting:**
   - Added self-diagnostics panel in extension options and error pages displaying live connection state, detected issues (`host_missing`, `permission_denied`, `app_not_running`), and a "Check Connection" retry button.
-  - Safe desktop repair utility in Settings > Browser: checks and repairs Windows native messaging manifest paths and protocol handler registrations (`xdm-app://`).
+  - Safe desktop repair utility in Settings > Browser: checks and repairs loopback port `8597` reachability and Windows protocol handler registrations (`xdm-app://`).
   - Comprehensive technical troubleshooting guide: [Browser Troubleshooting Guide](/troubleshooting).
 
 ### Published Assets & Checksums (`v1.0.0-beta.6`)

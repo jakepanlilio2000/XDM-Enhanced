@@ -29,56 +29,56 @@ cd XDM-Enhanced
 
 ## 3. Compiling with Maven
 
-Build all submodules (`xdm-plugin-api`, `xdm-core`, `xdm-capture`, `xdm-torrent`, `xdm-manager`, and `xdm-app`):
+Ensure JDK 25 is registered in `~/.m2/toolchains.xml` (copy from `packaging/toolchains.sample.xml` and update `<jdkHome>`). Then build all submodules (`xdm-plugin-api`, `xdm-core`, `xdm-capture`, `xdm-torrent`, `xdm-manager`, and `xdm-app`):
 
 ```bash
-# Standard compilation and automated test run
-mvn clean package
-
-# Fast build (skipping unit test execution)
+# Fast build (pom.xml sets skipTests=true by default)
 mvn clean package -DskipTests
+
+# Build and run the full automated test suite
+mvn clean package -DskipTests=false
 ```
 
 ### Build Artifact Locations
-- **Universal Application JAR:** `xdm-app/target/xdm-app-1.2.0.jar`
+- **Universal Executable Fat JAR:** `xdm-app/target/xdm-app.jar`
 - **Plugin API JAR:** `xdm-plugin-api/target/xdm-plugin-api-1.2.0.jar`
 
 ---
 
 ## 4. Running the Application Locally
 
-Launch the compiled desktop application directly from the target output:
+Launch the compiled desktop application directly from the fat JAR output:
 
 ```bash
-java -jar xdm-app/target/xdm-app-1.2.0.jar
+java -jar xdm-app/target/xdm-app.jar
 ```
 
-To run with enhanced debug logging:
+To isolate profile state in a temporary directory during testing:
 ```bash
-java -Dxdm.debug=true -jar xdm-app/target/xdm-app-1.2.0.jar
+java -Dxdm.data.dir=/tmp/xdm-test-profile -jar xdm-app/target/xdm-app.jar
 ```
 
 ---
 
 ## 5. Running the Test Suite
 
-Execute specific regression test suites covering the core engine, browser handshake, and skin system:
+Because `skipTests` defaults to `true` in `pom.xml`, always pass `-DskipTests=false` when running Maven tests:
 
 ```bash
 # Run all tests across all modules
-mvn test
+mvn test -DskipTests=false
 
 # Run browser integration handshake test
-mvn test -Dtest=BrowserIntegrationHandshakeTest
+mvn test -DskipTests=false -Dtest=BrowserIntegrationHandshakeTest
 
 # Run full UI skin contract test
-mvn test -Dtest=FullUiSkinContractTest
+mvn test -DskipTests=false -Dtest=FullUiSkinContractTest
 
 # Run clipboard & preflight privacy tests
-mvn test -Dtest=ClipboardAndPreflightTest
+mvn test -DskipTests=false -Dtest=ClipboardAndPreflightTest
 
 # Run plugin API v2 & task adapter tests
-mvn test -Dtest=PluginApiV2AndTaskAdapterTest
+mvn test -DskipTests=false -Dtest=PluginApiV2AndTaskAdapterTest
 ```
 
 ---

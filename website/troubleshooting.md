@@ -55,10 +55,9 @@ XDM Enhanced includes an integrated self-repair utility that inspects and repair
 2. Navigate to **Settings** (⚙️) &rarr; **Browser Integration**.
 3. Under **Diagnostics & Repair**, click **Check Integration**.
 4. The tool verifies:
-   - Registry manifest entries for all installed browsers.
+   - Loopback HTTP integration (`127.0.0.1:8597`) and browser extension check-in status.
    - Existence and executable permissions of `xdm-app.exe`.
    - Windows URI protocol association (`xdm-app://`).
-   - Loopback HTTP port `8597` listener status.
 5. If any check fails, click **Repair Integration** to restore all settings automatically.
 
 ---
@@ -69,7 +68,7 @@ XDM Enhanced includes an integrated self-repair utility that inspects and repair
 Due to Digital Rights Management (DRM) encryption (Widevine / FairPlay), encrypted streams cannot be recorded or downloaded by standard download accelerators. For authorized YouTube media, use the official `ytdlp-downloader.xdmplugin` plugin with yt-dlp.
 
 ### Can I run multiple instances of XDM Enhanced?
-No. XDM Enhanced enforces single-instance execution via a local file lock and socket handshake. Launching a second instance passes any command-line download arguments to the existing running process.
+No. XDM Enhanced enforces single-instance execution by binding the loopback TCP port `127.0.0.1:8597` (`BrowserIntegration.acquire`). Launching a second instance posts its command-line arguments to `/show` on the running process and exits.
 
 ### How do I refresh an expired download link without losing progress?
 Right-click the expired download in the list &rarr; choose **Refresh Link**. A dialog appears allowing you to visit the source page and capture a new authenticated URL. Once captured, downloading resumes immediately from the exact byte where it paused.

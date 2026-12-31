@@ -3,8 +3,10 @@
 **Document Version:** 2.0.0  
 **Author:** Senior Java Architect & Independent Plugin-System Auditor  
 **Scope:** General-Purpose Extensibility Framework for XDM Enhanced  
-**Status:** Architecture Specification (`v1.1.0`)  
-**Target Release:** `v1.1.0` / `xdm-plugin-api:2.0.0` (`xdm-plugin-api:1.1.0` artifact)
+**Status:** Historical Design Reference — Implemented API is `PluginManager.API_VERSION = "1.1.0"` (`xdm-plugin-api:1.2.0`)  
+
+> [!NOTE]
+> **Historical Design Document:** This document captures the original SDK v2 architecture blueprint drafted prior to implementation. Some early package/interface names differ from the shipped API. For exact compilable signatures and manifest rules, use [`PLUGIN_API_REFERENCE.md`](PLUGIN_API_REFERENCE.md) and [`PLUGIN_DEVELOPMENT.md`](PLUGIN_DEVELOPMENT.md).
 
 ---
 
@@ -327,7 +329,7 @@ Instead of delegating to `ForkJoinPool.commonPool()`, `PluginHostContext` v2 use
 ### 8.1 Semantic Versioning Policy
 - **Host Engine:** Follows SemVer (`v1.0.2` $\rightarrow$ `v1.1.0`).
 - **Plugin API:** `xdm-plugin-api:2.0.0`.
-- **Backwards Compatibility Guarantee:** Any minor release `2.x.y` will maintain binary and source compatibility for all `2.0.0` plugins.
+- **Backwards Compatibility Guarantee:** Any minor release `1.x.y` maintains binary and source compatibility for existing `1.0.x` / `1.1.0` plugins. (`PluginManager.API_VERSION` is currently `"1.1.0"`.)
 
 ### 8.2 V1 Plugin Coexistence via `LegacyV1PluginAdapter`
 Existing plugins compiled against `xdm-plugin-api:1.0.x` (such as `checksum-verifier-plugin:1.0.2` and `ytdlp-downloader-plugin:1.0.2`) must continue running seamlessly:
@@ -358,14 +360,15 @@ The `plugin.json` schema is versioned via `manifestVersion`:
   "author": "Community Developer",
   "entryPoint": "com.example.AdvancedPlugin",
   "minAppVersion": "1.1.0",
-  "minApiVersion": "2.0.0",
-  "apiCompatibility": "^2.0.0",
+  "minApiVersion": "1.1.0",
+  "apiCompatibility": ">=1.1.0 <2.0.0",
   "capabilities": [
     "DOWNLOAD_PROVIDER",
     "NETWORK_PROXY",
     "VPN_STATUS",
     "POST_DOWNLOAD_PROCESSOR",
-    "UI_CONTRIBUTOR"
+    "CONTEXT_MENU",
+    "SETTINGS_PANEL"
   ]
 }
 ```

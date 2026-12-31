@@ -11,7 +11,7 @@ XDM Enhanced includes two permanent built-in theme presets:
 1. **XDM Enhanced (Default):**
    - Modern, high-DPI desktop interface powered by FlatLaf.
    - Dynamic **Light**, **Dark**, or **Follow System** theme switching.
-   - Four vibrant accent swatches: **Emerald Green**, **Purple**, **Ocean Blue**, and **Amber Gold**.
+   - Six vibrant accent presets: **Blue** (`#3B82F6`), **Cyan** (`#06B6D4`), **Green** (`#10B981`), **Amber** (`#F59E0B`), **Purple** (`#8B5CF6`), and **Rose** (`#F43F5E`).
 2. **Original XDM (`classic_xdm`):**
    - Authentic 1:1 recreation of the upstream [`subhra74/xdm`](https://github.com/subhra74/xdm) interface (`AppToolBar`, `FilterListPanel`, classic transfer list, FlatMac Dark/Light palettes).
 
@@ -22,14 +22,14 @@ XDM Enhanced includes two permanent built-in theme presets:
 You can set custom wallpaper artwork behind the main window and transfer lists:
 
 1. Open XDM Enhanced &rarr; **Settings** (⚙️) &rarr; **Appearance**.
-2. Under **Theme**, choose between **Light**, **Dark**, or **Original XDM**.
+2. Under **Theme**, choose between **Light**, **Dark**, or **System** (and choose built-in **XDM Enhanced**, **Original XDM**, or any installed custom skin).
 3. Under **Background Wallpaper**:
    - Click **Browse** and select any PNG, JPG, or WebP image.
    - **Display Mode:**
-     - `COVER`: Scales image proportionally to fill the full window.
-     - `CONTAIN`: Scales image proportionally to fit without cropping.
-     - `TILE`: Repeats the image as a pattern across the canvas.
-     - `CENTER`: Centers the image at original scale.
+     - `fill`: Scales image proportionally to fill the full window.
+     - `fit`: Scales image proportionally to fit without cropping.
+     - `tile`: Repeats the image as a pattern across the canvas.
+     - `center`: Centers the image at original scale.
    - **Opacity Slider:** Adjust background transparency (recommended: 15% to 30% for optimal text legibility).
 4. Click **Apply**. The new visual theme applies immediately via live hot-reloading.
 
@@ -48,7 +48,11 @@ Community designers can package full themes (Schema v1–v3) into `.xdmskin` arc
    - [`cyber-neon.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/cyber-neon.xdmskin) (Cyber Neon)
 2. In XDM Enhanced &rarr; **Settings > Appearance** &rarr; click **Install Skin**.
 3. Select the `.xdmskin` file.
-4. The skin is validated, installed into your local settings directory (`~/.xdm/skins/`), and applied instantly.
+4. The skin is validated and installed into your profile's `skins/` directory, then applied instantly:
+   - **Windows:** `%LOCALAPPDATA%\xdm-enhanced\skins\`
+   - **macOS:** `~/Library/Application Support/xdm-enhanced/skins/`
+   - **Linux:** `~/.local/share/xdm-enhanced/skins/` (or `$XDG_DATA_HOME/xdm-enhanced/skins/`)
+   - *(If launched with `-Dxdm.data.dir=<path>`, skins are stored under `<path>/skins/`.)*
 
 ---
 

@@ -11,7 +11,7 @@ This guide covers installing and running **XDM Enhanced** across supported deskt
 | **Windows Setup (.exe)** | Windows 10 & 11 (64-bit) | None (Bundled Liberica JDK 25) | NSIS Installer |
 | **Windows Portable (.zip)** | Windows 10 & 11 (64-bit) | None (Bundled Liberica JDK 25) | Standalone Zip |
 | **Windows MSI Installer** | Windows 10 & 11 (x64 / ARM64) | None (Bundled Liberica JDK 25) | Windows Installer MSI |
-| **macOS Native App (.dmg)** | macOS 12+ Monterey / Ventura / Sonoma / Sequoia | None (Bundled Liberica JDK 25) | Apple Silicon & Intel DMG |
+| **macOS Native App (.dmg)** | macOS 11+ (Big Sur through Sequoia) | None (Bundled Liberica JDK 25) | Apple Silicon & Intel DMG |
 | **Linux Native Packages** | Debian, Ubuntu, Fedora, RHEL, Arch, Manjaro | None (Bundled native JRE) | `.deb`, `.rpm`, `.pkg.tar.zst` |
 | **Linux Portable (.tar.gz)**| Any modern Linux (x64 / ARM64) | None (Bundled native JRE) | Compressed Tarball |
 | **Universal Executable (.jar)**| Any desktop OS | 64-bit Java 25+ | Runnable Fat JAR |
@@ -26,12 +26,12 @@ This guide covers installing and running **XDM Enhanced** across supported deskt
    - **Latest Stable Release:** [`XDM-Enhanced-Setup-v1.2.0-win-x64.exe`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-Setup-v1.2.0-win-x64.exe)
    - **Previous Stable (v1.1.0):** [`XDM-Enhanced-Setup-v1.1.0-win-x64.exe`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.1.0/XDM-Enhanced-Setup-v1.1.0-win-x64.exe)
 2. Launch the installer executable.
-   *Note: If Windows SmartScreen displays an "Unknown Publisher" prompt, click **More info** and select **Run anyway** (community-signed release builds).*
-3. Follow the setup wizard to choose your installation directory (default: `C:\Program Files\XDM-Enhanced`).
+   *Note: If Windows SmartScreen displays an "Unknown Publisher" prompt, click **More info** and select **Run anyway** (release builds are currently unsigned).*
+3. Follow the setup wizard to choose your installation directory (default: `C:\Program Files\XDM Enhanced`).
 4. Select optional components:
    - Create Desktop Shortcut
    - Register System Startup (runs minimized to system tray)
-   - Register Browser Native Messaging Protocol (`xdm-app://`)
+   - Register Browser Launch Protocol (`xdm-app://`)
 5. Click **Finish** to complete setup and launch XDM Enhanced.
 
 ### Option B: Windows MSI Installer (Enterprise & ARM64)
@@ -43,6 +43,7 @@ This guide covers installing and running **XDM Enhanced** across supported deskt
 1. Download [`XDM-Enhanced-v1.2.0-windows-x64.zip`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-v1.2.0-windows-x64.zip) or [`v1.1.0 Portable`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.1.0/XDM-Enhanced-v1.1.0-windows-x64.zip).
 2. Right-click the `.zip` file and select **Extract All...** to a permanent location (e.g. `C:\Tools\XDM-Enhanced` or an external USB flash drive).
 3. Open the extracted directory and double-click `xdm-app.exe`.
+   *Note: By default, the portable bundle shares your per-user `%LOCALAPPDATA%\xdm-enhanced` profile. Launch with `-Dxdm.data.dir=<path>` if you want an isolated data directory.*
 
 ---
 
@@ -108,7 +109,7 @@ The FlatLaf desktop GUI launches with native OS window decorations.
 
 ---
 
-## 4. Common Failure States & Recovery
+## 6. Common Failure States & Recovery
 
 | Failure Symptom | Probable Cause | Recovery Action |
 |:---|:---|:---|

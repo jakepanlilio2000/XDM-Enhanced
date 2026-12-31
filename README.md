@@ -75,10 +75,12 @@ The original upstream documentation is preserved in [README.UPSTREAM.md](README.
   - [Plugin v1 to v2 Migration Guide](docs/PLUGIN_V1_TO_V2_MIGRATION_GUIDE.md) — Roadmap and instructions for updating legacy v1 plugins.
   - [Plugin Security & Trust Model](docs/PLUGIN_SECURITY_AND_TRUST_MODEL.md) — Honest privilege boundaries and archive hardening defenses.
 - **Compilable Sample Projects:** Standalone samples built outside the main application module in [`sample-plugins/`](sample-plugins/):
+  - [`sample-plugins/checksum-verifier-plugin`](sample-plugins/checksum-verifier-plugin/): Automated cryptographic SHA-256 post-download verification and context-menu inspection.
   - [`sample-plugins/ytdlp-downloader-plugin`](sample-plugins/ytdlp-downloader-plugin/): Download provider with visible tasks and CLI integration.
   - [`sample-plugins/proxy-provider-sample`](sample-plugins/proxy-provider-sample/): Scoped SOCKS5/HTTP proxy profile resolution.
   - [`sample-plugins/vpn-status-sample`](sample-plugins/vpn-status-sample/): Non-privileged VPN client status and profile discovery.
   - [`sample-plugins/ui-notification-sample`](sample-plugins/ui-notification-sample/): Context menus, toolbar buttons, status pills, details tabs, and notifications.
+  - [`sample-plugins/v2-sample-plugin`](sample-plugins/v2-sample-plugin/): Complete SDK v2 sample demonstrating `PostDownloadProcessor`, `Registration` handles, dashboard widgets, and event topics.
 
 ### 6. Utilities and Automation
 - **Post-Download Action Rules:** Automated execution of user-defined commands upon transfer completion based on file extension matching, supporting secure variable substitution (`%file%`, `%file_directory%`, etc.).
@@ -141,7 +143,7 @@ Pre-compiled packages and release assets are available on the [GitHub Releases p
 ## Building from Source
 
 ### Prerequisites
-- **Java Development Kit:** 64-bit [JDK 25](https://bell-sw.com/pages/downloads/#jdk-25) (e.g., BellSoft Liberica Standard JDK 25 or OpenJDK 25).
+- **Java Development Kit:** 64-bit [JDK 25](https://bell-sw.com/pages/downloads/#jdk-25) (e.g., BellSoft Liberica Standard JDK 25 or OpenJDK 25), configured in `~/.m2/toolchains.xml` (copy from [`packaging/toolchains.sample.xml`](packaging/toolchains.sample.xml) and adjust `<jdkHome>`).
 - **Build Tool:** [Apache Maven 3.9](https://maven.apache.org/) or higher.
 - **Git:** Git 2.30 or higher.
 - **Windows Packaging (Optional):** [NSIS 3.10+](https://nsis.sourceforge.io/) for compiling `.exe` setup installers.
@@ -193,6 +195,9 @@ The public plugin API allows developers to build composable extensions across do
 - Reference implementations:
   - Checksum Verifier Plugin: [`sample-plugins/checksum-verifier.xdmplugin`](sample-plugins/checksum-verifier.xdmplugin)
   - Optional yt-dlp Integration: [`sample-plugins/ytdlp-downloader.xdmplugin`](sample-plugins/ytdlp-downloader.xdmplugin)
+  - Proxy Profile Provider: [`sample-plugins/proxy-provider.xdmplugin`](sample-plugins/proxy-provider.xdmplugin)
+  - VPN Status & Telemetry: [`sample-plugins/vpn-status.xdmplugin`](sample-plugins/vpn-status.xdmplugin)
+  - UI & Notifications Sample: [`sample-plugins/ui-notification.xdmplugin`](sample-plugins/ui-notification.xdmplugin)
   - Sample SDK v2 Processor & Widget: [`sample-plugins/v2-sample-plugin.xdmplugin`](sample-plugins/v2-sample-plugin.xdmplugin)
 
 ---

@@ -66,10 +66,10 @@ Click **Capabilities Guide** (`Alt+H`) in the header to view an interactive tabl
 If a malfunctioning third-party plugin causes crashes or prevents XDM Enhanced from starting:
 - Launch XDM Enhanced from terminal/command prompt with:
   ```powershell
-  xdman --safe-mode
+  xdm-app --safe-mode
   ```
   or
   ```powershell
-  xdman --no-plugins
+  xdm-app --no-plugins
   ```
 - Safe Mode disables all plugins for diagnostic recovery and allows you to safely remove or update problematic extensions.

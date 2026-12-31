@@ -12,7 +12,7 @@ Download verified releases, native installers, standalone archives, browser comp
       </p>
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center;">
-      <a href="/releases" class="btn-secondary" style="font-size: 0.85rem;">View Release Notes</a>
+      <AppLink href="/releases" class="btn-secondary" style="font-size: 0.85rem;">View Release Notes</AppLink>
     </div>
   </div>
 </div>
@@ -46,7 +46,7 @@ Download verified releases, native installers, standalone archives, browser comp
     <div>
       <span class="badge-pill badge-stable">Zero Installation</span>
       <h3 style="margin-top: 0.75rem;">Windows Portable Bundle</h3>
-      <p>Standalone zip archive containing the application and native runtime. Ideal for portable USB storage and non-admin enterprise environments.</p>
+      <p>Standalone zip archive containing the application and native runtime. Ideal for non-admin environments. Shares the per-user <code>xdm-enhanced</code> profile unless launched with <code>-Dxdm.data.dir=&lt;path&gt;</code>.</p>
       <ul style="font-size: 0.85rem; color: var(--vp-c-text-2); padding-left: 1.25rem; margin-top: 0.5rem;">
         <li>Format: Compressed <code>.zip</code></li>
         <li>System: Windows 10 &amp; 11 (64-bit)</li>
@@ -136,7 +136,7 @@ Install the companion browser extension to enable automatic link capturing and t
     <div style="margin-top: 1rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-Extension-Chromium-v1.2.0.zip" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Extension (.ZIP)</a>
       <div style="margin-top: 0.5rem; text-align: center;">
-        <a href="/extensions" style="font-size: 0.85rem; color: var(--vp-c-brand-1);">Installation Guide &rarr;</a>
+        <AppLink href="/extensions" style="font-size: 0.85rem; color: var(--vp-c-brand-1);">Installation Guide &rarr;</AppLink>
       </div>
     </div>
   </div>
@@ -144,13 +144,13 @@ Install the companion browser extension to enable automatic link capturing and t
   <div class="download-card">
     <div>
       <span class="badge-pill badge-verified">Mozilla Firefox</span>
-      <h3 style="margin-top: 0.75rem;">Firefox Signed Add-on</h3>
-      <p>Native Firefox add-on package (Manifest V2) supporting Firefox 109+, LibreWolf, Floorp, Waterfox, and Firefox ESR.</p>
+      <h3 style="margin-top: 0.75rem;">Firefox Add-on (Unsigned)</h3>
+      <p>Firefox add-on package (Manifest V2, currently unsigned) supporting Firefox 109+ (Developer Edition/Nightly/ESR or temporary load via <code>about:debugging</code>), LibreWolf, Floorp, and Waterfox.</p>
     </div>
     <div style="margin-top: 1rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-Extension-Firefox-v1.2.0.xpi" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Add-on (.XPI)</a>
       <div style="margin-top: 0.5rem; text-align: center;">
-        <a href="/extensions" style="font-size: 0.85rem; color: var(--vp-c-brand-1);">Installation Guide &rarr;</a>
+        <AppLink href="/extensions" style="font-size: 0.85rem; color: var(--vp-c-brand-1);">Installation Guide &rarr;</AppLink>
       </div>
     </div>
   </div>
@@ -162,7 +162,7 @@ Install the companion browser extension to enable automatic link capturing and t
 
 | Package Name | File Type | Description | Download |
 |:---|:---:|:---|:---:|
-| **Plugin API v2 (`xdm-plugin-api`)** | `.jar` | Public Java SPI specification 2.0.0 (API 1.1.0, `1.2.0` Maven artifact) for building decoupled plugins. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/xdm-plugin-api-1.2.0.jar) |
+| **Plugin API v2 (`xdm-plugin-api`)** | `.jar` | Public Java SPI jar (`1.2.0` Maven artifact; host API version `1.1.0`) for building decoupled plugins. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/xdm-plugin-api-1.2.0.jar) |
 | **yt-dlp Downloader Plugin** | `.xdmplugin` | Official download provider integrating authorized yt-dlp media extraction. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/ytdlp-downloader.xdmplugin) |
 | **Proxy Profile Provider** | `.xdmplugin` | Network provider demonstrating scoped SOCKS5/HTTP proxy profile management. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/proxy-provider.xdmplugin) |
 | **VPN Telemetry Client** | `.xdmplugin` | Non-privileged VPN client status monitoring and pause policy integration. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/vpn-status.xdmplugin) |
@@ -200,6 +200,10 @@ Verify `v1.2.0` release assets against [`SHA256SUMS.txt`](https://github.com/jak
     </tr>
     <tr>
       <td><strong>xdm-1.2.0-x64.msi</strong></td>
+      <td><code>b7aa6922f5739b6d91864f24b349cf1ea922ea903c0d88cdb92f9c7e938e8d98</code></td>
+    </tr>
+    <tr>
+      <td><strong>xdmsetup-1.2.0.msi</strong></td>
       <td><code>b7aa6922f5739b6d91864f24b349cf1ea922ea903c0d88cdb92f9c7e938e8d98</code></td>
     </tr>
     <tr>
@@ -285,6 +289,30 @@ Verify `v1.2.0` release assets against [`SHA256SUMS.txt`](https://github.com/jak
     <tr>
       <td><strong>cyber-neon.xdmskin</strong></td>
       <td><code>684d2ff6bb77c337ab93b34347100e40a4b8c6b3800fb29c8bc16d47e0bb1e23</code></td>
+    </tr>
+    <tr>
+      <td><strong>checksum-verifier.xdmplugin</strong></td>
+      <td><code>e5abfa34e8b18f3bff45f835edbecfc838e4089050df729b81a54a6933f672ee</code></td>
+    </tr>
+    <tr>
+      <td><strong>proxy-provider.xdmplugin</strong></td>
+      <td><code>dd83ff8bc27adc4615ac928ba7ef4eeb8080c6a3996c8ab43281c6ec1a29ea22</code></td>
+    </tr>
+    <tr>
+      <td><strong>ui-notification.xdmplugin</strong></td>
+      <td><code>5d252e11b9a56de2830913d5e4320ef8437e63ffd607a5d6b67202c24926bcc6</code></td>
+    </tr>
+    <tr>
+      <td><strong>v2-sample-plugin.xdmplugin</strong></td>
+      <td><code>a8190202d94c06c1fc5119102278bd1e097e12ef281170515980d1765c7c1195</code></td>
+    </tr>
+    <tr>
+      <td><strong>vpn-status.xdmplugin</strong></td>
+      <td><code>62406b0fa6b30ec08b941ac1223149d083013e98e1cc869f5cd0aabff7dbfec4</code></td>
+    </tr>
+    <tr>
+      <td><strong>ytdlp-downloader.xdmplugin</strong></td>
+      <td><code>bde0b6288b4b695779605ecd8f44c32f96080d9363c4c9c1b31cdca94bd70dd8</code></td>
     </tr>
   </tbody>
 </table>

@@ -51,13 +51,13 @@
 
 ## Developer Platform Documentation
 
-- [[Architecture Overview|Architecture-Overview]]: Multi-module system layout (`xdm-core`, `xdm-manager`, `xdm-app`, `xdm-plugin-api`).
+- [[Architecture Overview|Architecture-Overview]]: Multi-module system layout (`xdm-plugin-api`, `xdm-core`, `xdm-capture`, `xdm-torrent`, `xdm-manager`, `xdm-app`).
 - [[Building from Source|Building-from-Source]]: Complete developer build and test instructions.
 - [[Skin Developer Quick Start|Skin-Developer-Quick-Start]] & [[Skin Schema & UI Slots|Skin-Schema-and-UI-Slots]]: Authoring declarative theme packages.
 - [[Plugin SDK Quick Start|Plugin-SDK-Quick-Start]]: Writing independent plugins against `xdm-plugin-api`.
-- [[Plugin API Version Compatibility|Plugin-API-Version-Compatibility]]: Semantic version range matching (`[1.0.0, 2.0.0)`).
+- [[Plugin API Version Compatibility|Plugin-API-Version-Compatibility]]: Semantic version range matching (`>=1.0.0 <2.0.0` / `[1.0.0, 2.0.0)`).
 - [[Provider Task Integration|Provider-Task-Integration]]: Submitting third-party downloads to the central scheduler.
-- [[Browser Integration & Native Messaging|Browser-Integration-and-Native-Messaging]]: Technical specifications for the local loopback bridge.
+- [[Browser Integration & Loopback Protocol|Browser-Integration-and-Native-Messaging]]: Technical specifications for the local loopback HTTP bridge and `xdm-app://` launch protocol.
 - [[Developer Troubleshooting|Developer-Troubleshooting]]: Debugging thread deadlocks, memory leaks, and classloaders.
 - [[Contributing & Security|Contributing-and-Security]]: Code contribution guidelines and responsible vulnerability disclosure.
 

@@ -17,7 +17,7 @@ The **XDM Enhanced Companion Extension** enables automatic link capture, video s
 
   <div class="card-box">
     <h3>Mozilla Firefox</h3>
-    <p>Supports Mozilla Firefox (109+), LibreWolf, Floorp, Waterfox, and Firefox ESR. Implemented using signed <strong>Manifest V2</strong> for maximum media streaming compatibility.</p>
+    <p>Supports Mozilla Firefox (109+), LibreWolf, Floorp, Waterfox, and Firefox ESR. Implemented using <strong>Manifest V2</strong> (release <code>.xpi</code> builds are currently unsigned) for broad media streaming compatibility.</p>
     <div style="margin-top: 1rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-Extension-Firefox-v1.2.0.xpi" class="btn-primary" style="font-size: 0.85rem;">Download Firefox Add-on (.XPI)</a>
     </div>
@@ -39,10 +39,12 @@ The **XDM Enhanced Companion Extension** enables automatic link capture, video s
 
 ### Mozilla Firefox
 
+> [!NOTE]
+> Release `.xpi` packages are currently **unsigned**. Standard Firefox releases block unsigned add-ons; use **Firefox Developer Edition**, **Nightly**, or **ESR** (with `xpinstall.signatures.required = false`), or load temporarily in any Firefox via `about:debugging#/runtime/this-firefox` → **Load Temporary Add-on…**.
+
 1. Download [`XDM-Enhanced-Extension-Firefox-v1.2.0.xpi`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-Extension-Firefox-v1.2.0.xpi).
-2. Open Firefox and navigate to `about:addons`.
-3. Click the gear icon (⚙️) in the top-right and choose **Install Add-on From File...**.
-4. Select the downloaded `.xpi` file and confirm the permission prompt.
+2. In Firefox Developer Edition/Nightly/ESR, navigate to `about:addons`, click the gear icon (⚙️), and choose **Install Add-on From File...** (or load temporarily in `about:debugging`).
+3. Select the downloaded `.xpi` file and confirm the permission prompt.
 
 ---
 
@@ -71,15 +73,19 @@ The **XDM Enhanced Companion Extension** enables automatic link capture, video s
 
 ## 4. Permissions Audit
 
-The extension requests the following browser permissions:
+The extensions request only the permissions declared in their `manifest.json` files:
 
-| Permission | Purpose | Privacy Impact |
-|:---|:---|:---|
-| `webRequest` | Detects initiated downloads and intercepts media segments. | Evaluated locally; no external transmission. |
-| `nativeMessaging` | Allows communication with the XDM desktop host launcher. | Local process communication only. |
-| `contextMenus` | Adds "Download with XDM Enhanced" to right-click links. | Passive menu trigger. |
-| `storage` | Saves user preferences (e.g. video button position). | Stored in local browser storage. |
-| `activeTab` | Anchors floating video sniffer buttons to HTML5 players. | Scoped solely to the active video element. |
+| Permission | Browser | Purpose | Privacy Impact |
+|:---|:---:|:---|:---|
+| `downloads` | Chromium | Intercepts browser-initiated downloads to hand them off to XDM Enhanced. | Evaluated locally; no external transmission. |
+| `tabs` | Firefox | Tracks active tab context for media grouping and per-tab cleanup. | Local tab metadata only. |
+| `cookies` | Both | Forwards session cookies for the target download host to the local desktop app so authenticated downloads succeed. | Passed only over `127.0.0.1:8597` to the host app. |
+| `webRequest` (`webRequestBlocking` on Firefox) | Both | Detects downloadable responses and adaptive streaming manifests (HLS/DASH). | Evaluated locally; no external transmission. |
+| `contextMenus` (`menus` on Firefox) | Both | Adds "Download with XDM Enhanced" entries to right-click menus. | Passive menu trigger. |
+| `storage` | Both | Saves user preferences (e.g. excluded hosts, video button settings). | Stored in local browser storage. |
+| `alarms` | Chromium | Schedules periodic reconnect/health-check wakeups for the MV3 service worker. | Local timer only. |
+| `scripting` | Chromium | Supports bulk link extraction and content-script interaction. | Executed locally on user action. |
+| `*://*/*` (host permission) | Both | Enables media detection and floating video button injection on HTTP/HTTPS pages. | Strictly local analysis; only communicates with `127.0.0.1:8597`. |
 
 ---
 

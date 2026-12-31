@@ -12,6 +12,12 @@ Complete instructions for cloning, compiling, and running automated regression t
 | **Apache Maven** | 3.9.0 | 3.9.9+ | `mvn -v` |
 | **Git** | 2.30 | Latest | `git --version` |
 
+### Maven Toolchain Setup (`~/.m2/toolchains.xml`)
+
+Because `xdm-app` compiles at Java 25 (`java.lang.foreign`), the root `pom.xml` selects JDK 25 via `maven-toolchains-plugin` regardless of which JDK Maven itself runs on. Before building, copy [`packaging/toolchains.sample.xml`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/packaging/toolchains.sample.xml) to `~/.m2/toolchains.xml` (or merge into your existing file) and set `<jdkHome>` to your installed JDK 25 directory. Without a matching entry, the build stops with `"Cannot find matching toolchain"`.
+
+> `xdm-plugin-api`, `xdm-core`, `xdm-capture`, `xdm-torrent`, and `xdm-manager` target Java 8 bytecode — that is a compiler target, not a second toolchain.
+
 ---
 
 ## 2. Cloning the Codebase
@@ -27,59 +33,59 @@ cd XDM-Enhanced
 
 ## 3. Compiling with Apache Maven
 
-XDM Enhanced is a multi-module Maven project. The root `pom.xml` orchestrates compilation across `xdm-plugin-api`, `xdm-core`, `xdm-capture`, `xdm-torrent`, `xdm-manager`, and `xdm-app`.
+XDM Enhanced is a multi-module Maven project. The root `pom.xml` orchestrates compilation across `xdm-plugin-api`, `xdm-core`, `xdm-capture`, `xdm-torrent`, `xdm-manager`, and `xdm-app`. Tests are skipped by default (`<skipTests>true</skipTests>`), so pass `-DskipTests=false` to execute them.
 
 ```bash
 # Full clean compilation and automated unit testing
-mvn clean package
+mvn clean package -DskipTests=false
 
 # Accelerated build (skips running automated tests)
 mvn clean package -DskipTests
 ```
 
 ### Generated Build Artifacts:
-- **Executable Desktop Application:** `xdm-app/target/xdm-app-1.2.0.jar`
+- **Runnable Desktop Fat JAR:** `xdm-app/target/xdm-app.jar` (built by `maven-assembly-plugin` with `jar-with-dependencies`)
 - **Standalone Plugin Developer API:** `xdm-plugin-api/target/xdm-plugin-api-1.2.0.jar`
 
 ---
 
 ## 4. Running the Local Application
 
-Launch the desktop client directly from the compiled target output:
+Launch the desktop client directly from the compiled fat JAR:
 
 ```bash
-java -jar xdm-app/target/xdm-app-1.2.0.jar
+java -jar xdm-app/target/xdm-app.jar
 ```
 
-To enable verbose debug logging to stdout:
+To run with an isolated data directory (config, download state, logs, plugins, skins):
 ```bash
-java -Dxdm.debug=true -jar xdm-app/target/xdm-app-1.2.0.jar
+java -Dxdm.data.dir=./dev-profile -jar xdm-app/target/xdm-app.jar
 ```
 
 ---
 
 ## 5. Running Automated Regression Tests
 
-Run specific regression suites to verify core subsystem integrity:
+Always pass `-DskipTests=false` because root `pom.xml` defaults `<skipTests>true</skipTests>`:
 
 ```bash
 # Run full project test suite
-mvn test
+mvn test -DskipTests=false
 
 # Test browser integration loopback handshake
-mvn test -Dtest=BrowserIntegrationHandshakeTest
+mvn test -DskipTests=false -Dtest=BrowserIntegrationHandshakeTest
 
 # Test full-UI declarative skin contract and theme fallback
-mvn test -Dtest=FullUiSkinContractTest
+mvn test -DskipTests=false -Dtest=FullUiSkinContractTest
 
 # Test clipboard privacy filter and HEAD preflight discovery
-mvn test -Dtest=ClipboardAndPreflightTest
+mvn test -DskipTests=false -Dtest=ClipboardAndPreflightTest
 
 # Test plugin API v2 range matching and task adapter bridge
-mvn test -Dtest=PluginApiV2AndTaskAdapterTest
+mvn test -DskipTests=false -Dtest=PluginApiV2AndTaskAdapterTest
 
 # Test yt-dlp download list integration
-mvn test -Dtest=YtDlpDownloadListIntegrationTest
+mvn test -DskipTests=false -Dtest=YtDlpDownloadListIntegrationTest
 ```
 
 ---

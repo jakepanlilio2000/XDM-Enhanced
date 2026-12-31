@@ -37,7 +37,7 @@
 * [[Plugin SDK Quick Start|Plugin-SDK-Quick-Start]]
 * [[Plugin API Compatibility|Plugin-API-Version-Compatibility]]
 * [[Provider Task Integration|Provider-Task-Integration]]
-* [[Browser Native Messaging|Browser-Integration-and-Native-Messaging]]
+* [[Browser Loopback Protocol|Browser-Integration-and-Native-Messaging]]
 * [[Developer Troubleshooting|Developer-Troubleshooting]]
 * [[Contributing & Security|Contributing-and-Security]]
 

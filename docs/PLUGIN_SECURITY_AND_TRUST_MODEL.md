@@ -2,7 +2,7 @@
 
 **Document Version:** 1.0.0  
 **Scope:** Security Posture, Trust Model, and Technical Boundaries for Plugin SDK v2  
-**Target Release:** `v1.1.0` / `xdm-plugin-api:1.1.0` (Spec `2.0.0`)  
+**Target Release:** `v1.2.0` / `xdm-plugin-api:1.2.0` (Host `API_VERSION = "1.1.0"`)  
 
 ---
 
@@ -109,17 +109,17 @@ When a user installs or enables a plugin, XDM Enhanced presents a comprehensive 
 
 - **Zero Remote Exposure:** Plugin API services, event buses (`PluginEventBus`), and host context facades (`PluginHostContext`) communicate strictly in-memory within the local JVM.
 - **No Unauthenticated Remote APIs:** No server sockets, remote procedure call (RPC) listeners, or public listening ports are opened by plugins or the plugin framework.
-- **Browser Integration:** Native messaging and loopback HTTP communication (`127.0.0.1`) remain restricted to the core application browser integration and are not directly exposed to third-party plugin modification.
+- **Browser Integration:** Loopback HTTP communication (`127.0.0.1:8597`) remains restricted to the core application browser integration and is not directly exposed to third-party plugin modification.
 
 ---
 
 ## 6. Incident Recovery & Safe Mode Quarantine
 
 ### Automated Circuit Breaker
-- If the application crashes during startup due to a faulty or conflicting plugin, an internal counter records consecutive startup failures in `.crash-recovery.json`.
+- If the application crashes during startup due to a faulty or conflicting plugin, an internal counter records consecutive startup failures in `crash-recovery.json`.
 - Upon reaching **3 consecutive startup crashes**, the application triggers **Automatic Safe Mode**.
 
-### Safe Mode (`--safemode`)
+### Safe Mode (`--safe-mode` / `--no-plugins`)
 - In Safe Mode, **all third-party plugins are unconditionally quarantined and disabled** (`PluginStatus.DISABLED`).
 - No plugin entry points or background threads are initialized.
 - Users can launch the Settings $\rightarrow$ Plugins panel to diagnose fault logs, disable offending extensions, or cleanly uninstall problematic packages.

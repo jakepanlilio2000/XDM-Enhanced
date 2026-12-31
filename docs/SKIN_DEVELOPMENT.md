@@ -31,7 +31,7 @@ Welcome to the **XDM Enhanced Skin Development SDK**. This guide provides comple
 10. [Validating Skins with the CLI Tool](#10-validating-skins-with-the-cli-tool)
 11. [Installing, Exporting & Managing Skins via UI](#11-installing-exporting--managing-skins-via-ui)
 12. [Step-by-Step Tutorial: Creating a Custom Skin](#12-step-by-step-tutorial-creating-a-custom-skin)
-13. [Sample Skin: Cyber Neon](#13-sample-skin-cyber-neon)
+13. [Sample Skins Reference Library](#13-sample-skins-reference-library)
 
 ---
 
@@ -53,9 +53,9 @@ XDM Enhanced features a declarative, sandboxed skinning engine inspired by class
 
 The XDM Enhanced skin system controls the **application-rendered client area** across all main frames and modal dialogs. However, certain interface elements are governed directly by the host operating system window manager and cannot be universally styled by application skins:
 
-1. **Native OS Title Bars & Window Borders:**
-   - On Windows (DWM), macOS (Cocoa), and Linux (Wayland / X11 window managers like GNOME Shell or KWin), the top window caption, system minimize/maximize/close buttons, and outer drop shadows are rendered by the OS window manager.
-   - When FlatLaf window decorations are enabled (`FlatLaf.useWindowDecorations`), FlatLaf styles the title bar on supported platforms; however, native OS accessibility overrides or Wayland limitations may force standard system title bars.
+1. **Window Chrome & Title Bars (Schema v3 Option):**
+   - For standard skins (`chromeMode: "enhanced"` or `"upstream"`), the outer window caption, system minimize/maximize/close buttons, and drop shadows are rendered by the host OS window manager (Windows DWM, macOS Cocoa, Linux Wayland/X11).
+   - **Schema v3 skins** with `layout.chromeMode: "custom"` and `window.customTitleBar: true` / `window.hideNativeTitleBar: true` can replace the native title bar with an application-rendered title bar, custom control sprites (`mac`, `beveled`, `anime`, `steampunk`, `minimal`, or PNG overrides), compact **WindowShade** collapse, live speed ticker, and beveled outer chassis border.
 2. **Native File Choosers (`java.awt.FileDialog`):**
    - Standard operating system open/save file pickers are delegated directly to the OS shell for native desktop integration and file previewing. These dialogs are styled by the host OS, not the XDM skin engine.
 3. **OS Security & Elevation Dialogs (UAC / Polkit):**
@@ -283,10 +283,10 @@ my-skin.xdmskin
 | Field | Type | Required | Description |
 | :--- | :---: | :---: | :--- |
 | `schemaVersion` | Integer | No | Schema revision: `1` (base), `2` (regional UI), or `3` (Winamp window & widget chrome). Defaults to `1`. |
-| `id` | String | **Yes** | Unique identifier matching `^[a-z0-9_-]{3,32}$`. Built-ins (`enhanced`, `classic_xdm`) are reserved. |
-| `name` | String | **Yes** | Human-readable theme display name (1 to 64 chars). |
+| `id` | String | **Yes** | Unique identifier matching `^[a-zA-Z0-9_-]{3,64}$`. Built-ins (`enhanced`, `classic_xdm`) are reserved. |
+| `name` | String | **Yes** | Human-readable theme display name. |
 | `version` | String | **Yes** | Semantic version string (e.g., `1.0.0`). |
-| `author` | String | No | Author or creator name. |
+| `author` | String | **Yes** | Author or creator name (required non-blank by `SkinPackageValidator`). |
 | `description` | String | No | Theme summary and aesthetic overview. |
 | `minAppVersion` | String | No | Minimum compatible XDM Enhanced version (e.g., `1.0.0-beta.4`). |
 | `license` | String | No | SPDX license identifier (e.g., `GPL-3.0-or-later`, `MIT`). |
@@ -402,8 +402,8 @@ Fine-tune corner rounding:
 - `geometry.componentArc`: Global corner radius for panels and cards (`0` to `48` px).
 - `geometry.buttonArc`: Global corner radius for buttons (`0` to `48` px).
 - `geometry.popupArc`: Corner radius for menus, tooltips, and popups (`0` to `48` px).
-- `geometry.rowHeight`: Download table and list row height (`20` to `60` px).
-- `geometry.sidebarWidth`: Category navigation sidebar width (`120` to `400` px).
+- `geometry.rowHeight`: Download table and list row height (`20` to `120` px).
+- `geometry.sidebarWidth`: Category navigation sidebar width (`100` to `400` px).
 
 ### Accents & Color Palettes
 Define distinct color palettes for light and dark modes:
@@ -444,6 +444,41 @@ Map category IDs and action keys to custom PNG/JPG/WebP/GIF icons:
 #### Toolbar Action Keys
 `ADD_URL`, `ADD_MAGNET`, `ADD_TORRENT`, `RESUME`, `STOP`, `STOP_ALL`, `DELETE`, `DELETE_COMPLETED`, `SCHEDULER`, `SETTINGS`, `SORT`
 
+### Schema v3 `window` & `widgets` Blocks
+
+When `schemaVersion` is `3` and `layout.chromeMode` is `"custom"`, skins may define `window` and `widgets` (validated by `SkinPackageValidator.kt`):
+
+#### `window` properties (`SkinWindowConfig`)
+| Property | Type | Valid Values / Range | Description |
+| :--- | :---: | :---: | :--- |
+| `customTitleBar` | Boolean | `true` / `false` | Enables custom rendered titlebar (`SkinnedTitleBar`). |
+| `hideNativeTitleBar` | Boolean | `true` / `false` | Uses undecorated frame chrome instead of the OS title bar. |
+| `titleBarHeight` | Integer | `20` to `72` px | Height of the custom title bar. |
+| `titleText` | String | Optional | Custom caption displayed in the title bar. |
+| `titleAlignment` | String | `"left"`, `"center"` | Horizontal alignment of the title text. |
+| `showAppIcon` | Boolean | `true` / `false` | Shows or hides the app icon in the title bar. |
+| `showWindowShadeButton` | Boolean | `true` / `false` | Enables compact WindowShade frame collapse button. |
+| `windowShadeHeight` | Integer | `24` to `160` px | Collapsed frame height in WindowShade mode. |
+| `showStatsTicker` | Boolean | `true` / `false` | Enables live transfer speed/status ticker. |
+| `controlButtonsStyle` | String | `"mac"`, `"beveled"`, `"anime"`, `"steampunk"`, `"minimal"` | Built-in style for minimize/maximize/shade/close buttons. |
+| `titleBarTexture` | Object | `SkinWallpaperConfig` | Optional dark/light texture stripe (`mode`, `opacity`). |
+| `frameBorderWidth` | Integer | `0` to `12` px | Thickness of outer chassis border (`SkinnedFrameBorder`). |
+| `frameCornerArc` | Integer | `0` to `36` px | Outer frame corner radius. |
+| `controlIcons` | Object | `{minimize, maximize, restore, shade, close}` | Optional relative asset paths for control button icons. |
+
+Titlebar/frame color keys (`#RRGGBB` or `#AARRGGBB`): `titleBarBackgroundDark`/`Light`, `titleBarGradientStartDark`/`EndDark`, `titleBarGradientStartLight`/`EndLight`, `titleBarForegroundDark`/`Light`, `frameBorderDark`/`Light`, `frameHighlightDark`/`Light`, `frameShadowDark`/`Light`.
+
+#### `widgets` properties (`SkinWidgetsConfig`)
+| Property | Type | Valid Values / Range | Description |
+| :--- | :---: | :---: | :--- |
+| `progressBarStyle` | String | `"flat"`, `"segmented_led"`, `"gradient_glow"`, `"brass_gauge"`, `"striped_candy"` | Progress bar rendering style. |
+| `progressSegments` | Integer | `4` to `48` | Segment count for `segmented_led` progress bars. |
+| `buttonBevelStyle` | String | `"flat"`, `"beveled_3d"`, `"pill_glow"`, `"riveted_brass"`, `"neon_outline"` | Toolbar/action button bevel style. |
+| `showScanlines` | Boolean | `true` / `false` | Enables optional CRT scanline overlay. |
+| `scanlineOpacity` | Float | `0.0` to `1.0` | Scanline overlay alpha opacity (default `0.08`). |
+
+Widget color keys (`#RRGGBB` or `#AARRGGBB`): `progressTrackDark`/`Light`, `progressFillStartDark`/`EndDark`, `progressFillStartLight`/`EndLight`, `buttonSurfaceDark`/`Light`, `buttonHighlightDark`/`Light`, `buttonShadowDark`/`Light`.
+
 ### FlatLaf UI Defaults
 Inject raw FlatLaf styling variables directly into `UIManager`:
 ```json
@@ -477,9 +512,10 @@ XDM Enhanced enforces strict automated verification when installing or parsing s
    - Fonts: `.ttf`, `.otf`
    - Documentation: `.txt`, `.md`
 5. **Manifest Constraints:**
-   - `id`: Must match `^[a-z0-9_-]{3,32}$`. Reserved IDs (`enhanced`, `classic_xdm`) cannot be overwritten.
+   - `id`: Must match `^[a-zA-Z0-9_-]{3,64}$`. Reserved IDs (`enhanced`, `classic_xdm`) cannot be overwritten.
+   - `name`, `version`, `author`: All required and non-blank.
    - `schemaVersion`: Must be `1`, `2`, or `3`.
-   - Numeric constraints: Arcs clamped between `0` and `48` px; padding between `0` and `64` px; dimensions between `20` and `800` px; `window.titleBarHeight` between `20` and `72` px; `window.frameBorderWidth` between `0` and `12` px.
+   - Numeric constraints: Arcs clamped between `0` and `48` px; `rowHeight` between `20` and `120` px; `sidebarWidth` between `100` and `400` px; padding between `0` and `64` px; region dimensions between `20` and `800` px; `window.titleBarHeight` between `20` and `72` px; `window.windowShadeHeight` between `24` and `160` px; `window.frameBorderWidth` between `0` and `12` px; `window.frameCornerArc` between `0` and `36` px; `widgets.progressSegments` between `4` and `48`.
    - Hex colors: Must match `#RRGGBB` or `#AARRGGBB` format.
 
 ---

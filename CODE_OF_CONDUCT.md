@@ -55,11 +55,16 @@ further defined and clarified by project maintainers.
 ## Enforcement
 
 Instances of abusive, harassing, or otherwise unacceptable behavior may be
-reported by contacting the project team at subhradasgupta64@gmail.com. All
-complaints will be reviewed and investigated and will result in a response that
-is deemed necessary and appropriate to the circumstances. The project team is
-obligated to maintain confidentiality with regard to the reporter of an incident.
-Further details of specific enforcement policies may be posted separately.
+reported privately to the repository maintainers using GitHub's private advisory
+channel at
+<https://github.com/jakepanlilio2000/XDM-Enhanced/security/advisories/new>
+(mark the report as a Code of Conduct matter), or by contacting the maintainer
+of [`jakepanlilio2000/XDM-Enhanced`](https://github.com/jakepanlilio2000/XDM-Enhanced)
+directly. All complaints will be reviewed and investigated and will result in a
+response that is deemed necessary and appropriate to the circumstances. The
+project team is obligated to maintain confidentiality with regard to the
+reporter of an incident. Further details of specific enforcement policies may be
+posted separately.
 
 Project maintainers who do not follow or enforce the Code of Conduct in good
 faith may face temporary or permanent repercussions as determined by other

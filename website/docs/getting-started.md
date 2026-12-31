@@ -16,7 +16,7 @@ Download the package appropriate for your operating system from the [Downloads P
 ### Option B: Windows Portable ZIP
 1. Download [`XDM-Enhanced-v1.2.0-windows-x64.zip`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-v1.2.0-windows-x64.zip).
 2. Extract the archive to any folder (e.g. `C:\Tools\XDM-Enhanced` or a USB drive).
-3. Double-click `xdm-app.exe` to launch. All configurations and temporary download chunks remain contained inside the portable folder.
+3. Double-click `xdm-app.exe` to launch. By default, the portable build shares your per-user `xdm-enhanced` profile directory (`%LOCALAPPDATA%\xdm-enhanced`); pass `-Dxdm.data.dir=<path>` if you want fully isolated state inside a custom folder.
 
 ### Option C: Native macOS Disk Image (.DMG)
 1. Download the disk image matching your Mac processor:

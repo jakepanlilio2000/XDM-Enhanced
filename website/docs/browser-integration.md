@@ -67,5 +67,5 @@ If you want XDM Enhanced to ignore downloads from specific internal websites, cl
 When XDM Enhanced intercepts a download from a password-protected site:
 - **Session Cookies:** The extension extracts active session cookies for the target host and securely transmits them over the local loopback socket (`127.0.0.1:8597`).
 - **User-Agent:** The desktop client replicates your exact browser `User-Agent` string to prevent remote servers from resetting authenticated sessions.
-- **Zero Third-Party Storage:** Cookies are held in transient memory only for the duration of the transfer and are never written to disk or sent to external servers.
+- **Local Resume Persistence:** Cookies and captured request headers needed to resume a transfer are stored in your local per-user `xdm-enhanced` profile folder (except `Authorization` / `Proxy-Authorization` headers and credentials, which are held in memory only). They are never sent to third-party servers.
 

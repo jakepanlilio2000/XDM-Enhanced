@@ -12,10 +12,13 @@ The project is structured as a multi-module Maven project adhering to strict arc
 XDM-Enhanced/
 ├── xdm-plugin-api/       # Public Java SPI contracts (Zero internal dependencies)
 ├── xdm-core/             # Segmented transfer engine, socket pooling, hash utilities
+├── xdm-capture/          # Media capture parsing, playlist & subtitle detection
+├── xdm-torrent/          # BitTorrent engine wrapper (libtorrent4j)
 ├── xdm-manager/          # Queue scheduler, bandwidth throttle, category rules
 ├── xdm-app/              # Swing GUI, FlatLaf skin engine, task adapter bridge
 ├── browser-extension/    # Companion browser extensions (Chromium MV3 & Firefox MV2)
-├── sample-skins/         # Reference .xdmskin theme packages (Cyber Neon)
+├── sample-plugins/       # 6 reference plugin projects demonstrating Plugin API v1/v2 SPIs
+├── sample-skins/         # 6 reference .xdmskin theme packages (Schema v2 & v3)
 └── packaging/            # NSIS installer, WiX MSI, Linux NFPM, AppCDS classlists
 ```
 
@@ -23,8 +26,10 @@ XDM-Enhanced/
 
 | Submodule | Technology | Primary Responsibility |
 |:---|:---:|:---|
-| **`xdm-plugin-api`** | Java 8+ | Standalone public API published as `xdm-plugin-api.jar`. Declares `PluginService`, `PluginContext`, `PluginEventBus`, and capability annotations. |
+| **`xdm-plugin-api`** | Java 8+ | Standalone public API published as `xdm-plugin-api.jar`. Declares `XdmPlugin`, `PluginContext`, `EventTopics`, `PluginEventListener`, and extension SPIs. |
 | **`xdm-core`** | Kotlin / Java | High-throughput byte streaming, HTTP/HTTPS client with keep-alive pooling, direct block pre-allocation, and SHA-256 verifiers. |
+| **`xdm-capture`** | Kotlin | Browser media capture handling, HLS/DASH manifest parsing, and subtitle filtering. |
+| **`xdm-torrent`** | Kotlin | Native BitTorrent and magnet engine built on `libtorrent4j` (DHT, PEX, piece recheck, file priority). |
 | **`xdm-manager`** | Kotlin | Download queue manager, category classification rules, retry schedulers, and global rate limiters. |
 | **`xdm-app`** | Kotlin / Swing | Desktop user interface, FlatLaf theming, `.xdmskin` archive parser, `PluginDownloadBridge` task adapter, and system tray integration. |
 
@@ -36,13 +41,13 @@ XDM Enhanced provides two distinct extension mechanisms:
 
 <div class="feature-grid">
   <div class="card-box">
-    <h3><a href="/developer/plugins">1. Decoupled Java Plugins (SPI v2)</a></h3>
+    <h3><AppLink href="/developer/plugins">1. Decoupled Java Plugins (SPI v2)</AppLink></h3>
     <p>Add new download protocols, third-party extractor bridges (e.g. yt-dlp), or checksum verifiers. Compiled against <code>xdm-plugin-api.jar</code> without touching application internals.</p>
   </div>
 
   <div class="card-box">
-    <h3><a href="/developer/skins">2. Declarative Skin Packages (.xdmskin)</a></h3>
-    <p>Customize the visual presentation of XDM Enhanced. Package custom window wallpapers, FlatLaf palette overrides, custom category SVGs, and modal backdrops into portable ZIP archives.</p>
+    <h3><AppLink href="/developer/skins">2. Declarative Skin Packages (.xdmskin)</AppLink></h3>
+    <p>Customize the visual presentation of XDM Enhanced. Package custom window wallpapers, FlatLaf palette overrides, custom PNG/WebP category icons, and Schema v3 window/widget styling into portable ZIP archives.</p>
   </div>
 </div>
 

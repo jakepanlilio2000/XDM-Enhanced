@@ -7,11 +7,9 @@ Only the current stable release and release candidates receive security patches 
 | Version | Supported |
 | :--- | :--- |
 | `v1.2.0` (stable) | :white_check_mark: Current Stable |
-| `v1.1.0` | :white_check_mark: Supported |
-| `v1.0.2` | :white_check_mark: Supported |
-| `v1.0.1` | :white_check_mark: Supported |
-| `v1.0.0` | :white_check_mark: Supported |
-| `< 1.0.0` | :x: End of Life / Upgrade required |
+| Active pre-releases (`> v1.2.0`) | :white_check_mark: Supported |
+| `v1.1.0` | :x: Unsupported — upgrade to `v1.2.0` |
+| `<= 1.0.2` | :x: End of Life / Upgrade required |
 
 ---
 

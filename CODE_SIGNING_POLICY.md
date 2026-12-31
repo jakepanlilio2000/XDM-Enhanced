@@ -1,38 +1,43 @@
-# Code signing policy
+# Code Signing Policy
 
-Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org)
+## Current Status
 
-## What is signed
+Release builds published from [`jakepanlilio2000/XDM-Enhanced`](https://github.com/jakepanlilio2000/XDM-Enhanced) are **currently unsigned**.
 
-Only the Windows installers (`.msi`) of Xtreme Download Manager are signed. The macOS, Linux and source releases are not covered by this
-certificate.
+This repository is an independently maintained fork of Xtreme Download Manager and is **not** covered by upstream SignPath Foundation certificates or any other third-party code signing program at this time.
 
-Every signed file is built by [GitHub Actions](.github/workflows/binaries.yml) from the source code in this
-repository ([subhra74/xdm](https://github.com/subhra74/xdm)), at the tagged release commit. Nothing built on a
-developer's machine is signed. Third-party components bundled in the installer (the Java runtime and
-libraries) are not signed with this certificate.
+Because release installers and executables are unsigned:
+- **Windows:** Microsoft Defender SmartScreen may display an "Unknown publisher" prompt on first run.
+- **macOS:** Gatekeeper may block launching the `.app`/`.dmg` until explicitly allowed via System Settings → Privacy & Security.
+- **Firefox:** Released `.xpi` add-on archives are currently unsigned (use Firefox Developer Edition/Nightly/ESR or temporary loading via `about:debugging`).
 
-## Team roles
+## Verifying Release Integrity
 
-| Role | Members |
-|---|---|
-| Committers and reviewers | [subhra74](https://github.com/subhra74) |
-| Approvers | [subhra74](https://github.com/subhra74) |
+Every published release on [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases) includes a `SHA256SUMS.txt` file generated from the release build artifacts. Before installing or running a downloaded file, verify its SHA-256 digest:
 
-- **Committers** may change the source code in this repository without further review.
-- **Reviewers** review every change proposed by anyone else (pull requests) before it is merged, paying
-  special attention to build scripts and CI configuration (`.github/`, `packaging/`, `pom.xml`).
-- **Approvers** approve each signing request by hand before a release is signed.
+```powershell
+# Windows (PowerShell)
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.2.0-win-x64.exe
+```
 
-All team members use multi-factor authentication on GitHub and SignPath.
+```bash
+# Linux / macOS
+sha256sum XDM-Enhanced-Setup-v1.2.0-win-x64.exe
+```
 
-## Privacy policy
+Compare the computed hash against the corresponding line in `SHA256SUMS.txt` on the matching GitHub Release page.
 
-This program will not transfer any information to other networked systems unless specifically requested by
-the user or the person installing or operating it. The only connection it makes on its own is a check for
-new versions, which sends no user data. See the full [privacy policy](PRIVACY.md).
+## Build Transparency & Future Plans
 
-## Reporting a problem
+- Official release artifacts are built from tagged commits in [`jakepanlilio2000/XDM-Enhanced`](https://github.com/jakepanlilio2000/XDM-Enhanced) via GitHub Actions workflows.
+- Code signing for Windows installers and macOS notarization may be evaluated in the future once sustainable signing infrastructure is available. This policy will be updated if and when signed builds begin shipping.
 
-If you believe a signed XDM file is malicious or was not built from this repository, open an issue at
-<https://github.com/subhra74/xdm/issues>, or report it to SignPath at support@signpath.io.
+## Privacy Policy
+
+See the full [Privacy Policy](PRIVACY.md) for details on network connections, local data storage, and privacy guarantees.
+
+## Reporting a Problem
+
+If you suspect a release artifact has been tampered with, fails checksum verification, or exhibits unexpected behavior, please:
+- Open an issue at <https://github.com/jakepanlilio2000/XDM-Enhanced/issues>, or
+- For security vulnerabilities, submit a private report via [GitHub Security Advisories](https://github.com/jakepanlilio2000/XDM-Enhanced/security/advisories/new) (see [SECURITY.md](SECURITY.md)).

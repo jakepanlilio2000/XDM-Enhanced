@@ -1,14 +1,14 @@
 # XDM Enhanced — Plugin API v2 Reference Specification
 
-**Public Plugin API Version:** `2.0.0`  
+**Host Plugin API Version:** `1.1.0` (`PluginManager.API_VERSION = "1.1.0"`)  
 **Host Runtime Compatibility:** `>=1.1.0`  
-**Target Milestone:** `v1.1.0`  
+**Target Milestone:** `v1.2.0`  
 **Maven Artifact Coordinates:**
 ```xml
 <dependency>
     <groupId>xdm</groupId>
     <artifactId>xdm-plugin-api</artifactId>
-    <version>1.1.0</version>
+    <version>1.2.0</version>
     <scope>provided</scope>
 </dependency>
 ```
@@ -74,59 +74,91 @@ The host interface provided to plugins during `init()`.
 ```java
 package xdm.plugin.api;
 
+import xdm.plugin.api.commands.PluginCommand;
+import xdm.plugin.api.download.DownloadProvider;
+import xdm.plugin.api.download.PluginDownloadTask;
+import xdm.plugin.api.enrichment.MetadataEnricher;
 import xdm.plugin.api.events.EventSubscription;
+import xdm.plugin.api.events.PluginEventListener;
 import xdm.plugin.api.events.PostDownloadHook;
+import xdm.plugin.api.format.FormatDetector;
+import xdm.plugin.api.media.MediaProvider;
 import xdm.plugin.api.models.DownloadInfo;
 import xdm.plugin.api.models.PluginDownloadRequest;
+import xdm.plugin.api.models.PluginMetadata;
 import xdm.plugin.api.network.ProxyProvider;
+import xdm.plugin.api.network.ProxyResolution;
+import xdm.plugin.api.network.VpnStatus;
 import xdm.plugin.api.network.VpnStatusProvider;
 import xdm.plugin.api.processors.PostDownloadProcessor;
 import xdm.plugin.api.ui.*;
+import xdm.plugin.api.url.UrlRecognizer;
 import java.io.File;
 import java.net.URI;
 import java.util.List;
+import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
-import java.util.function.BiConsumer;
 
 public interface PluginContext {
     // Identity & Storage
     PluginMetadata getMetadata();
     File getDataDirectory();
     PluginConfig getConfig();
+    String getApplicationVersion();
+    String getApiVersion();
+
+    // Legacy void registrations (v1)
+    void registerDownloadProvider(DownloadProvider provider);
+    void registerMediaProvider(MediaProvider provider);
+    void registerUrlRecognizer(UrlRecognizer recognizer);
+    void registerFormatDetector(FormatDetector detector);
+    void registerPostDownloadHook(PostDownloadHook hook);
+    void registerContextMenuContributor(ContextMenuContributor contributor);
+    void registerToolbarContributor(ToolbarContributor contributor);
+    void registerSettingsPanel(SettingsPanelContributor panel);
+    void registerCommand(PluginCommand command);
 
     // UI Registration (Disposable Handles)
-    Registration registerSettings(SettingsPanelContributor panel);
-    Registration registerContextMenu(ContextMenuContributor contributor);
-    Registration registerToolbar(ToolbarContributor contributor);
-    Registration registerDashboardWidget(DashboardWidgetContributor widget);
-    Registration registerDetailsSection(DownloadDetailsSectionContributor section);
-    Registration registerStatusIndicator(StatusIndicatorContributor indicator);
+    default Registration registerSettings(SettingsPanelContributor panel);
+    default Registration registerContextMenu(ContextMenuContributor contributor);
+    default Registration registerToolbar(ToolbarContributor contributor);
+    default Registration registerDashboardWidget(DashboardWidgetContributor widget);
+    default Registration registerDetailsSection(DownloadDetailsSectionContributor section);
+    default Registration registerStatusIndicator(StatusIndicatorContributor indicator);
 
     // Network & VPN Integration
-    Registration registerProxyProvider(ProxyProvider provider);
-    Registration registerVpnStatusProvider(VpnStatusProvider provider);
+    default Registration registerProxyProvider(ProxyProvider provider);
+    default ProxyResolution resolveProxy(URI targetUri, ProxyResolution.NetworkEngine engine);
+    default ProxyResolution resolveProxy(URI targetUri);
+    default Registration registerVpnStatusProvider(VpnStatusProvider provider);
+    default boolean isVpnPrerequisiteMet();
+    default VpnStatus getVpnStatus();
 
     // Automation & Pipeline
-    Registration registerPostDownloadProcessor(PostDownloadProcessor processor);
-    Registration registerMetadataEnricher(MetadataEnricher enricher);
+    default Registration registerPostDownloadProcessor(PostDownloadProcessor processor);
+    default Registration registerMetadataEnricher(MetadataEnricher enricher);
 
-    // Download Tasks & Recognition
-    Registration registerDownloadProvider(DownloadProvider provider);
-    Registration registerUrlRecognizer(UrlRecognizer recognizer);
-    long submitPluginTask(PluginDownloadRequest request, PluginDownloadTask task);
+    // Download Tasks & Snapshots
+    List<DownloadInfo> getDownloads();
+    void submitDownload(PluginDownloadRequest request);
+    default void createDownloadWithConfirmation(PluginDownloadRequest request);
+    default long submitPluginTask(PluginDownloadRequest request, PluginDownloadTask task);
 
     // Event Bus
-    EventSubscription subscribeTopic(String topic, BiConsumer<String, Object> listener);
-    void publishTopic(String topic, Object eventPayload);
+    default <T> void subscribe(String topic, PluginEventListener<T> listener);
+    default <T> EventSubscription subscribeTopic(String topic, PluginEventListener<T> listener);
+    default <T> void unsubscribe(String topic, PluginEventListener<T> listener);
+    default <T> void publish(String topic, T eventData);
 
     // Utilities & Logging
     void logInfo(String message);
     void logWarn(String message);
     void logError(String message, Throwable throwable);
     void showNotification(String title, String message, NotificationLevel level);
-    PluginTheme getTheme();
-    void runOnUIThread(Runnable runnable);
-    <T> CompletableFuture<T> executeAsync(Supplier<T> task);
+    default void showNotification(String title, String message, NotificationLevel level, Runnable onClick);
+    default PluginTheme getTheme();
+    default void runOnUIThread(Runnable action);
+    default <T> CompletableFuture<T> executeAsync(Callable<T> task);
 }
 ```
 
@@ -135,36 +167,46 @@ public interface PluginContext {
 ## 2. Download Provider & Task Adapter APIs
 
 ### `DownloadProvider`
-Registers an external or protocol-specific download provider (e.g. `yt-dlp`, BitTorrent extension).
+Registers an external or protocol-specific download provider (e.g. `yt-dlp`).
 
 ```java
-package xdm.plugin.api;
+package xdm.plugin.api.download;
 
-import xdm.plugin.api.models.DownloadInfo;
 import xdm.plugin.api.models.PluginDownloadRequest;
 
 public interface DownloadProvider {
-    String getProviderId();
     String getName();
-    int getPriority(); // Higher values evaluated earlier
     boolean canHandle(String url);
-    DownloadTask createDownloadTask(PluginDownloadRequest request);
+    PluginDownloadTask createDownloadTask(PluginDownloadRequest request) throws Exception;
 }
 ```
 
 ### `PluginDownloadTask`
-Full lifecycle adapter allowing custom engines to report progress and receive user pause/resume commands.
+Full lifecycle adapter allowing custom engines to report progress and receive user pause/resume/cancel commands.
 
 ```java
-package xdm.plugin.api;
+package xdm.plugin.api.download;
+
+import java.io.File;
 
 public interface PluginDownloadTask {
-    void start(DownloadTaskListener listener);
-    void pause();
-    void resume();
+    enum TaskState { READY, DOWNLOADING, PAUSED, FINISHED, FAILED, CANCELED }
+
+    void start();
+    default void pause() {}
+    default void resume() {}
+    default boolean canPause() { return true; }
+    default boolean canResume() { return true; }
     void cancel();
-    boolean canPause();
-    boolean canResume();
+
+    TaskState getState();
+    long getDownloadedBytes();
+    long getTotalBytes();
+    float getTransferSpeed();
+    String getErrorMessage();
+    default File getOutputFile() { return null; }
+    default void addProgressListener(DownloadProgressListener listener) {}
+    default void removeProgressListener(DownloadProgressListener listener) {}
 }
 ```
 
@@ -333,15 +375,20 @@ Enables components to observe active Light, Dark, or System FlatLaf skins.
 ```java
 package xdm.plugin.api.ui;
 
+import xdm.plugin.api.Registration;
 import java.awt.Color;
+import java.awt.Font;
 
 public interface PluginTheme {
     boolean isDark();
-    String getActiveSkinId();
     Color getAccentColor();
-    Color getMutedColor();
-    Color getBackgroundColor();
+    Color getContrastForeground(Color background);
+    Font getBaseFont();
+    int scale(int pixels);
+    float scale(float value);
+    String getActiveSkinId();
     Registration addThemeListener(PluginThemeListener listener);
+    void removeThemeListener(PluginThemeListener listener);
 }
 
 @FunctionalInterface
@@ -366,7 +413,7 @@ import java.io.File;
 public interface PostDownloadProcessor {
     String getName();
     default int getOrder() { return 100; } // Low values run first
-    boolean canProcess(DownloadInfo download, File downloadedFile);
+    default boolean canProcess(DownloadInfo download, File downloadedFile) { return true; }
     ProcessingResult process(DownloadInfo download, File downloadedFile) throws Exception;
 }
 ```
@@ -380,13 +427,18 @@ package xdm.plugin.api.processors;
 import java.io.File;
 
 public class ProcessingResult {
-    public static ProcessingResult success(String message);
-    public static ProcessingResult success(String message, File transformedFile);
-    public static ProcessingResult skipped(String reason);
-    public static ProcessingResult failure(String errorMessage, Throwable error);
+    public enum Status { SUCCESS, MODIFIED, REJECTED, SKIPPED }
 
-    public boolean isSuccess();
-    public File getOutputFile();
+    public static ProcessingResult success();
+    public static ProcessingResult success(String message);
+    public static ProcessingResult modified(File newFile, String message);
+    public static ProcessingResult rejected(String reason);
+    public static ProcessingResult skipped(String reason);
+
+    public Status getStatus();
+    public File getResultingFile();
+    public String getMessage();
+    public boolean isSuccessful();
 }
 ```
 

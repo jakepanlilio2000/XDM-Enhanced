@@ -21,12 +21,19 @@ To inspect what is blocking the UI:
 3. Search for the `AWT-EventQueue-0` thread. If the stack trace shows socket reads, disk I/O, or `Process.waitFor()`, wrap that operation in an asynchronous worker thread:
 
 ```kotlin
-// FIX: Dispatch blocking operations to a daemon thread
-AppExecutor.ioPool.execute {
+// In host code: dispatch blocking work on a background daemon thread
+Thread({
     val result = performBlockingNetworkQuery()
     SwingUtilities.invokeLater {
         updateUiComponent(result)
     }
+}, "XDM-Worker").apply { isDaemon = true }.start()
+
+// In plugins: use PluginContext.executeAsync(...) and runOnUIThread(...)
+context.executeAsync {
+    val result = performBlockingNetworkQuery()
+    context.runOnUIThread { updateUiComponent(result) }
+    result
 }
 ```
 
@@ -41,7 +48,7 @@ During sustained gigabit downloads with 32 parallel streams, excessive memory co
    jcmd <PID> GC.heap_dump heap.hprof
    ```
 2. Open `heap.hprof` in Eclipse Memory Analyzer (MAT) or VisualVM.
-3. Verify that `ChunkBufferPool` recycles byte arrays rather than continuously allocating new `ByteArray` instances.
+3. Inspect retained `ByteArray` allocations, active HTTP segment buffers, and unclosed streams or listeners in the dominator tree to confirm completed transfers release their memory promptly.
 
 ---
 

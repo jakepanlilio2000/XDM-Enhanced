@@ -7,10 +7,10 @@ Answers to common questions regarding **XDM Enhanced** features, licensing, secu
 ## 1. General Questions
 
 ### Is XDM Enhanced completely free and open-source?
-Yes. XDM Enhanced is 100% free software licensed under the **GNU General Public License v3.0 (GPL-3.0)** and Apache License 2.0. There are zero advertisements, zero paywalls, zero bundled adware, and zero third-party telemetry trackers.
+Yes. XDM Enhanced is 100% free software licensed under the **GNU General Public License v3.0 (GPL-3.0)** (historical `xdm-core` versions up to `9.0.9` remain under Apache License 2.0 as documented in `xdm-core/NOTICE`). There are zero advertisements, zero paywalls, zero bundled adware, and zero third-party telemetry trackers.
 
-### What is the relationship between XDM Enhanced and original XDM?
-XDM Enhanced is an independent community fork of [Xtreme Download Manager (XDM)](https://github.com/subhra74/xdm), created by **Subhra Das Gupta (`subhra74`)**. While retaining the segmented streaming concepts of the original project, XDM Enhanced was founded to upgrade the codebase to Liberica JDK 25, add native BitTorrent 2.0 via `libtorrent4j`, introduce custom FlatLaf skins and modal styling, and build a decoupled public Java plugin platform (SPI v2).
+### What is the relationship between XDM Enhanced and upstream XDM?
+XDM Enhanced is an independent community fork of [Xtreme Download Manager (XDM)](https://github.com/subhra74/xdm), created by **Subhra Das Gupta (`subhra74`)**. While retaining the segmented streaming concepts of the upstream project, XDM Enhanced was founded to upgrade the codebase to Liberica JDK 25, add native BitTorrent 2.0 via `libtorrent4j`, introduce custom FlatLaf skins and modal styling, and build a decoupled public Java plugin platform (SPI v2).
 
 ---
 
@@ -33,11 +33,14 @@ Right-click the expired download item &rarr; select **Refresh Link**. A helper w
 **No.** XDM Enhanced collects zero telemetry, zero analytics, and zero user metrics. The desktop client communicates exclusively with the download URLs you initiate, the BitTorrent swarm peers you connect with, and local loopback (`127.0.0.1:8597`) for browser extension handshakes.
 
 ### Can I run multiple instances of XDM Enhanced?
-No. XDM Enhanced enforces single-instance execution via a local file lock. If you attempt to launch a second instance, command-line arguments (such as new download URLs) are forwarded to the already-running desktop instance, and the duplicate process exits cleanly.
+No. XDM Enhanced enforces single-instance execution by binding loopback TCP port `8597` (`BrowserIntegration.acquire`). If you attempt to launch a second instance, it sends `POST /show` with its launch arguments to the already-running instance and exits cleanly.
 
 ### Where are my settings and download history stored?
-- **Installed Mode:** `C:\Users\<YourUser>\.xdm\` (Windows) or `~/.xdm/` (Linux / macOS).
-- **Portable Mode:** Stored locally inside the portable application directory under `data/`.
+XDM Enhanced stores its state (`xdm-app.config`, `active-downloads.dat`, `plugins/`, `skins/`, `logs/`, and `tmp/`) in the OS per-user `xdm-enhanced` directory (`AppDirs.kt`):
+- **Windows:** `%LOCALAPPDATA%\xdm-enhanced`
+- **macOS:** `~/Library/Application Support/xdm-enhanced`
+- **Linux:** `~/.local/share/xdm-enhanced` (or `$XDG_DATA_HOME/xdm-enhanced`)
+- **Portable ZIP:** Shares the same per-user `xdm-enhanced` profile by default. To run with an isolated data folder, launch with `-Dxdm.data.dir=<path>`.
 
 ---
 
@@ -46,7 +49,7 @@ No. XDM Enhanced enforces single-instance execution via a local file lock. If yo
 ### How do I completely remove XDM Enhanced?
 1. **Windows:** Open Windows Settings &rarr; Apps &rarr; Installed Apps &rarr; select **XDM Enhanced** &rarr; click **Uninstall**.
 2. **Browser Extensions:** Right-click the XDM Enhanced icon in your browser toolbar &rarr; select **Remove from Chrome** / **Remove Extension**.
-3. **User Data Cleanup (Optional):** Delete `C:\Users\<YourUser>\.xdm\` to remove remaining logs and download history databases.
+3. **User Data Cleanup (Optional):** Delete `%LOCALAPPDATA%\xdm-enhanced` (Windows), `~/Library/Application Support/xdm-enhanced` (macOS), or `~/.local/share/xdm-enhanced` (Linux) to remove remaining logs, skins, plugins, and download history databases.
 
 ---
 

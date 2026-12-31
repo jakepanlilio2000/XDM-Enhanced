@@ -1,33 +1,37 @@
-# Xtreme Download Manager: privacy policy
+# XDM Enhanced: Privacy Policy
 
-*Last updated: 8 November 2026*
+*Last updated: November 2026*
 
-Xtreme Download Manager ("XDM") is a free, open-source download manager for Windows, macOS, Linux
-and Android. This policy explains what the XDM applications send over the network, what they keep on
-your device, and what they share. The desktop app is covered first; the Android app has its own
+XDM Enhanced is a free, open-source download manager for Windows, macOS, Linux,
+and Android (where built from this repository). This policy explains what XDM Enhanced sends over the network, what it keeps on
+your device, and what it shares. The desktop app is covered first; the Android app has its own
 section, [XDM for Android](#xdm-for-android). The companion browser extension has its own policy:
 [browser-extension/chrome-store/PRIVACY.md](browser-extension/chrome-store/PRIVACY.md).
 
 ## Summary
 
-- XDM has **no accounts, no analytics, no tracking, no advertising and no crash reporting**.
-- XDM sends nothing about you or your downloads to the developer or to any third party.
-- Everything XDM stores stays **on your computer**, in its own data folder.
-- The only network connections XDM makes on its own are the downloads you ask for and a check for
-  new versions.
+- XDM Enhanced has **no accounts, no analytics, no tracking, no advertising and no crash reporting**.
+- XDM Enhanced sends nothing about you or your downloads to the developer or to any third party.
+- Everything XDM Enhanced stores stays **on your computer**, in its own data folder (`xdm-enhanced`).
+- Network connections are limited to downloads and BitTorrent transfers you initiate, optional update checks against GitHub Releases, and (only if you enable it) local-only clipboard URL detection.
 
 ## Network connections
 
 | Connection | When | What is sent |
 |---|---|---|
 | The servers of the files you download | When you start or resume a download | The request needed to fetch the file: its address, and the headers and cookies the browser used for it (see below) |
-| `api.github.com` (GitHub releases API) | Once at startup | A plain request for the latest XDM version number. Nothing about you or your downloads is included; GitHub sees your IP address as with any web request |
-| The proxy server you configured | When you set up a proxy | Download traffic goes through it, and proxy credentials when the proxy asks for them |
-| A local server on `127.0.0.1:8597` | While XDM runs | Not a connection to the internet: it accepts downloads and detected videos from the XDM browser extension on the same computer only |
+| BitTorrent peers, trackers, and DHT/PEX/LSD nodes | When you add or resume a torrent or magnet link | Standard BitTorrent protocol traffic (info-hash, piece requests, peer exchange metadata, and your IP address as required by peer-to-peer transfers). Disable DHT/PEX/LSD in BitTorrent settings if not wanted |
+| `api.github.com/repos/jakepanlilio2000/XDM-Enhanced/releases` | At startup (when update checking is enabled) or when manually checking for updates | A plain request for the latest XDM Enhanced release metadata. Nothing about you or your downloads is included; GitHub sees your IP address as with any web request |
+| The proxy server you configured (or a user-installed proxy provider plugin) | When you set up a proxy | Download traffic goes through it, and proxy credentials when the proxy asks for them |
+| A local server on `127.0.0.1:8597` | While XDM Enhanced runs | Not a connection to the internet: it accepts downloads and detected videos from the XDM Enhanced browser extension on the same computer only |
 
-When the update check finds a newer version, XDM shows a banner. Clicking it opens
-[xtremedownloadmanager.com](https://xtremedownloadmanager.com/) in your browser, where the website's
-own privacy policy applies.
+When the update check finds a newer version, XDM Enhanced shows a notification/banner linking to the
+matching release on [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases)
+(and project documentation on [jakepanlilio2000.github.io/XDM-Enhanced/](https://jakepanlilio2000.github.io/XDM-Enhanced/)).
+
+## Optional clipboard monitoring
+
+Clipboard monitoring is **disabled by default** (`monitorClipboard = false`). If you explicitly enable it in Settings, XDM Enhanced inspects clipboard text strictly **on your device** to detect supported download URLs and offers to start a transfer. Non-URL text is ignored and clipboard contents are never transmitted to any developer server or logged in full.
 
 ## Data from the browser extension
 
@@ -38,11 +42,13 @@ They are sent only to the server hosting that file.
 
 ## What XDM stores on your computer
 
-XDM keeps its state in a data folder that only your user account can read:
+XDM Enhanced keeps its state in a data folder that only your user account can read:
 
-- Windows: `%LOCALAPPDATA%\xdm-app`
-- macOS: `~/Library/Application Support/xdm-app`
-- Linux: `$XDG_DATA_HOME/xdm-app` (usually `~/.local/share/xdm-app`)
+- Windows: `%LOCALAPPDATA%\xdm-enhanced`
+- macOS: `~/Library/Application Support/xdm-enhanced`
+- Linux: `$XDG_DATA_HOME/xdm-enhanced` (usually `~/.local/share/xdm-enhanced`)
+
+You can override this location with `-Dxdm.data.dir=<path>`. (Upstream `xdm-app` data is never modified or automatically imported unless explicitly requested with `--import-legacy` / `-Dxdm.import.legacy=true`.)
 
 It contains:
 
@@ -121,4 +127,4 @@ If this policy changes, the new version will be published in this repository wit
 
 ## Contact
 
-Questions about this policy: open an issue at <https://github.com/subhra74/xdm/issues>.
+Questions about this policy: open an issue at <https://github.com/jakepanlilio2000/XDM-Enhanced/issues>.

@@ -33,7 +33,7 @@ The **XDM Enhanced Companion Browser Extension** provides automatic one-click li
 
 1. Download [`XDM-Enhanced-Extension-Firefox-v1.2.0.xpi`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-Extension-Firefox-v1.2.0.xpi).
 2. Open Firefox and navigate to `about:addons`.
-3. Click the gear icon (⚙️) above your installed extensions and choose **Install Add-on From File...**.
+3. Click the gear icon (⚙️) above your installed extensions and choose **Install Add-on From File...** (for standard Firefox, the `.xpi` is currently unsigned, so load it temporarily via `about:debugging#/runtime/this-firefox` &rarr; **Load Temporary Add-on…**, or use Firefox Developer Edition / Nightly / ESR with `xpinstall.signatures.required = false`).
 4. Select the downloaded `.xpi` file and click **Add** when prompted to confirm permissions.
 
 ---

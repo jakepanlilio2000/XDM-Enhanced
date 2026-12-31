@@ -130,7 +130,7 @@ Every screenshot below is a **Verified Runtime Capture** taken directly from act
     <div class="gallery-card-content">
       <span class="badge-pill badge-verified">Verified Runtime Capture</span>
       <h4>Browser Integration & Diagnostics</h4>
-      <p>Desktop settings for loopback port monitoring, native messaging host registration, and one-click integration repair.</p>
+      <p>Desktop settings for loopback port monitoring, <code>xdm-app://</code> protocol handler registration, and one-click integration repair.</p>
     </div>
     <div class="gallery-card-footer">
       <span>1200 × 800</span>
@@ -169,7 +169,7 @@ Every screenshot below is a **Verified Runtime Capture** taken directly from act
     <div class="gallery-card-content">
       <span class="badge-pill badge-verified">Verified Runtime Capture</span>
       <h4>About & Attribution Dialog</h4>
-      <p>Application details dialog detailing Apache-2.0 / GPL-3.0 licensing terms, build versions, and upstream project credits.</p>
+      <p>Application details dialog detailing GNU GPL v3.0 (<code>GPL-3.0-or-later</code>) licensing terms, build versions, and upstream project credits.</p>
     </div>
     <div class="gallery-card-footer">
       <span>800 × 600</span>

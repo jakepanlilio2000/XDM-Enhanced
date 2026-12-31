@@ -34,7 +34,7 @@ features:
     details: Choose modern FlatLaf, 1:1 Original XDM (subhra74/xdm), or Schema v3 .xdmskin packages with custom titlebars, compact WindowShade collapse, beveled frames, custom progress meters, and wallpapers.
   - icon: 🧩
     title: Modular Plugin SDK v2
-    details: Extensible public Java API (Specification 2.0.0) with download engines, proxy profile providers, VPN telemetry listeners, typed event bus, and quarantined safe mode.
+    details: Extensible public Java API (API 1.1.0, SDK v2 SPIs) with download engines, proxy profile providers, VPN telemetry listeners, typed event bus, and quarantined safe mode.
   - icon: 🌐
     title: Companion Browser Extensions
     details: Non-intrusive Manifest V3 (Chromium) and V2 (Firefox) extensions with local loopback verification (127.0.0.1:8597) and floating HTML5 media sniffer.
@@ -53,8 +53,8 @@ features:
       </p>
     </div>
     <div style="display: flex; gap: 0.75rem;">
-      <a href="/downloads" class="btn-primary" style="font-size: 0.875rem; padding: 0.5rem 1rem;">Get Downloads</a>
-      <a href="/releases" class="btn-secondary" style="font-size: 0.875rem; padding: 0.5rem 1rem;">Release Notes</a>
+      <AppLink href="/downloads" class="btn-primary" style="font-size: 0.875rem; padding: 0.5rem 1rem;">Get Downloads</AppLink>
+      <AppLink href="/releases" class="btn-secondary" style="font-size: 0.875rem; padding: 0.5rem 1rem;">Release Notes</AppLink>
     </div>
   </div>
 </div>
@@ -72,7 +72,7 @@ Below is a verified capture of the active desktop user interface running in mode
   />
   <div style="padding: 0.85rem 1.25rem; background: var(--vp-c-bg-soft); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; font-size: 0.85rem; color: var(--vp-c-text-2);">
     <span><span class="badge-pill badge-verified">Verified Runtime Capture</span> Desktop main window in Dark Theme with active transfers</span>
-    <a href="/screenshots" style="color: var(--vp-c-brand-1); font-weight: 600;">Browse All Screenshots &rarr;</a>
+    <AppLink href="/screenshots" style="color: var(--vp-c-brand-1); font-weight: 600;">Browse All Screenshots &rarr;</AppLink>
   </div>
 </div>
 
@@ -99,7 +99,7 @@ XDM Enhanced is built on a high-performance modular Java runtime bundled nativel
     <div>
       <span class="badge-pill badge-stable">Zero-Install Archive</span>
       <h3 style="margin-top: 0.75rem;">Windows Portable ZIP</h3>
-      <p>Fully standalone portable archive. Unpack and run without administrative privileges or registry writes. All settings stay local.</p>
+      <p>Fully standalone portable archive. Unpack and run without administrative privileges or installer registration. Shares the per-user <code>xdm-enhanced</code> profile unless launched with <code>-Dxdm.data.dir=&lt;path&gt;</code>.</p>
     </div>
     <div style="margin-top: 1.25rem;">
       <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.2.0/XDM-Enhanced-v1.2.0-windows-x64.zip" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Portable .ZIP</a>
@@ -125,7 +125,7 @@ XDM Enhanced is built on a high-performance modular Java runtime bundled nativel
 </div>
 
 <div style="text-align: center; margin: 2rem 0;">
-  <a href="/downloads" class="btn-secondary" style="padding: 0.75rem 1.5rem; font-size: 0.95rem; text-align: center;">
+  <AppLink href="/downloads" class="btn-secondary" style="padding: 0.75rem 1.5rem; font-size: 0.95rem; text-align: center;">
     View All Downloads, Extensions & SHA-256 Checksums &rarr;
-  </a>
+  </AppLink>
 </div>
