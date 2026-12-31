@@ -60,6 +60,21 @@ object ThemeManager {
     private val listeners = CopyOnWriteArrayList<ThemeChangeListener>()
     private var systemWatcher: ScheduledExecutorService? = null
     private var lastResolvedDark: Boolean? = null
+    @Volatile
+    private var cachedOsDark: Boolean? = null
+    @Volatile
+    private var cachedOsDarkAtMs: Long = 0L
+
+    private fun readOsDarkCached(): Boolean? {
+        val now = System.currentTimeMillis()
+        if (cachedOsDarkAtMs > 0L && now - cachedOsDarkAtMs < 1_000L) {
+            return cachedOsDark
+        }
+        val probed = SystemTheme.isDark()
+        cachedOsDark = probed
+        cachedOsDarkAtMs = now
+        return probed
+    }
 
     @Volatile
     private var customDefaultsRegistered: Boolean = false
@@ -96,10 +111,9 @@ object ThemeManager {
             toClear.addAll(skinAppliedKeys)
             skinAppliedKeys.clear()
         }
-        val existing = ArrayList<Any>(UIManager.getDefaults().keys)
-        for (k in existing) {
-            val s = k as? String ?: continue
-            if (s.startsWith("XDM.")) toClear.add(s)
+        val defaults = UIManager.getDefaults()
+        for (k in defaults.keys) {
+            if (k is String && k.startsWith("XDM.")) toClear.add(k)
         }
         for (k in toClear) {
             UIManager.put(k, null)
@@ -230,6 +244,8 @@ object ThemeManager {
             try {
                 if (currentTheme.equals("system", ignoreCase = true)) {
                     val osDark = SystemTheme.isDark()
+                    cachedOsDark = osDark
+                    cachedOsDarkAtMs = System.currentTimeMillis()
                     if (osDark != null && osDark != lastResolvedDark) {
                         Logger.info("OS appearance changed to ${if (osDark) "dark" else "light"}, updating theme")
                         SwingUtilities.invokeLater {
@@ -295,7 +311,7 @@ object ThemeManager {
 
         UIScale.setZoomFactor(zoomPercent / 100f)
 
-        val resolvedDark = AppMain.resolveDark(theme, SystemTheme::isDark)
+        val resolvedDark = AppMain.resolveDark(theme, ::readOsDarkCached)
         lastResolvedDark = resolvedDark
 
         val activeSkin = SkinManager.currentSkin
