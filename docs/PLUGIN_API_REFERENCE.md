@@ -2,13 +2,13 @@
 
 **Host Plugin API Version:** `1.1.0` (`PluginManager.API_VERSION = "1.1.0"`)  
 **Host Runtime Compatibility:** `>=1.1.0`  
-**Target Milestone:** `v1.2.0`  
+**Target Milestone:** `v1.3.0`  
 **Maven Artifact Coordinates:**
 ```xml
 <dependency>
     <groupId>xdm</groupId>
     <artifactId>xdm-plugin-api</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
     <scope>provided</scope>
 </dependency>
 ```

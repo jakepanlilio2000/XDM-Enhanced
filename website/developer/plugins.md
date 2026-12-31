@@ -12,13 +12,13 @@ To create an independent plugin, add `xdm-plugin-api` to your Maven `pom.xml`:
 <dependency>
     <groupId>xdm</groupId>
     <artifactId>xdm-plugin-api</artifactId>
-    <version>1.2.0</version>
+    <version>1.3.0</version>
     <scope>provided</scope>
 </dependency>
 ```
 
 > [!TIP]
-> The `xdm-plugin-api-1.2.0.jar` artifact is published in official releases and local repository builds. The host runtime reports `PluginManager.API_VERSION = "1.1.0"`. Always specify `provided` scope because the host application supplies the API runtime at execution.
+> The `xdm-plugin-api-1.3.0.jar` artifact is published in official releases and local repository builds. The host runtime reports `PluginManager.API_VERSION = "1.1.0"`. Always specify `provided` scope because the host application supplies the API runtime at execution.
 
 ---
 

@@ -30,7 +30,7 @@ const { Layout } = DefaultTheme
 
         <h2>Helpful Resources</h2>
         <ul>
-          <li><strong>Latest Release:</strong> <a :href="withBase('/releases')">XDM Enhanced v1.2.0</a></li>
+          <li><strong>Latest Release:</strong> <a :href="withBase('/releases')">XDM Enhanced v1.3.0</a></li>
           <li><strong>Browser Extensions:</strong> <a :href="withBase('/extensions')">Chrome &amp; Firefox Setup</a></li>
           <li><strong>Plugin Platform:</strong> <a :href="withBase('/developer/plugins')">Plugin API v2 Specification</a></li>
           <li><strong>Report an Issue:</strong> <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/issues" target="_blank" rel="noopener noreferrer">GitHub Issue Tracker</a></li>

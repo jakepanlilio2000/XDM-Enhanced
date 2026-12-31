@@ -18,7 +18,7 @@
 > [🌐 Official Website](https://jakepanlilio2000.github.io/XDM-Enhanced/) • 
 > [📖 Documentation & Guides](https://jakepanlilio2000.github.io/XDM-Enhanced/docs/) • 
 > [📚 Community Wiki](https://github.com/jakepanlilio2000/XDM-Enhanced/wiki) • 
-> [📦 Latest Stable (v1.2.0)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.2.0) • 
+> [📦 Latest Stable (v1.3.0)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0) • 
 > [💬 Issue Tracker](https://github.com/jakepanlilio2000/XDM-Enhanced/issues)
 
 ---

@@ -10,7 +10,7 @@ const APP_BASE_URL = "http://127.0.0.1:8597";
 const XDM_HEADERS = {
     "X-XDM-Extension": "firefox/" + (typeof browser !== "undefined" && browser.runtime && browser.runtime.getManifest
         ? browser.runtime.getManifest().version
-        : (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest().version : "1.1.4"))
+        : (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest ? chrome.runtime.getManifest().version : "1.1.5"))
 };
 
 /** Floor on how fast the long poll may be re-issued after an immediate empty reply. */

@@ -17,12 +17,12 @@ Every published release on [GitHub Releases](https://github.com/jakepanlilio2000
 
 ```powershell
 # Windows (PowerShell)
-Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.2.0-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.3.0-win-x64.exe
 ```
 
 ```bash
 # Linux / macOS
-sha256sum XDM-Enhanced-Setup-v1.2.0-win-x64.exe
+sha256sum XDM-Enhanced-Setup-v1.3.0-win-x64.exe
 ```
 
 Compare the computed hash against the corresponding line in `SHA256SUMS.txt` on the matching GitHub Release page.

@@ -62,7 +62,7 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 
 ## 5. Modular Java Plugin Platform (SDK v2)
 
-- **Independent SPI Compilation:** Plugins compile exclusively against `xdm-plugin-api.jar` (Maven artifact `1.2.0`; host `PluginManager.API_VERSION = "1.1.0"`) with zero access to internal desktop classes (`xdm.app.*`, `xdm.core.*`, `xdm.manager.*`).
+- **Independent SPI Compilation:** Plugins compile exclusively against `xdm-plugin-api.jar` (Maven artifact `1.3.0`; host `PluginManager.API_VERSION = "1.1.0"`) with zero access to internal desktop classes (`xdm.app.*`, `xdm.core.*`, `xdm.manager.*`).
 - **Expanded Service Provider Interfaces (`xdm.plugin.api.*`):**
   - `DownloadProvider` & `PluginDownloadTask`: Register external or custom download engines (such as `yt-dlp`) with progress listeners and pause/resume/cancel lifecycle.
   - `ProxyProvider` & `ProxyResolution`: Supply scoped per-URI SOCKS5/HTTP/HTTPS proxy resolution.
@@ -87,7 +87,7 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 
 ## Current Operating Parameters & Boundaries
 
-In **XDM Enhanced v1.2.0**, users should take note of the following operating parameters:
+In **XDM Enhanced v1.3.0**, users should take note of the following operating parameters:
 
 1. **yt-dlp Binary Path:** The `ytdlp-downloader.xdmplugin` requires a pre-installed `yt-dlp` executable on the host system. The executable path must be configured in Settings > Plugins.
 2. **Relocated Executable Repair:** If you move the portable XDM folder to a new directory or drive letter, run **Settings > Browser > Repair Integration** to update the Windows `xdm-app://` protocol handler registration.

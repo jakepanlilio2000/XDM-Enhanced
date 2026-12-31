@@ -1,27 +1,25 @@
-# XDM Enhanced v1.2.0
+# XDM Enhanced v1.3.0
 
-Stable Release of **XDM Enhanced** — introducing **Skin Schema v3** custom window chrome and widget styling, **5 new sample `.xdmskin` theme packages**, and **1:1 Original XDM (`subhra74/xdm`)** UI parity while preserving **Modular Plugin SDK v2** (`xdm-plugin-api`, Specification 2.0.0) compatibility.
+Stable Release of **XDM Enhanced** — delivering comprehensive engine, BitTorrent, desktop UI, skin, plugin, and browser extension bug fixes, performance optimizations, **JDK `25.0.5.1`** and dependency upgrades, refreshed AppCDS archives, and hardened packaging and CI pipelines.
 
 ---
 
 ## Release Highlights
 
-- **Skin Schema v3 Custom Window Chrome & Widget Engine (`chromeMode: "custom"`):**
-  - Declarative custom titlebars with gradient fills, header textures, alignment options, live speed/transfer stats ticker (`LcdStatsTicker`), and toggleable compact **WindowShade** frame collapse.
-  - Custom window control button styles (`mac`, `beveled`, `anime`, `steampunk`, `minimal`, plus custom PNG control overrides) and 3D beveled/riveted outer chassis borders (`SkinnedFrameBorder`).
-  - Custom `SkinnedProgressBarUI` renderers (`segmented_led`, `brass_gauge`, `striped_candy`, `gradient_glow`), `SkinnedButtonStyler` presets (`beveled_3d`, `riveted_brass`, `neon_outline`, `pill_glow`) with contrast protection, and subtle CRT scanline overlays.
-  - Enhanced `CategoryTreeRenderer` sidebar selection contrast across both dark and light custom themes.
-- **Five New Verified Sample Skins in `sample-skins/` (6 Total):**
-  - `retro-hifi.xdmskin` (**Retro Hi-Fi Console**): Brushed metallic bevel deck, textured titlebar, LCD ticker, `34px` shade toggle, segmented LED meters, `beveled_3d` buttons, and CRT scanlines.
-  - `anime-sakura.xdmskin` (**Anime Sakura Studio**): Cherry blossom wallpapers in dark and light palettes, custom anime window controls, candy-striped progress bars, and `pill_glow` buttons.
-  - `steampunk-brass.xdmskin` (**Steampunk Brass Works**): Mahogany walnut & `6px` riveted brass bezel, Victorian `steampunk` controls, `brass_gauge` progress meters, and `riveted_brass` buttons.
-  - `modern-aurora.xdmskin` (**Modern Aurora Frost**): Centered frameless titlebar with `minimal` controls, `1px` frame border, northern-lights ribbons, and `gradient_glow` progress bars.
-  - `synthwave-outrun.xdmskin` (**Synthwave Outrun 1986**): Horizon laser grid backdrop, `mac` controls, neon-outlined buttons, sunset glow bars, and subtle CRT scanlines.
-  - `cyber-neon.xdmskin` (**Cyber Neon**): Refreshed Schema v2 reference skin covering all 13 UI region slots.
-- **1:1 Original XDM (`classic_xdm` / `subhra74/xdm`) UI Parity:**
-  - Selecting **Original XDM** switches seamlessly to upstream layout mode (`chromeMode: "upstream"`): `AppToolBar` (`+ New`, `Clear`, `Sort`, `Settings`, `Search`, menu), `FilterListPanel` (`LIBRARY`, `FILE TYPES`, `Stay in touch`), `UpstreamClassicListView`, and FlatMac Dark/Light palettes under the `"Xtreme Download Manager"` window title.
-- **Modular Plugin SDK v2 Compatibility Preserved (`API 1.1.0` / Spec `2.0.0`):**
-  - Full backward compatibility for all `v1.1.0` and legacy `v1` `.xdmplugin` extensions, quarantine trust prompts, isolated `PluginFilteringClassLoader`, and recovery flags (`--safe-mode`, `--no-plugins`).
+- **Engine, Streaming & BitTorrent Fixes:**
+  - Hardened HTTP redirect/credential stripping, `Host` header handling, byte-range resumption, RFC 5987 filenames, thread-safe HTTP date parsing, and multi-chunk `SpeedLimiter` pacing.
+  - Upgraded `libtorrent4j` to `2.1.0-39` with owner-restricted SHA-256-verified native extraction, reliable hybrid/v2 info-hash matching across alerts and handle lookups, deduplicated completion notifications, and fixed proxy/`forceProxy`/anonymous-mode handling.
+  - Added queue reordering controls (`Download Next`, move up/down, move to end), persistent schedule defaults, and native cross-platform Downloads folder resolution.
+- **Desktop UI, Skins, Plugins & Performance:**
+  - Fixed SOCKS proxy config, dynamic custom window chrome recreation, `UIManager` skin leakage, `UIScale` handling, FlatLaf `3.8.1` compatibility, and Linux non-writable root folder fallback.
+  - Exported all 12 `xdm.plugin.api.*` packages in `packaging/module/module-info.java` so packaged runtimes load external plugins without `IllegalAccessError`, fixed `aarch64` plugin validation, and bumped `checksum-verifier` and `ytdlp-downloader` sample plugins to `1.1.0`.
+  - Offloaded UI snapshots and toolbar/status updates from the Swing EDT (`latestSnapshot()`), optimized `DownloadsDB.computeMetrics()`, and reduced table model allocations.
+- **Browser Extensions (Chromium MV3 `3.5.5` & Firefox MV2 `1.1.5`):**
+  - Fixed Firefox duplicate globals, Promise-only `browser.*` API usage, relative icon paths, `connector.js` state handling, XSS escaping, popup/error routing, and batched `MutationObserver` updates in `overlay.js`.
+  - Removed redundant light-DOM `overlay.css` injection and added `requestFileExts` sync support and subtitle dot normalization.
+- **JDK `25.0.5.1`, Dependencies & Packaging:**
+  - Upgraded to BellSoft Liberica `25.0.5.1+5-LTS` (with BellSoft-signed PE runtime copy replacement on Windows) and JetBrains Runtime `25.0.5.1+1-b635.117`, refreshed AppCDS class lists, and updated `kotlin 2.5.0`, `kotlinx-serialization 1.13.0`, `junit 5.14.5`, `flatlaf 3.8.1`, `conscrypt 2.10.0`, `libtorrent4j 2.1.0-39`, and `nfpm 2.49.2`.
+  - Hardened NSIS/WiX/Linux/macOS packaging scripts, fixed broken GitHub Pages links and sitemap generation, and enabled full Linux Xvfb testing and sample-plugin builds in CI.
 
 ---
 
@@ -31,7 +29,7 @@ Every release publishes a `SHA256SUMS.txt` file containing cryptographic SHA-256
 
 ```powershell
 # Verify on Windows (PowerShell)
-Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.2.0-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.3.0-win-x64.exe
 
 # Verify on Linux / macOS
 sha256sum -c SHA256SUMS.txt
@@ -39,9 +37,9 @@ sha256sum -c SHA256SUMS.txt
 
 ---
 
-## Acknowledgments & Upstream Attribution
+## Acknowledgments & Attribution
 
-- Original XDM project created by Subhra Das Gupta ([subhra74/xdm](https://github.com/subhra74/xdm)) and upstream contributors. Upstream documentation is preserved in [README.UPSTREAM.md](README.UPSTREAM.md).
+- Original XDM project created by Subhra Das Gupta ([subhra74/xdm](https://github.com/subhra74/xdm)) and contributors. Historical documentation is preserved in [README.UPSTREAM.md](README.UPSTREAM.md).
 - `libtorrent4j` wrapper created by Alden Torres and the FrostWire team.
 - `libtorrent` (Rasterbar) BitTorrent library developed by Arvid Norberg.
 - `FlatLaf` look-and-feel developed by FormDev Software GmbH.

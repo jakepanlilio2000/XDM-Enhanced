@@ -266,7 +266,13 @@ class UpdateCheckerMockTest {
                 assertTrue(UpdateChecker.compareVersions(result.releaseInfo.version, "1.0.0-beta.1") > 0)
                 assertTrue(result.releaseInfo.version.isNotBlank())
                 result.releaseInfo.installerAsset?.let { asset ->
-                    assertTrue(asset.name.endsWith(".exe") || asset.name.endsWith(".zip") || asset.name.endsWith(".tar.gz"))
+                    assertTrue(
+                        asset.name.endsWith(".exe") || asset.name.endsWith(".msi") ||
+                            asset.name.endsWith(".zip") || asset.name.endsWith(".deb") ||
+                            asset.name.endsWith(".rpm") || asset.name.endsWith(".pkg.tar.zst") ||
+                            asset.name.endsWith(".tar.gz") || asset.name.endsWith(".dmg"),
+                        "Unexpected installer asset: ${asset.name}"
+                    )
                 }
                 // Checksum asset is optional if not uploaded as a separate file asset
                 result.releaseInfo.checksumAsset?.let {

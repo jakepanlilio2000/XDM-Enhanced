@@ -71,7 +71,7 @@ Returns the current `ConfigDto` snapshot with `Cache-Control: max-age=0, no-cach
   ],
   "version": 12,
   "instanceId": "8f1c...",
-  "appVersion": "1.2.0"
+  "appVersion": "1.3.0"
 }
 ```
 
@@ -106,7 +106,7 @@ Accepts `{ "clientId": "...", "version": 12 }`. Blocks until configuration or vi
 
 | Browser Family | Manifest Version | Extension Identifier / Min Version |
 |:---|:---:|:---|
-| **Chromium** (Chrome, Edge, Brave, Opera, Vivaldi, Arc) | MV3 | `minimum_chrome_version: "103"`, `version: "3.5.4"`, `version_name: "1.2.0"` |
+| **Chromium** (Chrome, Edge, Brave, Opera, Vivaldi, Arc) | MV3 | `minimum_chrome_version: "103"`, `version: "3.5.5"`, `version_name: "1.3.0"` |
 | **Firefox** (Firefox, Floorp, Zen, LibreWolf, Waterfox) | MV2 | Gecko ID: `xdm-enhanced-browser-monitor@jakepanlilio2000.github.io`, `strict_min_version: "109.0"` |
 
 ---

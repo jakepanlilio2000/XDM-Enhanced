@@ -2,7 +2,7 @@
 
 **Document Version:** 1.0.0  
 **Scope:** Security Posture, Trust Model, and Technical Boundaries for Plugin SDK v2  
-**Target Release:** `v1.2.0` / `xdm-plugin-api:1.2.0` (Host `API_VERSION = "1.1.0"`)  
+**Target Release:** `v1.3.0` / `xdm-plugin-api:1.3.0` (Host `API_VERSION = "1.1.0"`)  
 
 ---
 

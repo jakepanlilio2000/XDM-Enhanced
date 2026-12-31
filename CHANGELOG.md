@@ -5,6 +5,26 @@ All notable changes to the XDM Enhanced project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.3.0] - 2026-12-31
+
+### Added
+- **Queue Reordering & Schedule Defaults:** Added queue position controls (`Download Next`, move up/down, move to end) with lock-free position tracking, persistent schedule default settings (`F_SCHEDULE_DEFAULTS`), and cross-platform native Downloads folder resolution (`Win32KnownFolders`, `XdgUserDirs`).
+- **Browser Extension Sync Enhancements:** Added `requestFileExts` sync support, subtitle leading-dot normalization, and improved diagnostics/error recovery across both Chromium MV3 (`3.5.5`) and Firefox MV2 (`1.1.5`) extensions.
+- **Sample Plugin Updates:** Bumped `checksum-verifier` and `ytdlp-downloader` sample plugins to `1.1.0` with `CONTEXT_MENU` capability registration.
+
+### Changed
+- **JDK & Dependency Upgrades:** Upgraded pinned build/runtime JDKs to BellSoft Liberica `25.0.5.1+5-LTS` and JetBrains Runtime `25.0.5.1+1-b635.117`, refreshed AppCDS class lists, centralized Maven dependency versions (`kotlin 2.5.0`, `kotlinx-serialization 1.13.0`, `junit 5.14.5` via BOM, `flatlaf 3.8.1`, `conscrypt 2.10.0`, `libtorrent4j 2.1.0-39`, `maven-assembly-plugin 3.8.0`, `maven-surefire-plugin 3.5.6`, `exec-maven-plugin 3.8.0`), updated `NFPM_VERSION` to `2.49.2`, and updated `vitepress`/`vue`.
+- **Performance Optimizations:** Batched `MutationObserver` updates in browser overlay scripts (`flushPendingMutations()`), eliminated EDT JNI/I/O stalls with `latestSnapshot()` caching and offloaded toolbar/status updates, and improved `DownloadsDB.computeMetrics()` and `DownloadTableModel` rendering overhead.
+- **Packaging, Scripts & CI Hardening:** Exported all 12 `xdm.plugin.api.*` packages in `packaging/module/module-info.java`, added BellSoft-signed PE runtime copy replacement and `-ReuseImage` support in `build-bundle.ps1`, hardened NSIS/WiX/Linux/macOS packaging scripts, added full Linux Xvfb test execution + sample-plugin compilation to `build.yml`, tightened `binaries.yml` permissions/checks, upgraded `pages.yml` actions to Node 24 with link/sitemap verification, and fixed `stale.yml` and `translations.yml` triggers.
+- **Documentation, Website & Wiki:** Fixed internal GitHub Pages links via `AppLink.vue`, moved `404` handling into `Layout.vue` to keep it out of `sitemap.xml`, and updated guides and checksum tables.
+
+### Fixed
+- **Core Engine, Streaming & Capture:** Fixed fallback parent-directory deletion on restart, sidecar naming, proxy/auth refresh handling, `Host` header stripping and cross-origin credential guards, premature EOF and resumed byte-range clamping, thread-safe HTTP date parsing, RFC 5987 filename decoding, `SpeedLimiter` multi-chunk burst throttling, `MatroskaDemuxer` inflation limits, and batch download stop/merge edge cases.
+- **BitTorrent Reliability & Security:** Upgraded native loader extraction to owner-restricted directories with SHA-256 verification (`2.1.0-39`), improved v2/hybrid info-hash handling across metadata parsing, handle resolution, and alert dispatch, prevented duplicate completion notifications, guarded `resume()` on completed/seeding tasks, fixed `restoreTask` cold state restoration for seeding entries, and fixed proxy/anonymous/force-proxy/PEX settings.
+- **Desktop UI, Skins & Plugins:** Fixed SOCKS proxy settings, custom window chrome recreation, `UIManager` skin leakage, `UIScale` handling, FlatLaf `3.8.1` rounded corner call (`dwmSetWindowCornerPreference`), plugin classloader/atomic upgrade handling, `PluginManifestValidator` `aarch64` detection, `SkinPackageValidator` error messages, Linux `resolveAccessibleFolder` fallback on non-writable root `/`, and `XdgUserDirs` absolute path handling.
+- **Browser Extensions:** Fixed Firefox duplicate globals, Promise-only `browser.*` API calls, broken relative icon paths, XSS escaping in `overlay.js`, redundant `overlay.css` light-DOM injection, double error launch, popup `#exclusions` hash routing, and `connector.js` state transitions.
+- **Cross-Platform Test Reliability:** Fixed `CompletionActionTest` downloader isolation, `PostDownloadActionTest` path separators, `UpdateCheckerMockTest` installer asset extensions, `TorrentDownloadPersistenceTest` loopback race, and `Phase14` Windows-only guards.
+
 ## [1.2.0] - 2026-11-24
 
 ### Added

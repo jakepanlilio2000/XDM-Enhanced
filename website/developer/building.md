@@ -41,7 +41,7 @@ mvn clean package -DskipTests=false
 
 ### Build Artifact Locations
 - **Universal Executable Fat JAR:** `xdm-app/target/xdm-app.jar`
-- **Plugin API JAR:** `xdm-plugin-api/target/xdm-plugin-api-1.2.0.jar`
+- **Plugin API JAR:** `xdm-plugin-api/target/xdm-plugin-api-1.3.0.jar`
 
 ---
 

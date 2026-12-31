@@ -12,9 +12,9 @@ Before opening a new issue on GitHub:
 
 ### Bug Report Checklist
 When filing a bug, please include:
-- **Application Version:** (e.g., `v1.2.0`)
+- **Application Version:** (e.g., `v1.3.0`)
 - **Operating System:** (e.g., Windows 11 x64, Ubuntu 24.04, macOS 14.5)
-- **Browser & Extension Version:** (e.g., Google Chrome 130, Chromium MV3 v3.5.4 / v1.2.0)
+- **Browser & Extension Version:** (e.g., Google Chrome 130, Chromium MV3 v3.5.5 / v1.3.0)
 - **Steps to Reproduce:** Exact URLs or actions that trigger the failure.
 - **Log Output:** Relevant error logs from the `xdm-enhanced` profile folder (`%LOCALAPPDATA%\xdm-enhanced\logs\` on Windows, `~/Library/Application Support/xdm-enhanced/logs/` on macOS, `~/.local/share/xdm-enhanced/logs/` on Linux) or extension console.
 

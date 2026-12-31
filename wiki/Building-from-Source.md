@@ -45,7 +45,7 @@ mvn clean package -DskipTests
 
 ### Generated Build Artifacts:
 - **Runnable Desktop Fat JAR:** `xdm-app/target/xdm-app.jar` (built by `maven-assembly-plugin` with `jar-with-dependencies`)
-- **Standalone Plugin Developer API:** `xdm-plugin-api/target/xdm-plugin-api-1.2.0.jar`
+- **Standalone Plugin Developer API:** `xdm-plugin-api/target/xdm-plugin-api-1.3.0.jar`
 
 ---
 

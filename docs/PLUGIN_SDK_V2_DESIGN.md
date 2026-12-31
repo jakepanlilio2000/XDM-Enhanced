@@ -3,7 +3,7 @@
 **Document Version:** 2.0.0  
 **Author:** Senior Java Architect & Independent Plugin-System Auditor  
 **Scope:** General-Purpose Extensibility Framework for XDM Enhanced  
-**Status:** Historical Design Reference — Implemented API is `PluginManager.API_VERSION = "1.1.0"` (`xdm-plugin-api:1.2.0`)  
+**Status:** Historical Design Reference — Implemented API is `PluginManager.API_VERSION = "1.1.0"` (`xdm-plugin-api:1.3.0`)  
 
 > [!NOTE]
 > **Historical Design Document:** This document captures the original SDK v2 architecture blueprint drafted prior to implementation. Some early package/interface names differ from the shipped API. For exact compilable signatures and manifest rules, use [`PLUGIN_API_REFERENCE.md`](PLUGIN_API_REFERENCE.md) and [`PLUGIN_DEVELOPMENT.md`](PLUGIN_DEVELOPMENT.md).

@@ -14,7 +14,7 @@ const CAPTURE_STREAMS_KEY = "captureStreams";
 
 const DEFAULT_EXTENSIONS = ".mp4, .m3u8, .mpd, .ts, .webm, .mkv, .flv, .avi, .zip, .rar, .7z, .tar, .gz, .iso, .exe, .msi, .apk, .dmg, .pkg, .pdf";
 const GITHUB_RELEASES_API = "https://api.github.com/repos/jakepanlilio2000/XDM-Enhanced/releases?per_page=5";
-const PROJECT_BASELINE_VERSION = (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version_name) || "1.2.0";
+const PROJECT_BASELINE_VERSION = (typeof chrome !== "undefined" && chrome.runtime && chrome.runtime.getManifest && chrome.runtime.getManifest().version_name) || "1.3.0";
 
 function parseSemVer(v) {
     if (!v) return { major: 0, minor: 0, patch: 0, pre: [], isPre: false };
@@ -417,7 +417,7 @@ class ExtensionOptions {
         const appVer = document.getElementById("diagAppVersion");
         if (appVer) {
             appVer.textContent = connected
-                ? (appVersion ? `v${appVersion}` : "v1.2.0")
+                ? (appVersion ? `v${appVersion}` : "v1.3.0")
                 : "Not connected";
         }
 
