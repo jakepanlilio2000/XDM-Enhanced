@@ -19,8 +19,9 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 - **Direct Block Assembly:** Allocates target file segments directly on storage without a secondary post-download copy pass, eliminating double-disk write latency.
 - **Resilient Resume Capability:** Automatically recovers interrupted transfers caused by broken sockets, router resets, or system restarts.
 - **Link Preflight & Refresh:** Discovers file attributes (size, mime type, server resume support) via non-intrusive `HEAD` / `Range: bytes=0-0` probes before initiating large transfers. If a download URL expires, the Link Refresh feature re-authenticates without restarting from scratch.
-- **Bandwidth Speed Throttling:** Global and per-task transfer rate limits to maintain network responsiveness for other applications.
-- **Queue Reordering & Persistent Schedules:** Reorder queued items (`Download Next`, move up/down, move to end) with persistent schedule defaults.
+- **HTTP Authentication & Preview While Downloading:** Full HTTP Basic and Digest (RFC 7616 SHA-256 / SHA-512-256 / MD5) authentication, plus sequential download mode (`downloadInOrder`) and a local loopback `PreviewServer` so videos and audio can be previewed while still downloading.
+- **Bandwidth Speed Throttling:** Global and per-download transfer rate limits persisted across restarts for HTTP, streaming, and BitTorrent transfers.
+- **Queue Reordering & Persistent Schedules:** Reorder queued items (`Download Next`, move up/down, move to end) with persistent schedule defaults and weekly recurring re-download (`downloadAgain`).
 
 ---
 
@@ -37,8 +38,9 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 ## 3. Companion Browser Integration & Media Sniffer
 
 - **Dual Extension Support:**
-  - **Chromium-based browsers** (Chrome, Edge, Brave, Opera, Vivaldi): Modern Manifest V3 extension (`v3.5.5`).
-  - **Mozilla Firefox:** Native Manifest V2 extension (`v1.1.5`; release `.xpi` builds are currently unsigned).
+  - **Chromium-based browsers** (Chrome, Edge, Brave, Opera, Vivaldi): Modern Manifest V3 extension (`v3.7.0`).
+  - **Mozilla Firefox:** Native Manifest V2 extension (`v1.3.0`; release `.xpi` builds are currently unsigned).
+- **Page `<track>` Subtitle Capture (`track-watcher.js`):** Captures subtitle track labels, languages, and player-loaded/blob text directly from HTML5 media elements without failing on protected CDNs.
 - **Local-Only Loopback Bridge:** Secure HTTP communication on `http://127.0.0.1:8597` with strict origin checking, localhost binding, and DNS rebinding defense (HTTP 403 Forbidden on unrecognized hosts).
 - **Floating Video Sniffer:** Non-intrusive floating grab button injected into HTML5 video players using Shadow DOM style isolation to prevent webpage CSS interference.
 - **Quality & Format Inspector:** Detects video streams (MP4, WebM, HLS/DASH) across resolutions from 4K down to 480p, indicating muxed audio tracks and estimated file sizes.
@@ -63,7 +65,7 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 
 ## 5. Modular Java Plugin Platform (SDK v2)
 
-- **Independent SPI Compilation:** Plugins compile exclusively against `xdm-plugin-api.jar` (Maven artifact `1.3.0`; host `PluginManager.API_VERSION = "1.1.0"`) with zero access to internal desktop classes (`xdm.app.*`, `xdm.core.*`, `xdm.manager.*`).
+- **Independent SPI Compilation:** Plugins compile exclusively against `xdm-plugin-api.jar` (Maven artifact `1.4.0`; host `PluginManager.API_VERSION = "1.1.0"`) with zero access to internal desktop classes (`xdm.app.*`, `xdm.core.*`, `xdm.manager.*`).
 - **Expanded Service Provider Interfaces (`xdm.plugin.api.*`):**
   - `DownloadProvider` & `PluginDownloadTask`: Register external or custom download engines (such as `yt-dlp`) with progress listeners and pause/resume/cancel lifecycle.
   - `ProxyProvider` & `ProxyResolution`: Supply scoped per-URI SOCKS5/HTTP/HTTPS proxy resolution.
@@ -86,9 +88,18 @@ XDM Enhanced is engineered from the ground up for maximum download throughput, d
 
 ---
 
+## 7. XDM Enhanced for Android (`xdm-android/`)
+
+- **Shared Kotlin Core:** Built on the same `xdm-core`, `xdm-capture`, and `xdm-manager` modules as desktop XDM Enhanced, packaged under `io.github.jakepanlilio2000.xdmenhanced` for Android 7.0+ (API 24–36).
+- **Built-in Ad-Blocking Browser:** Compiled `:adblock` filter engine (EasyList, EasyPrivacy, uBlock filters, custom filter lists, private tabs) with automatic video, HLS/DASH, and subtitle detection.
+- **Open-Source Mobile BitTorrent:** Bundled `libtorrent4j 2.1.0-39` native libraries across `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`.
+- **Mobile Power Features:** Interactive HTTP Basic/Digest/NTLM login sheet, background SHA-256/MD5 checksum verification, per-download speed limits (SQLite v4), queue reordering with `Waiting (#N)` badges, SAF folder support, and manual GitHub Releases update checker. See the [Android App Guide](/docs/android).
+
+---
+
 ## Current Operating Parameters & Boundaries
 
-In **XDM Enhanced v1.3.0**, users should take note of the following operating parameters:
+In **XDM Enhanced v1.4.0**, users should take note of the following operating parameters:
 
 1. **yt-dlp Binary Path:** The `ytdlp-downloader.xdmplugin` requires a pre-installed `yt-dlp` executable on the host system. The executable path must be configured in Settings > Plugins.
 2. **Relocated Executable Repair:** If you move the portable XDM folder to a new directory or drive letter, run **Settings > Browser > Repair Integration** to update the Windows `xdm-app://` protocol handler registration.

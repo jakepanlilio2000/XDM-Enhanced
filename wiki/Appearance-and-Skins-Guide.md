@@ -39,13 +39,13 @@ You can set custom wallpaper artwork behind the main window and transfer lists:
 
 Community designers can package full themes (Schema v1–v3) into `.xdmskin` archives containing custom window chrome, WindowShade collapse, custom progress meters, beveled buttons, scanlines, icons, fonts, and wallpapers:
 
-1. Download a sample `.xdmskin` package from the [`v1.3.0` release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0) or [`sample-skins/`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-skins):
-   - [`retro-hifi.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/retro-hifi.xdmskin) (Retro Hi-Fi Console)
-   - [`anime-sakura.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/anime-sakura.xdmskin) (Anime Sakura Studio)
-   - [`steampunk-brass.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/steampunk-brass.xdmskin) (Steampunk Brass Works)
-   - [`modern-aurora.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/modern-aurora.xdmskin) (Modern Aurora Frost)
-   - [`synthwave-outrun.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/synthwave-outrun.xdmskin) (Synthwave Outrun 1986)
-   - [`cyber-neon.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/cyber-neon.xdmskin) (Cyber Neon)
+1. Download a sample `.xdmskin` package from the [`v1.4.0` release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0) or [`sample-skins/`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/sample-skins):
+   - [`retro-hifi.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/retro-hifi.xdmskin) (Retro Hi-Fi Console)
+   - [`anime-sakura.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/anime-sakura.xdmskin) (Anime Sakura Studio)
+   - [`steampunk-brass.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/steampunk-brass.xdmskin) (Steampunk Brass Works)
+   - [`modern-aurora.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/modern-aurora.xdmskin) (Modern Aurora Frost)
+   - [`synthwave-outrun.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/synthwave-outrun.xdmskin) (Synthwave Outrun 1986)
+   - [`cyber-neon.xdmskin`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/cyber-neon.xdmskin) (Cyber Neon)
 2. In XDM Enhanced &rarr; **Settings > Appearance** &rarr; click **Install Skin**.
 3. Select the `.xdmskin` file.
 4. The skin is validated and installed into your profile's `skins/` directory, then applied instantly:

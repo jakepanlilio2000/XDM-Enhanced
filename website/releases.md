@@ -4,7 +4,29 @@ Detailed changelog and binary checksum records for all published releases of **X
 
 ---
 
-## [1.3.0] — 2026-12-31 (Latest Stable Release)
+## [1.4.0] — 2027-01-02 (Latest Stable Release)
+
+Major cross-platform release introducing **XDM Enhanced for Android** (`io.github.jakepanlilio2000.xdmenhanced`, universal APK with built-in ad-blocking browser and GPL-3.0 `libtorrent4j` BitTorrent), integrating upstream desktop features (HTTP Digest auth, live preview while downloading, per-download speed limits, page `<track>` subtitles, weekly schedule re-download, macOS Dock progress, file drag-and-drop, Linux symbolic tray icon), and updating the companion Chromium (`3.7.0`) and Firefox (`1.3.0`) browser extensions.
+
+### Highlights &amp; Key Improvements
+
+- **New — XDM Enhanced for Android (`XDM-Enhanced-v1.4.0-android.apk`):**
+  - Universal APK (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`) for Android 7.0–16 (`API 24–36`) sharing `xdm-core`, `xdm-capture`, and `xdm-manager`.
+  - Built-in ad-blocking WebView browser (`:adblock` filter engine with EasyList/EasyPrivacy/uBlock lists, custom lists, private tabs, per-site toggles) with automatic video/HLS/DASH/subtitle detection.
+  - Pure open-source BitTorrent via `libtorrent4j 2.1.0-39`, interactive HTTP Basic/Digest/NTLM login sheet, background SHA-256/MD5 checksum verification, per-download speed limits (SQLite v4), queue reordering (`Download next`, `Move up/down`, `Move to end`, `Waiting (#N)` badges), and manual GitHub Releases update checker.
+  - Security &amp; reliability audit hardening: single-use `SecureRandom` nonce tokens for SSL/adblock interstitials, hardened external `intent://` handling, `TorrentFs` path traversal fixes, Android 13/14+ notification and foreground-service lifecycle guards, and 60 passing unit tests.
+- **Desktop Engine &amp; UI Enhancements:**
+  - HTTP Digest authentication (RFC 7616 / RFC 2617), sequential `downloadInOrder` streaming + local loopback `PreviewServer` (`/play/`) to preview videos/audio while downloading, per-download speed caps persisted in `DownloadsDB`, page `<track>` subtitle capture, weekly schedule re-download (`downloadAgain`), file drag-and-drop, macOS Dock progress, overflow `MoreButton`, Linux symbolic tray icon (`xdm-enhanced-tray-symbolic`), and updated EN/JA/KO translations.
+- **Browser Extensions (Chromium MV3 `3.7.0` &amp; Firefox MV2 `1.3.0`):**
+  - Added `track-watcher.js` and `/track` IPC forwarding for page `<track>` subtitles while honoring YouTube and user Website Exclusion rules.
+
+### Published Assets &amp; Checksums (`v1.4.0`)
+
+Verify all `v1.4.0` release binaries against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/SHA256SUMS.txt) on the [`v1.4.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0).
+
+---
+
+## [1.3.0] — 2026-12-31 (Previous Stable Release)
 
 Stability, performance, extension, and toolchain release featuring **JDK `25.0.5.1`**, upgraded dependencies (`kotlin 2.5.0`, `kotlinx-serialization 1.13.0`, `junit 5.14.5`, `flatlaf 3.8.1`, `conscrypt 2.10.0`, `libtorrent4j 2.1.0-39`), refreshed AppCDS archives, browser extension fixes, and hardened packaging and CI pipelines.
 

@@ -51,7 +51,7 @@ You are free to use, modify, study, and distribute this software in accordance w
 ## 5. Project Navigation & External Resources
 
 - **GitHub Source Repository:** [https://github.com/jakepanlilio2000/XDM-Enhanced](https://github.com/jakepanlilio2000/XDM-Enhanced)
-- **Latest Release:** [GitHub Releases (v1.3.0)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0)
+- **Latest Release:** [GitHub Releases (v1.4.0)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0)
 - **Community Wiki:** [GitHub Wiki](https://github.com/jakepanlilio2000/XDM-Enhanced/wiki)
 - **Issue & Regression Tracker:** [GitHub Issues](https://github.com/jakepanlilio2000/XDM-Enhanced/issues)
 - **Original Upstream Repository:** [https://github.com/subhra74/xdm](https://github.com/subhra74/xdm)

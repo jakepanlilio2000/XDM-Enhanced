@@ -9,7 +9,12 @@ Welcome to the **XDM Enhanced** user and developer documentation. Use the guides
 <div class="feature-grid">
   <div class="card-box">
     <h3><AppLink href="/docs/getting-started">Getting Started</AppLink></h3>
-    <p>Complete installation walkthrough for Windows and portable setups, default download locations, and your first segmented download.</p>
+    <p>Complete installation walkthrough for Windows, macOS, Linux, and portable setups, default download locations, and your first segmented download.</p>
+  </div>
+
+  <div class="card-box">
+    <h3><AppLink href="/docs/android">Android App Guide</AppLink></h3>
+    <p>Install and use XDM Enhanced for Android: built-in ad-blocking browser, HLS/DASH capture, open-source <code>libtorrent4j</code> BitTorrent, checksums, and speed limits.</p>
   </div>
 
   <div class="card-box">
@@ -40,7 +45,7 @@ Welcome to the **XDM Enhanced** user and developer documentation. Use the guides
 
   <div class="card-box">
     <h3><AppLink href="/releases">Release Notes & Checksums</AppLink></h3>
-    <p>Full version changelog from initial beta releases to current v1.3.0 stable, security fixes, and SHA-256 verification hashes.</p>
+    <p>Full version changelog from initial beta releases to current v1.4.0 stable, security fixes, and SHA-256 verification hashes.</p>
   </div>
 </div>
 
@@ -91,8 +96,8 @@ Welcome to the **XDM Enhanced** user and developer documentation. Use the guides
   </div>
 
   <div class="card-box">
-    <h3><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a></h3>
-    <p>Download official stable installers, portable zips, browser extensions, and cryptographic SHA-256 sums.</p>
+    <h3><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0" target="_blank" rel="noopener noreferrer">GitHub Releases ↗</a></h3>
+    <p>Download official stable desktop installers, Android APK, portable zips, browser extensions, and cryptographic SHA-256 sums.</p>
   </div>
 </div>
 

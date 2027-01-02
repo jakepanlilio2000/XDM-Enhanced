@@ -46,7 +46,7 @@ The following six sample plugins are provided in the source repository ([`sample
 
 - **In-Process Boundary:** Manifest permissions alone do not provide JVM sandboxing. Plugins execute with user account privileges.
 - **Archive Hardening:** Defends against Zip Slip traversal, symbolic links, native binaries, and zip bombs.
-- **Safe Mode Recovery:** Launch `xdm-app --safe-mode` or `xdm-app --no-plugins` (or `java -jar xdm-app-1.3.0.jar --safe-mode`) to quarantine all plugins if a rogue add-on prevents startup.
+- **Safe Mode Recovery:** Launch `xdm-app --safe-mode` or `xdm-app --no-plugins` (or `java -jar xdm-app-1.4.0.jar --safe-mode`) to quarantine all plugins if a rogue add-on prevents startup.
 
 ---
 

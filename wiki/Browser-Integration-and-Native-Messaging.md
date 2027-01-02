@@ -17,6 +17,7 @@ Technical architecture and protocol specifications for the local HTTP loopback s
           │     ├── POST /download   (Send captured URL, cookies, and headers)
           │     ├── POST /batch      (Send bulk links up to 5,000 items / 64 MB body)
           │     ├── POST /media      (Send detected HLS/DASH/video stream metadata)
+          │     ├── POST /track      (Send page <track> subtitle labels and text)
           │     ├── POST /vid        (Pick a captured video item to download)
           │     └── POST /preview    (Fetch MP4 keyframes for popup WebCodecs preview)
           │
@@ -71,7 +72,7 @@ Returns the current `ConfigDto` snapshot with `Cache-Control: max-age=0, no-cach
   ],
   "version": 12,
   "instanceId": "8f1c...",
-  "appVersion": "1.3.0"
+  "appVersion": "1.4.0"
 }
 ```
 
@@ -106,8 +107,8 @@ Accepts `{ "clientId": "...", "version": 12 }`. Blocks until configuration or vi
 
 | Browser Family | Manifest Version | Extension Identifier / Min Version |
 |:---|:---:|:---|
-| **Chromium** (Chrome, Edge, Brave, Opera, Vivaldi, Arc) | MV3 | `minimum_chrome_version: "103"`, `version: "3.5.5"`, `version_name: "1.3.0"` |
-| **Firefox** (Firefox, Floorp, Zen, LibreWolf, Waterfox) | MV2 | Gecko ID: `xdm-enhanced-browser-monitor@jakepanlilio2000.github.io`, `strict_min_version: "109.0"` |
+| **Chromium** (Chrome, Edge, Brave, Opera, Vivaldi, Arc) | MV3 | `minimum_chrome_version: "103"`, `version: "3.7.0"`, `version_name: "1.4.0"` |
+| **Firefox** (Firefox, Floorp, Zen, LibreWolf, Waterfox) | MV2 | Gecko ID: `xdm-enhanced-browser-monitor@jakepanlilio2000.github.io`, `strict_min_version: "109.0"`, `version: "1.3.0"` |
 
 ---
 

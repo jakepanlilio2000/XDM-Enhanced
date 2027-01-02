@@ -8,7 +8,7 @@ Learn how to build, compile, and package a decoupled third-party plugin for **XD
 
 - Liberica JDK 25 or OpenJDK 25 (or JDK 8+ for plugin compilation).
 - Apache Maven 3.9+.
-- Public plugin API dependency: Maven artifact `xdm:xdm-plugin-api:1.3.0` (`xdm-plugin-api-1.3.0.jar`; host runtime `PluginManager.API_VERSION` is `"1.1.0"`).
+- Public plugin API dependency: Maven artifact `xdm:xdm-plugin-api:1.4.0` (`xdm-plugin-api-1.4.0.jar`; host runtime `PluginManager.API_VERSION` is `"1.1.0"`).
 
 ---
 
@@ -37,7 +37,7 @@ Create a new Maven project with `pom.xml`:
         <dependency>
             <groupId>xdm</groupId>
             <artifactId>xdm-plugin-api</artifactId>
-            <version>1.3.0</version>
+            <version>1.4.0</version>
             <scope>provided</scope>
         </dependency>
     </dependencies>

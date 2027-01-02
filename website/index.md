@@ -4,13 +4,13 @@ layout: home
 hero:
   name: "XDM Enhanced"
   text: "High-Speed, Modular Download Acceleration"
-  tagline: "An independent open-source download manager for desktop. Dynamic segment acceleration, BitTorrent 2.0 swarm engine, FlatLaf custom skins, and decoupled Java plugins."
+  tagline: "An independent open-source download manager for Windows, macOS, Linux, and Android. Dynamic segment acceleration, open-source BitTorrent 2.0, ad-blocking Android browser, FlatLaf custom skins, and decoupled Java plugins."
   image:
     src: /assets/site/branding/xdm-logo.svg
     alt: XDM Enhanced Logo
   actions:
     - theme: brand
-      text: Download v1.3.0 (Stable)
+      text: Download v1.4.0 (Stable)
       link: /downloads
     - theme: alt
       text: Release Notes
@@ -38,18 +38,21 @@ features:
   - icon: 🌐
     title: Companion Browser Extensions
     details: Non-intrusive Manifest V3 (Chromium) and V2 (Firefox) extensions with local loopback verification (127.0.0.1:8597) and floating HTML5 media sniffer.
+  - icon: 📱
+    title: XDM Enhanced for Android
+    details: Native Android 7.0+ client with built-in ad-blocking WebView browser, HLS/DASH video capture, open-source libtorrent4j BitTorrent, HTTP auth prompts, SHA-256/MD5 checksum verification, and per-download speed limits.
   - icon: 🛡️
     title: Privacy & Zero Pre-Download Guarantee
-    details: User-controlled clipboard monitoring strictly discards non-URLs, passwords, and tokens. Preflight only reads HTTP HEAD; never fetches payloads unconfirmed.
+    details: Zero telemetry on desktop and Android. User-controlled clipboard monitoring strictly discards non-URLs, passwords, and tokens, and preflight only reads HTTP HEAD.
 ---
 
 <div class="card-box" style="margin: 2rem 0; border-left: 4px solid var(--vp-c-brand-1);">
   <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
     <div>
       <span class="badge-pill badge-verified">Latest Stable</span>
-      <strong style="margin-left: 0.5rem; font-size: 1.05rem;">XDM Enhanced v1.3.0 is Released</strong>
+      <strong style="margin-left: 0.5rem; font-size: 1.05rem;">XDM Enhanced v1.4.0 is Released</strong>
       <p style="margin: 0.25rem 0 0 0; color: var(--vp-c-text-2); font-size: 0.9rem;">
-        Upgrades to JDK 25.0.5.1 and refreshed AppCDS archives, engine/BitTorrent/plugin/UI reliability and performance fixes, Chromium 3.5.5 and Firefox 1.1.5 extension fixes, and hardened cross-platform packaging.
+        Introduces XDM Enhanced for Android (with built-in ad-blocking browser and open-source libtorrent4j BitTorrent), desktop HTTP Digest auth, preview while downloading, per-download speed limits, page &lt;track&gt; subtitles, and updated Chromium 3.7.0 / Firefox 1.3.0 extensions.
       </p>
     </div>
     <div style="display: flex; gap: 0.75rem;">
@@ -78,7 +81,7 @@ Below is a verified capture of the active desktop user interface running in mode
 
 ## Quick Installation & Platform Matrix
 
-XDM Enhanced ships native installers and bundles for Windows, macOS, and Linux, plus a universal Java 25 JAR:
+XDM Enhanced ships native installers and bundles for Windows, macOS, Linux, and Android, plus a universal Java 25 JAR:
 
 <div class="feature-grid">
   <div class="download-card primary-card">
@@ -88,7 +91,7 @@ XDM Enhanced ships native installers and bundles for Windows, macOS, and Linux, 
       <p>Modern NSIS installer with bundled Liberica JDK 25.0.5.1 runtime, AppCDS startup acceleration, system tray integration, start menu shortcuts, and auto-registration.</p>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Setup-v1.3.0-win-x64.exe" class="btn-primary" style="width: 100%; box-sizing: border-box;">Download Setup .EXE</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-Setup-v1.4.0-win-x64.exe" class="btn-primary" style="width: 100%; box-sizing: border-box;">Download Setup .EXE</a>
       <div style="margin-top: 0.5rem; text-align: center; font-size: 0.8rem; color: var(--vp-c-text-3);">
         Supports Windows 10 & 11 (64-bit)
       </div>
@@ -97,14 +100,14 @@ XDM Enhanced ships native installers and bundles for Windows, macOS, and Linux, 
 
   <div class="download-card">
     <div>
-      <span class="badge-pill badge-stable">Zero-Install Archive</span>
-      <h3 style="margin-top: 0.75rem;">Windows Portable ZIP</h3>
-      <p>Fully standalone portable archive. Unpack and run without administrative privileges or installer registration. Shares the per-user <code>xdm-enhanced</code> profile unless launched with <code>-Dxdm.data.dir=&lt;path&gt;</code>.</p>
+      <span class="badge-pill badge-verified">New — Mobile Client</span>
+      <h3 style="margin-top: 0.75rem;">Android App (.APK)</h3>
+      <p>Universal APK for Android 7.0+ with built-in ad-blocking browser, HLS/DASH video sniffer, open-source <code>libtorrent4j</code> BitTorrent, checksum verifier, and queue controls.</p>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-v1.3.0-windows-x64.zip" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Portable .ZIP</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-v1.4.0-android.apk" class="btn-primary" style="width: 100%; box-sizing: border-box;">Download Android .APK</a>
       <div style="margin-top: 0.5rem; text-align: center; font-size: 0.8rem; color: var(--vp-c-text-3);">
-        Zero installation footprint
+        <AppLink href="/docs/android">Android Guide &rarr;</AppLink>
       </div>
     </div>
   </div>
@@ -116,7 +119,7 @@ XDM Enhanced ships native installers and bundles for Windows, macOS, and Linux, 
       <p>Platform-agnostic executable JAR for Linux, macOS, and BSD systems with an existing 64-bit Java 25 runtime.</p>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0.jar" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download App .JAR</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0.jar" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download App .JAR</a>
       <div style="margin-top: 0.5rem; text-align: center; font-size: 0.8rem; color: var(--vp-c-text-3);">
         Requires 64-bit Java 25
       </div>

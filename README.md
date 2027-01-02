@@ -9,7 +9,7 @@
 <p align="center">
   <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases"><img src="https://img.shields.io/github/v/release/jakepanlilio2000/XDM-Enhanced?style=flat-square&color=blue&label=release" alt="Latest Release"/></a>
   <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases"><img src="https://img.shields.io/github/downloads/jakepanlilio2000/XDM-Enhanced/total?style=flat-square&color=blue&label=downloads" alt="GitHub Release Downloads"/></a>
-  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS-blue?style=flat-square" alt="Supported Platforms"/>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux%20%7C%20macOS%20%7C%20Android-blue?style=flat-square" alt="Supported Platforms"/>
   <a href="LICENSE"><img src="https://img.shields.io/github/license/jakepanlilio2000/XDM-Enhanced?style=flat-square&color=blue" alt="License"/></a>
   <img src="https://img.shields.io/badge/status-active%20stable-brightgreen?style=flat-square" alt="Development Status"/>
 </p>
@@ -18,12 +18,12 @@
 > [🌐 Official Website](https://jakepanlilio2000.github.io/XDM-Enhanced/) • 
 > [📖 Documentation & Guides](https://jakepanlilio2000.github.io/XDM-Enhanced/docs/) • 
 > [📚 Community Wiki](https://github.com/jakepanlilio2000/XDM-Enhanced/wiki) • 
-> [📦 Latest Stable (v1.3.0)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0) • 
+> [📦 Latest Stable (v1.4.0)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0) • 
 > [💬 Issue Tracker](https://github.com/jakepanlilio2000/XDM-Enhanced/issues)
 
 ---
 
-**XDM Enhanced** is an independently maintained, open-source desktop download manager forked from [Xtreme Download Manager (XDM)](https://github.com/subhra74/xdm). It pairs high-speed multi-connection segmented HTTP/HTTPS downloading and streaming media capture with native BitTorrent and magnet support, modern FlatLaf dynamic theming, custom skin packages, a decoupled Java plugin framework, automated post-download rules, power management, and companion browser extensions.
+**XDM Enhanced** is an independently maintained, open-source download manager for **Windows, macOS, Linux, and Android** forked from [Xtreme Download Manager (XDM)](https://github.com/subhra74/xdm). It pairs high-speed multi-connection segmented HTTP/HTTPS downloading (with HTTP Digest auth and live preview while downloading) and streaming media capture with native open-source BitTorrent and magnet support (`libtorrent4j`), an Android app with a built-in ad-blocking browser, modern FlatLaf dynamic theming, custom skin packages, a decoupled Java plugin framework, automated post-download rules, power management, and companion browser extensions.
 
 The original upstream documentation is preserved in [README.UPSTREAM.md](README.UPSTREAM.md).
 
@@ -35,8 +35,9 @@ The original upstream documentation is preserved in [README.UPSTREAM.md](README.
 - **Multi-Connection Dynamic Segmentation:** Splits transfers into concurrent byte streams that assemble directly on disk without secondary copy overhead.
 - **Resumable Transfers:** Automatically resumes interrupted downloads caused by network timeouts, connection drops, or computer restarts.
 - **Pre-Flight Link Refresh:** Refreshes expired temporary URLs and re-authenticates without losing previously downloaded segments.
-- **Bandwidth Control:** Configurable global and per-task transfer rate limits to prevent network congestion.
-- **Task Scheduling & Queues:** Sequential and parallel queue management with start and stop timers, queue reordering controls (`Download Next`, move up/down, move to end), and persistent schedule defaults.
+- **Bandwidth Control:** Configurable global and per-download transfer rate limits persisted across restarts for HTTP, streaming, and BitTorrent transfers.
+- **HTTP Authentication & Preview While Downloading:** Full HTTP Basic and Digest (RFC 7616 SHA-256 / SHA-512-256 / MD5) authentication, plus sequential download mode (`downloadInOrder`) and local loopback media preview while transfers are still in progress.
+- **Task Scheduling & Queues:** Sequential and parallel queue management with start and stop timers, weekly recurring re-download (`downloadAgain`), queue reordering controls (`Download Next`, move up/down, move to end), and persistent schedule defaults.
 
 ### 2. BitTorrent and Magnet Support
 - **Native BitTorrent Engine:** Powered by `libtorrent4j` `2.1.0-39` wrapping native `libtorrent` (Rasterbar) for high-performance BitTorrent 1.2 and 2.0 transfers, including BitTorrent v1/v2 hybrid info-hash support and SHA-256-verified native library extraction.
@@ -47,7 +48,7 @@ The original upstream documentation is preserved in [README.UPSTREAM.md](README.
 - **Seeding Rules & Verification:** Ratio-based seeding thresholds, elapsed time limits, and automated piece rechecking for existing file data.
 
 ### 3. Browser Integration & Media Grabbing
-- **Companion Browser Extensions:** Modern extensions for Chromium-based browsers (Manifest V3, `3.5.5`) and Mozilla Firefox (Manifest V2, `1.1.5`).
+- **Companion Browser Extensions:** Modern extensions for Chromium-based browsers (Manifest V3, `3.7.0`) and Mozilla Firefox (Manifest V2, `1.3.0`), including page `<track>` subtitle label and text capture.
 - **Floating Video Downloader:** Lightweight, non-intrusive floating button anchored directly to detected HTML5 `<video>` players with Shadow DOM style isolation.
 - **Format & Quality Selection:** Inspects detected container formats (MP4, WebM) and resolutions (from 4K down to 480p), with audio track badges (Muxed vs. Video Only) and estimated size notation.
 - **Adaptive Stream Grabber:** Intercepts HLS (`.m3u8`) and MPEG-DASH (`.mpd`) streams, assembling fragmented media segments directly into standard containers without external dependencies.
@@ -89,6 +90,12 @@ The original upstream documentation is preserved in [README.UPSTREAM.md](README.
 - **Drag-and-Drop Export:** Drag completed transfers directly from the application window into file explorers or external applications.
 - **Network Optimizer:** Quick connection presets automatically tuning socket buffers, connection limits, and timeout parameters.
 
+### 7. Android App (`xdm-android/`)
+- **Full Mobile Client (`io.github.jakepanlilio2000.xdmenhanced`):** Native Android app (`Android 7.0+` / API 24–36) sharing the `xdm-core`, `xdm-capture`, and `xdm-manager` Kotlin engine with desktop XDM Enhanced.
+- **Built-in Ad-Blocking Browser:** Privacy-focused WebView browser powered by the compiled `:adblock` filter engine (EasyList, EasyPrivacy, uBlock filters, custom filter lists, private tabs, per-site toggles) with automatic video, HLS/DASH, and subtitle detection.
+- **Open-Source Android BitTorrent (`libtorrent4j 2.1.0-39`):** Pure GPL-3.0 BitTorrent & magnet support bundled across all four Android ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).
+- **Fork Enhancements:** Interactive HTTP Basic/Digest/NTLM login sheet, on-device SHA-256/MD5 checksum verification, per-download speed limits (SQLite v4), queue reordering with `Waiting (#N)` badges, SAF folder storage, and manual GitHub Releases update checker.
+
 ---
 
 ## Screenshots
@@ -120,9 +127,10 @@ Pre-compiled packages and release assets are available on the [GitHub Releases p
 | **Windows Portable** (`.zip`) | Windows x64 | Standalone application folder with self-contained trimmed runtime; requires no installation. |
 | **macOS Disk Image** (`.dmg`) | macOS Apple Silicon (`arm64`) & Intel (`x64`) | Native `.dmg` app bundle with bundled Liberica JDK `25.0.5.1`. |
 | **Linux Native Packages** (`.deb`, `.rpm`, `.pkg.tar.zst`, `.tar.gz`) | Linux x64 & ARM64 | Native installers and portable tarball with bundled JetBrains Runtime `25.0.5.1` and Wayland toolkit support. |
+| **Android APK** (`.apk`) | Android 7.0+ (`arm64`, `armv7`, `x86`, `x86_64`) | Universal Android client (`io.github.jakepanlilio2000.xdmenhanced`) with built-in ad-blocking browser, HLS/DASH capture, and open-source `libtorrent4j` BitTorrent. |
 | **Universal Java JAR** (`.jar`) | Any 64-bit OS | Platform-independent fat JAR requiring a local 64-bit Java Runtime Environment 25+. |
-| **Chromium Extension** (`.zip`) | Chromium (MV3 `3.5.5`) | Companion extension for Google Chrome, Microsoft Edge, Brave, Opera, and Vivaldi. |
-| **Firefox Extension** (`.xpi` / `.zip`) | Firefox (MV2 `1.1.5`, unsigned) | Companion extension for Mozilla Firefox, Floorp, and LibreWolf. |
+| **Chromium Extension** (`.zip`) | Chromium (MV3 `3.7.0`) | Companion extension for Google Chrome, Microsoft Edge, Brave, Opera, and Vivaldi. |
+| **Firefox Extension** (`.xpi` / `.zip`) | Firefox (MV2 `1.3.0`, unsigned) | Companion extension for Mozilla Firefox, Floorp, and LibreWolf. |
 
 ### Windows Installation
 1. Download `XDM-Enhanced-Setup-v<version>-win-x64.exe` (or `xdm-<version>-x64.msi` / `xdm-<version>-arm64.msi`) from [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
@@ -141,6 +149,11 @@ Pre-compiled packages and release assets are available on the [GitHub Releases p
    - Fedora / RHEL: `sudo rpm -i xdm-app-<version>-1.x86_64.rpm` (or `aarch64.rpm`)
    - Arch / Manjaro: `sudo pacman -U xdm-app-<version>-1-x86_64.pkg.tar.zst` (or `aarch64.pkg.tar.zst`)
    - Portable tarball: `tar -xzf xdm-app-<version>-linux-x64.tar.gz && ./xdm-app/xdm-app`
+
+### Android Installation
+1. Download `XDM-Enhanced-v<version>-android.apk` from [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
+2. Open the `.apk` on your Android 7.0+ device and allow **Install unknown apps** if prompted.
+3. Launch **XDM Enhanced** and grant notification permissions (Android 13+) for background download progress.
 
 ### Browser Extension Setup
 - **Chromium Browsers:** Extract `XDM-Enhanced-Extension-Chromium-v<version>.zip`, navigate to `chrome://extensions`, enable **Developer mode**, and select **Load unpacked**.
@@ -190,6 +203,12 @@ Pre-compiled packages and release assets are available on the [GitHub Releases p
 5. **Package Browser Extensions:**
    ```powershell
    powershell -ExecutionPolicy Bypass -File browser-extension\package-extensions.ps1
+   ```
+
+6. **Build & Test Android App (requires JDK 25 and Android SDK `platforms;android-37.0` / `build-tools;37.0.0`):**
+   ```bash
+   cd xdm-android
+   ./gradlew :adblock:test :app:testDebugUnitTest :app:assembleRelease
    ```
 
 ---

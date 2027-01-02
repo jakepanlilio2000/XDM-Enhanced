@@ -15,9 +15,9 @@ The **XDM Enhanced Companion Browser Extension** provides automatic one-click li
 
 ## 2. Installation Walkthrough
 
-### Chromium Browsers (Chrome, Edge, Brave, etc.) — MV3 `v3.5.5`
+### Chromium Browsers (Chrome, Edge, Brave, etc.) — MV3 `v3.7.0`
 
-1. Download [`XDM-Enhanced-Extension-Chromium-v1.3.0.zip`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Chromium-v1.3.0.zip).
+1. Download [`XDM-Enhanced-Extension-Chromium-v1.4.0.zip`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-Extension-Chromium-v1.4.0.zip).
 2. Extract the archive into a permanent folder (e.g. `C:\Users\<YourUser>\Documents\XDM-Extension`).
 3. Open your browser and navigate to the extensions page:
    - Chrome: `chrome://extensions`
@@ -29,9 +29,9 @@ The **XDM Enhanced Companion Browser Extension** provides automatic one-click li
 
 ---
 
-### Mozilla Firefox — MV2 `v1.1.5` (unsigned)
+### Mozilla Firefox — MV2 `v1.3.0` (unsigned)
 
-1. Download [`XDM-Enhanced-Extension-Firefox-v1.3.0.xpi`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Firefox-v1.3.0.xpi).
+1. Download [`XDM-Enhanced-Extension-Firefox-v1.4.0.xpi`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-Extension-Firefox-v1.4.0.xpi).
 2. Open Firefox and navigate to `about:addons`.
 3. Click the gear icon (⚙️) above your installed extensions and choose **Install Add-on From File...** (for standard Firefox, the `.xpi` is currently unsigned, so load it temporarily via `about:debugging#/runtime/this-firefox` &rarr; **Load Temporary Add-on…**, or use Firefox Developer Edition / Nightly / ESR with `xpinstall.signatures.required = false`).
 4. Select the downloaded `.xpi` file and click **Add** when prompted to confirm permissions.
@@ -43,7 +43,7 @@ The **XDM Enhanced Companion Browser Extension** provides automatic one-click li
 1. Click the XDM Enhanced icon in your browser toolbar to open the extension popup.
 2. Confirm the status header displays a green **"Connected"** indicator:
    - **Protocol:** HTTP Loopback (`127.0.0.1:8597`)
-   - **Desktop Version:** `v1.3.0`
+   - **Desktop Version:** `v1.4.0`
 3. Click **Settings** in the extension popup to customize video sniffer button placement and minimum video size thresholds.
 
 ---

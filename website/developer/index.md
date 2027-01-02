@@ -16,6 +16,7 @@ XDM-Enhanced/
 ├── xdm-torrent/          # BitTorrent engine wrapper (libtorrent4j)
 ├── xdm-manager/          # Queue scheduler, bandwidth throttle, category rules
 ├── xdm-app/              # Swing GUI, FlatLaf skin engine, task adapter bridge
+├── xdm-android/          # Android Gradle app (:app, :adblock, :adblock-tools) + libtorrent4j
 ├── browser-extension/    # Companion browser extensions (Chromium MV3 & Firefox MV2)
 ├── sample-plugins/       # 6 reference plugin projects demonstrating Plugin API v1/v2 SPIs
 ├── sample-skins/         # 6 reference .xdmskin theme packages (Schema v2 & v3)
@@ -32,6 +33,7 @@ XDM-Enhanced/
 | **`xdm-torrent`** | Kotlin | Native BitTorrent and magnet engine built on `libtorrent4j` (DHT, PEX, piece recheck, file priority). |
 | **`xdm-manager`** | Kotlin | Download queue manager, category classification rules, retry schedulers, and global rate limiters. |
 | **`xdm-app`** | Kotlin / Swing | Desktop user interface, FlatLaf theming, `.xdmskin` archive parser, `PluginDownloadBridge` task adapter, and system tray integration. |
+| **`xdm-android`** | Android / Gradle (Kotlin) | Native Android 7.0+ app (`io.github.jakepanlilio2000.xdmenhanced`), compiled `:adblock` engine, WebView browser, `libtorrent4j` Android BitTorrent, and SAF storage. |
 
 ---
 

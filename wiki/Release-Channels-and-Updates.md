@@ -9,13 +9,13 @@ Understand the release channel hierarchy, update mechanisms, and cryptographic i
 XDM Enhanced distributes builds through two release channels:
 
 ### Stable Channel (Recommended)
-- **Current Version:** `v1.3.0` (Published: December 31, 2026).
-- **Target Audience:** General users and production environments.
-- **Characteristics:** Upgrades to BellSoft Liberica JDK `25.0.5.1` and JetBrains Runtime `25.0.5.1` with refreshed AppCDS archives, engine/BitTorrent/plugin/UI reliability fixes and performance optimizations, Chromium `3.5.5` and Firefox `1.1.5` browser extension fixes, and hardened cross-platform packaging.
+- **Current Version:** `v1.4.0` (Published: January 2, 2027).
+- **Target Audience:** General desktop and Android users.
+- **Characteristics:** Introduces **XDM Enhanced for Android** (`io.github.jakepanlilio2000.xdmenhanced` with built-in ad-blocking browser and GPL-3.0 `libtorrent4j` BitTorrent), desktop HTTP Digest auth, preview while downloading, per-download speed limits, page `<track>` subtitle capture, weekly schedule re-download, macOS Dock progress, Linux symbolic tray icon, and Chromium `3.7.0` / Firefox `1.3.0` extensions.
 
 ### Pre-release Channel (Beta / Preview)
-- **Status:** `v1.3.0` is active on the Stable Channel. When upcoming releases enter preview, beta builds are published here.
-- **Archive:** Historical stable and beta releases (`v1.2.0`, `v1.1.0`, `v1.1.0-beta.1`, `v1.0.2`, `v1.0.0-rc.1`, and `v1.0.0-beta.1` through `v1.0.0-beta.6`) remain archived on GitHub Releases.
+- **Status:** `v1.4.0` is active on the Stable Channel. When upcoming releases enter preview, beta builds are published here.
+- **Archive:** Historical stable and beta releases (`v1.3.0`, `v1.2.0`, `v1.1.0`, `v1.1.0-beta.1`, `v1.0.2`, `v1.0.0-rc.1`, and `v1.0.0-beta.1` through `v1.0.0-beta.6`) remain archived on GitHub Releases.
 
 ---
 
@@ -23,7 +23,11 @@ XDM Enhanced distributes builds through two release channels:
 
 Every official release includes a CI-generated `SHA256SUMS.txt` manifest. Verifying checksums ensures that your download was not tampered with, intercepted, or corrupted during transit.
 
-### Verified Hashes for `v1.3.0` (Current Stable)
+### Verified Hashes for `v1.4.0` (Current Stable)
+
+Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/SHA256SUMS.txt) attached to the [`v1.4.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0).
+
+### Verified Hashes for `v1.3.0` (Previous Stable)
 
 Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/SHA256SUMS.txt) attached to the [`v1.3.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0):
 
@@ -181,12 +185,13 @@ Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio20
 
 #### On Windows (PowerShell):
 ```powershell
-Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.2.0-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.4.0-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-v1.4.0-android.apk
 ```
 
 #### On Linux or macOS (Terminal):
 ```bash
-sha256sum XDM-Enhanced-Setup-v1.2.0-win-x64.exe
+sha256sum XDM-Enhanced-Setup-v1.4.0-win-x64.exe
 ```
 
 ---

@@ -45,7 +45,7 @@ mvn clean package -DskipTests
 
 ### Generated Build Artifacts:
 - **Runnable Desktop Fat JAR:** `xdm-app/target/xdm-app.jar` (built by `maven-assembly-plugin` with `jar-with-dependencies`)
-- **Standalone Plugin Developer API:** `xdm-plugin-api/target/xdm-plugin-api-1.3.0.jar`
+- **Standalone Plugin Developer API:** `xdm-plugin-api/target/xdm-plugin-api-1.4.0.jar`
 
 ---
 
@@ -96,6 +96,18 @@ Packaging scripts are located in `packaging/`:
 - **Windows NSIS Installer (`.exe`) & WiX MSI (`.msi`):** Run `packaging\build-bundle.ps1 -Arch x64 -Type nsis -SkipBuild` (NSIS `3.10+`) or `packaging\build-bundle.ps1 -Arch x64 -Type msi -SkipBuild` (WiX Toolset `7`; supports `arm64`). Pass `-ReuseImage` to reuse an existing app-image when building NSIS after MSI.
 - **macOS Disk Image (`.dmg`):** Run `packaging/build-bundle.sh -s --type dmg` (creates an APFS `.dmg` with ad-hoc signing).
 - **Linux Packages (`.deb`, `.rpm`, `.pkg.tar.zst`, `.tar.gz`):** Run `packaging/build-linux.sh -s --arch x64` (or `arm64`) using Docker and [NFPM](https://nfpm.goreleaser.com/) `2.49.2` with `packaging/linux/nfpm.yaml`.
+
+---
+
+## 7. Building & Testing the Android App
+
+The Android client lives in `xdm-android/` and builds with Gradle (requires JDK 25 and Android SDK `platforms;android-37.0` + `build-tools;37.0.0`):
+
+```bash
+cd xdm-android
+./gradlew :adblock:test :app:testDebugUnitTest
+./gradlew :app:assembleDebug :app:assembleRelease
+```
 
 ---
 

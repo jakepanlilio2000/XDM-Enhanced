@@ -1,8 +1,8 @@
 # Welcome to the XDM Enhanced Wiki
 
-**XDM Enhanced** is an independently maintained, open-source desktop download manager forked from [Xtreme Download Manager (XDM)](https://github.com/subhra74/xdm). It provides dynamic multi-segment HTTP/HTTPS download acceleration, native BitTorrent 2.0 swarm handling, modern FlatLaf dynamic theming, custom `.xdmskin` theme archives, a decoupled Java plugin platform (SPI v2), and companion browser extensions.
+**XDM Enhanced** is an independently maintained, open-source download manager for **Windows, macOS, Linux, and Android** forked from [Xtreme Download Manager (XDM)](https://github.com/subhra74/xdm). It provides dynamic multi-segment HTTP/HTTPS download acceleration (with HTTP Digest auth and preview while downloading), native open-source BitTorrent 2.0 swarm handling (`libtorrent4j`), an Android app with a built-in ad-blocking browser, modern FlatLaf dynamic theming, custom `.xdmskin` theme archives, a decoupled Java plugin platform (SPI v2), and companion browser extensions.
 
-> **Release Channel Notice:** XDM Enhanced **v1.3.0** is the current active stable release, delivering **JDK `25.0.5.1`** and dependency upgrades, refreshed AppCDS archives, engine/BitTorrent/plugin/UI bug fixes and performance optimizations, Chromium `3.5.5` and Firefox `1.1.5` extension fixes, and hardened cross-platform packaging. Please consult the [[Release Channels and Updates|Release-Channels-and-Updates]] guide for binary verification and release notes.
+> **Release Channel Notice:** XDM Enhanced **v1.4.0** is the current active stable release, introducing **XDM Enhanced for Android** (`io.github.jakepanlilio2000.xdmenhanced` with built-in ad-blocking browser and `libtorrent4j` BitTorrent), desktop HTTP Digest auth, live media preview while downloading, per-download speed limits, page `<track>` subtitle capture, and updated Chromium `3.7.0` / Firefox `1.3.0` extensions. Please consult the [[Release Channels and Updates|Release-Channels-and-Updates]] guide for binary verification and release notes.
 
 ---
 
@@ -10,7 +10,8 @@
 
 | I want to... | Recommended Guide | Key Steps |
 |:---|:---|:---|
-| **Install XDM Enhanced** | [Installation Guide](Installation-Guide) | Download Windows Setup `.exe`/`.msi`, macOS `.dmg`, Linux `.deb`/`.rpm`/`.pkg.tar.zst`, or Universal `.jar`. |
+| **Install XDM Enhanced** | [Installation Guide](Installation-Guide) | Download Windows Setup `.exe`/`.msi`, macOS `.dmg`, Linux `.deb`/`.rpm`/`.pkg.tar.zst`, Android `.apk`, or Universal `.jar`. |
+| **Use XDM Enhanced on Android** | [Android App Guide](Android-App-Guide) | Install the Android 7.0+ APK with built-in ad-blocking browser and `libtorrent4j` BitTorrent. |
 | **Download my first file** | [First Download Guide](First-Download-Guide) | Paste a URL or use automatic clipboard link capture. |
 | **Integrate with my browser** | [Browser Extension Setup](Browser-Extension-Setup) | Install Chromium MV3 or Firefox MV2 add-ons. |
 | **Fix a disconnected extension** | [Browser Extension Disconnected](Browser-Extension-Disconnected) | Run the desktop self-repair utility and verify loopback port 8597. |
@@ -24,7 +25,8 @@
 ## User Documentation Index
 
 - **Setup & Getting Started:**
-  - [[Installation Guide|Installation-Guide]]: Platform prerequisites, NSIS installer, portable bundle, universal JAR.
+  - [[Installation Guide|Installation-Guide]]: Platform prerequisites, NSIS installer, portable bundle, Android APK, universal JAR.
+  - [[Android App Guide|Android-App-Guide]]: Installing and using XDM Enhanced for Android (ad-blocking browser, `libtorrent4j` BitTorrent, checksums, speed limits).
   - [[First Download Guide|First-Download-Guide]]: Starting segmented downloads, queue controls, pause/resume.
   - [[Browser Extension Setup|Browser-Extension-Setup]]: Installing extensions for Chrome, Edge, Brave, and Firefox.
   - [[Clipboard Monitoring & Privacy|Clipboard-Monitoring-and-Privacy]]: Opt-in clipboard capture, zero-payload guarantee, credential protection.
@@ -72,7 +74,7 @@ XDM Enhanced is an independent fork of [Xtreme Download Manager (XDM)](https://g
 ## Project Portals & Repository Links
 
 - **Official Website:** [https://jakepanlilio2000.github.io/XDM-Enhanced/](https://jakepanlilio2000.github.io/XDM-Enhanced/)
-- **Latest Stable Release:** [GitHub Releases v1.3.0](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0)
+- **Latest Stable Release:** [GitHub Releases v1.4.0](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0)
 - **Previous Releases:** [All GitHub Releases (v1.0.x & Pre-releases)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases)
 - **Source Code Repository:** [https://github.com/jakepanlilio2000/XDM-Enhanced](https://github.com/jakepanlilio2000/XDM-Enhanced)
 - **Authoritative Technical Specs:** [docs/ Specifications Directory](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/docs)

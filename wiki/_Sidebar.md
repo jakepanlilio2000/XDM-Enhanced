@@ -7,6 +7,7 @@
 ### User Guides
 
 * [[Installation Guide|Installation-Guide]]
+* [[Android App Guide|Android-App-Guide]]
 * [[First Download|First-Download-Guide]]
 * [[Browser Extension Setup|Browser-Extension-Setup]]
 * [[Clipboard & Privacy|Clipboard-Monitoring-and-Privacy]]
@@ -46,7 +47,7 @@
 ### Quick Links
 
 * [Project Website](https://jakepanlilio2000.github.io/XDM-Enhanced/)
-* [Latest Stable (v1.3.0)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.3.0)
+* [Latest Stable (v1.4.0)](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0)
 * [Previous Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases)
 * [Source Code Repository](https://github.com/jakepanlilio2000/XDM-Enhanced)
 * [Authoritative Specs (docs/)](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/docs)

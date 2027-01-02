@@ -11,9 +11,9 @@ To ensure that plugin code remains completely decoupled from desktop application
 ```
 [ Your Third-Party Plugin (.xdmplugin) ]
                │
-               ▼ (Compiles against xdm:xdm-plugin-api:1.3.0, scope: provided)
+               ▼ (Compiles against xdm:xdm-plugin-api:1.4.0, scope: provided)
 ┌──────────────────────────────────────────────────────────┐
-│ xdm-plugin-api-1.3.0.jar (Host API_VERSION = "1.1.0")    │
+│ xdm-plugin-api-1.4.0.jar (Host API_VERSION = "1.1.0")    │
 │   ├── XdmPlugin / PluginContext / Registration           │
 │   ├── DownloadProvider / PluginDownloadTask              │
 │   ├── UrlRecognizer / FormatDetector / MediaProvider     │

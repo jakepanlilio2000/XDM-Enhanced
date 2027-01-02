@@ -78,7 +78,7 @@ Use this symptom-based diagnostic decision tree to locate quick resolutions for 
 ### Symptom 6: Plugin Fails to Load on Startup
 - **Symptoms:** An installed plugin does not appear in the active list, or **Settings > Plugins** shows a red error status.
 - **Probable Causes:**
-  1. The plugin requires an API version incompatible with host API version `1.1.0` (XDM Enhanced `v1.3.0`).
+  1. The plugin requires an API version incompatible with host API version `1.1.0` (XDM Enhanced `v1.4.0`).
   2. The plugin threw an unhandled exception during `init(PluginContext context)`.
 - **Resolution:**
   1. Select the plugin in **Settings > Plugins** &rarr; click **View Logs** (or **Export Diagnostics...**) to inspect the sanitized fault reason.
@@ -95,7 +95,7 @@ Use this symptom-based diagnostic decision tree to locate quick resolutions for 
 - **Resolution:**
   1. Ensure `yt-dlp.exe` is installed and runnable from command prompt (`yt-dlp --version`).
   2. In XDM Enhanced &rarr; **Settings > Plugins** &rarr; select **yt-dlp Downloader** &rarr; click **Configure** &rarr; set the absolute path to your `yt-dlp` executable.
-  3. Ensure the plugin package is from the latest release (`v1.3.0` `ytdlp-downloader.xdmplugin`), which routes tasks through `PluginDownloadBridge`.
+  3. Ensure the plugin package is from the latest release (`v1.4.0` `ytdlp-downloader.xdmplugin`), which routes tasks through `PluginDownloadBridge`.
 
 ---
 

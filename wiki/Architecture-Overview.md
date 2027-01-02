@@ -30,12 +30,13 @@ The codebase is organized into six Maven submodules declared in the root `pom.xm
 
 | Submodule | Target Runtime | Core Responsibilities |
 |:---|:---:|:---|
-| **`xdm-plugin-api`** | Java 8 | Public Service Provider Interface (SPI) with zero internal application dependencies. Declares `XdmPlugin`, `PluginContext`, `Registration`, `DownloadProvider`, `PluginDownloadTask`, `UrlRecognizer`, `FormatDetector`, `MediaProvider`, `PostDownloadProcessor`, `PostDownloadHook`, `ProxyProvider`, `VpnStatusProvider`, `MetadataEnricher`, `PluginTheme`, `EventTopics`, `EventSubscription`, `PluginCapability`, and UI contributors. Published as `xdm-plugin-api-1.3.0.jar` (host `PluginManager.API_VERSION = "1.1.0"`). |
+| **`xdm-plugin-api`** | Java 8 | Public Service Provider Interface (SPI) with zero internal application dependencies. Declares `XdmPlugin`, `PluginContext`, `Registration`, `DownloadProvider`, `PluginDownloadTask`, `UrlRecognizer`, `FormatDetector`, `MediaProvider`, `PostDownloadProcessor`, `PostDownloadHook`, `ProxyProvider`, `VpnStatusProvider`, `MetadataEnricher`, `PluginTheme`, `EventTopics`, `EventSubscription`, `PluginCapability`, and UI contributors. Published as `xdm-plugin-api-1.4.0.jar` (host `PluginManager.API_VERSION = "1.1.0"`). |
 | **`xdm-core`** | Java 8 bytecode (Kotlin) | HTTP/HTTPS segmented streaming engine, Conscrypt TLS, retry policies, media muxers, filename/header sanitization, atomic I/O, and logging with credential scrubbing. |
 | **`xdm-capture`** | Java 8 bytecode (Kotlin) | Browser capture message parsing (`ExtensionMessage`), `MediaFilter`, `CapturedVideoTracker`, `PlaylistTextCache`, `SplitTrackDetector`, `SubtitleDetector`, and `BatchVideoGrouper`. |
 | **`xdm-torrent`** | Java 8 bytecode (Kotlin) | BitTorrent v1/v2 session lifecycle, metadata parsing/sanitization, existing-data detection, and `org.libtorrent4j` bindings (`libtorrent4j-windows`, `libtorrent4j-linux`, `libtorrent4j-macos`). |
 | **`xdm-manager`** | Java 8 bytecode (Kotlin) | Download records and persistence (`Records`, `RecordFiles`, `DuplicateIndex`), category rules (`CategoryRules`), `DownloadManager`, `EngineContext`, and `LinkRefresher`. |
 | **`xdm-app`** | Java 25 (Kotlin / Swing) | FlatLaf desktop UI, `.xdmskin` Schema v1–v3 engine (`SkinManager`, `SkinPackageValidator`, `SkinStyleResolver`), `PluginManager`, `PluginEventBus`, `PluginDownloadBridge`, `PluginFilteringClassLoader`, local loopback HTTP server (`127.0.0.1:8597`), `xdm-app://` protocol launch handling, and system tray integration (`java.lang.foreign` requires JDK 25). |
+| **`xdm-android`** | Android / Gradle (Kotlin) | Native Android 7.0+ client (`io.github.jakepanlilio2000.xdmenhanced`) sharing `xdm-core`, `xdm-capture`, and `xdm-manager`, plus `:adblock` filter engine, ad-blocking WebView browser, `libtorrent4j` Android BitTorrent, HTTP auth prompt, SHA-256/MD5 verifier, and SAF storage. |
 
 ---
 
@@ -68,8 +69,8 @@ The browser extension communicates directly with the desktop client over a local
 - **Endpoints:**
   - `GET /sync`: Returns `ConfigDto` (`enabled`, `fileExts`, `blockedHosts`, `requestFileExts`, `mediaTypes`, `matchingHosts`, `videoList`, `version`, `instanceId`, `appVersion`).
   - `POST /poll`: Long-poll event channel returning updated `ConfigDto`, `ByeDto` (`{"bye":true}`) on shutdown, or `204 No Content`.
-  - `POST /download`, `POST /batch`, `POST /media`, `POST /vid`: Dispatches intercepted downloads, bulk link batches, media manifests, and captured video selections.
-  - `POST /preview`, `POST /clear`, `POST /clear-tab`, `POST /tab-update`, `POST /show`, `POST /shutdown`: Popup MP4 keyframe previews, tab state tracking, single-instance window activation, and graceful shutdown.
+  - `POST /download`, `POST /batch`, `POST /media`, `POST /vid`, `POST /track`: Dispatches intercepted downloads, bulk link batches, media manifests, captured video selections, and page `<track>` subtitle labels/text.
+  - `POST /preview`, `GET /play/`, `POST /clear`, `POST /clear-tab`, `POST /tab-update`, `POST /show`, `POST /shutdown`: Popup MP4 keyframe previews, live preview while downloading, tab state tracking, single-instance window activation, and graceful shutdown.
 
 ---
 

@@ -6,9 +6,9 @@ Download verified releases, native installers, standalone archives, browser comp
   <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 1rem;">
     <div>
       <span class="badge-pill badge-verified">Active Release: Stable</span>
-      <h3 style="margin: 0.25rem 0;">Version: v1.3.0 (Stability, Performance, Extension Fixes &amp; JDK 25.0.5.1)</h3>
+      <h3 style="margin: 0.25rem 0;">Version: v1.4.0 (Android App, Open-Source Mobile BitTorrent, Digest Auth, Live Preview &amp; Subtitles)</h3>
       <p style="margin: 0; color: var(--vp-c-text-2); font-size: 0.9rem;">
-        Published on <strong>December 31, 2026</strong>. Upgrades to JDK 25.0.5.1 with refreshed AppCDS archives, engine/BitTorrent/plugin/UI reliability and performance fixes, Chromium 3.5.5 and Firefox 1.1.5 extension fixes, and hardened cross-platform packaging.
+        Published on <strong>January 2, 2027</strong>. Introduces <strong>XDM Enhanced for Android</strong> (ad-blocking browser + <code>libtorrent4j</code> BitTorrent), desktop HTTP Digest auth, preview while downloading, per-download speed limits, page <code>&lt;track&gt;</code> subtitles, and Chromium <code>3.7.0</code> / Firefox <code>1.3.0</code> extensions.
       </p>
     </div>
     <div style="display: flex; gap: 0.5rem; align-items: center;">
@@ -19,12 +19,12 @@ Download verified releases, native installers, standalone archives, browser comp
 
 > [!NOTE]
 > **Release Channels:**
-> - **Stable Channel (`v1.3.0`):** Recommended for all users. Upgrades to JDK `25.0.5.1` with refreshed AppCDS archives, engine/BitTorrent/plugin/UI fixes, performance optimizations, Chromium `3.5.5` / Firefox `1.1.5` extension fixes, and hardened packaging.
-> - **Previous Stable (`v1.2.0` / `v1.1.0` / `v1.0.2`):** Remain available on [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
+> - **Stable Channel (`v1.4.0`):** Recommended for all desktop and Android users. Adds the universal Android APK (`io.github.jakepanlilio2000.xdmenhanced`) alongside desktop Digest auth, live media preview while downloading, per-download speed limits, page `<track>` subtitle capture, and updated browser extensions (`3.7.0` / `1.3.0`).
+> - **Previous Stable (`v1.3.0` / `v1.2.0` / `v1.1.0` / `v1.0.2`):** Remain available on [GitHub Releases](https://github.com/jakepanlilio2000/XDM-Enhanced/releases).
 
 ---
 
-## 1. Desktop Application Packages (`v1.3.0`)
+## 1. Desktop &amp; Android Application Packages (`v1.4.0`)
 
 <div class="feature-grid">
   <div class="download-card primary-card">
@@ -38,7 +38,25 @@ Download verified releases, native installers, standalone archives, browser comp
       </ul>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Setup-v1.3.0-win-x64.exe" class="btn-primary" style="width: 100%; box-sizing: border-box;">Download Setup .EXE</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-Setup-v1.4.0-win-x64.exe" class="btn-primary" style="width: 100%; box-sizing: border-box;">Download Setup .EXE</a>
+    </div>
+  </div>
+
+  <div class="download-card primary-card">
+    <div>
+      <span class="badge-pill badge-verified">New — Android 7.0+</span>
+      <h3 style="margin-top: 0.75rem;">XDM Enhanced for Android (.APK)</h3>
+      <p>Universal APK with built-in ad-blocking browser, HLS/DASH capture, open-source <code>libtorrent4j</code> BitTorrent, HTTP auth prompts, checksum verifier, and queue controls.</p>
+      <ul style="font-size: 0.85rem; color: var(--vp-c-text-2); padding-left: 1.25rem; margin-top: 0.5rem;">
+        <li>ABIs: <code>arm64-v8a</code>, <code>armeabi-v7a</code>, <code>x86</code>, <code>x86_64</code></li>
+        <li>System: Android 7.0–16 (API 24–36)</li>
+      </ul>
+    </div>
+    <div style="margin-top: 1.25rem;">
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-v1.4.0-android.apk" class="btn-primary" style="width: 100%; box-sizing: border-box;">Download Android .APK</a>
+      <div style="margin-top: 0.5rem; text-align: center;">
+        <AppLink href="/docs/android" style="font-size: 0.85rem; color: var(--vp-c-brand-1);">Android Setup Guide &rarr;</AppLink>
+      </div>
     </div>
   </div>
 
@@ -53,7 +71,7 @@ Download verified releases, native installers, standalone archives, browser comp
       </ul>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-v1.3.0-windows-x64.zip" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Portable .ZIP</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-v1.4.0-windows-x64.zip" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Portable .ZIP</a>
     </div>
   </div>
 
@@ -63,12 +81,12 @@ Download verified releases, native installers, standalone archives, browser comp
       <h3 style="margin-top: 0.75rem;">Windows MSI Installers</h3>
       <p>Standard Windows Installer packages for managed IT enterprise deployments, Copilot+ ARM64 PCs, and silent distribution.</p>
       <ul style="font-size: 0.85rem; color: var(--vp-c-text-2); padding-left: 1.25rem; margin-top: 0.5rem;">
-        <li><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-1.3.0-x64.msi">Download x64 MSI</a></li>
-        <li><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-1.3.0-arm64.msi">Download ARM64 MSI</a></li>
+        <li><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-1.4.0-x64.msi">Download x64 MSI</a></li>
+        <li><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-1.4.0-arm64.msi">Download ARM64 MSI</a></li>
       </ul>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-1.3.0-x64.msi" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download x64 MSI</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-1.4.0-x64.msi" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download x64 MSI</a>
     </div>
   </div>
 
@@ -78,12 +96,12 @@ Download verified releases, native installers, standalone archives, browser comp
       <h3 style="margin-top: 0.75rem;">macOS Disk Image (DMG)</h3>
       <p>Native macOS application bundle with embedded runtime and system integration for Apple Silicon (M-series) and Intel Macs.</p>
       <ul style="font-size: 0.85rem; color: var(--vp-c-text-2); padding-left: 1.25rem; margin-top: 0.5rem;">
-        <li><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-arm64.dmg">Apple Silicon DMG (M1-M4)</a></li>
-        <li><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-x64.dmg">Intel x64 DMG</a></li>
+        <li><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-arm64.dmg">Apple Silicon DMG (M1-M4)</a></li>
+        <li><a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-x64.dmg">Intel x64 DMG</a></li>
       </ul>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-arm64.dmg" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Apple Silicon DMG</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-arm64.dmg" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Apple Silicon DMG</a>
     </div>
   </div>
 
@@ -91,16 +109,16 @@ Download verified releases, native installers, standalone archives, browser comp
     <div>
       <span class="badge-pill badge-verified">Linux Distributions</span>
       <h3 style="margin-top: 0.75rem;">Linux Native Packages</h3>
-      <p>Tailored packages with desktop integration, start menu icons, and bundled JRE for all major Linux distributions.</p>
+      <p>Tailored packages with desktop integration, symbolic tray icons, and bundled JRE for all major Linux distributions.</p>
       <ul style="font-size: 0.85rem; color: var(--vp-c-text-2); padding-left: 1.25rem; margin-top: 0.5rem;">
-        <li>Debian / Ubuntu: <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app_1.3.0_amd64.deb">amd64</a> | <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app_1.3.0_arm64.deb">arm64</a></li>
-        <li>Fedora / RHEL: <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-1.x86_64.rpm">x86_64</a> | <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-1.aarch64.rpm">aarch64</a></li>
-        <li>Arch / Manjaro: <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-1-x86_64.pkg.tar.zst">x86_64</a> | <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-1-aarch64.pkg.tar.zst">aarch64</a></li>
-        <li>Portable Tarball: <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-linux-x64.tar.gz">x64</a> | <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0-linux-arm64.tar.gz">arm64</a></li>
+        <li>Debian / Ubuntu: <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app_1.4.0_amd64.deb">amd64</a> | <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app_1.4.0_arm64.deb">arm64</a></li>
+        <li>Fedora / RHEL: <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-1.x86_64.rpm">x86_64</a> | <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-1.aarch64.rpm">aarch64</a></li>
+        <li>Arch / Manjaro: <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-1-x86_64.pkg.tar.zst">x86_64</a> | <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-1-aarch64.pkg.tar.zst">aarch64</a></li>
+        <li>Portable Tarball: <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-linux-x64.tar.gz">x64</a> | <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0-linux-arm64.tar.gz">arm64</a></li>
       </ul>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app_1.3.0_amd64.deb" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Debian/Ubuntu .DEB</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app_1.4.0_amd64.deb" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Debian/Ubuntu .DEB</a>
     </div>
   </div>
 
@@ -115,7 +133,7 @@ Download verified releases, native installers, standalone archives, browser comp
       </ul>
     </div>
     <div style="margin-top: 1.25rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-app-1.3.0.jar" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Standalone .JAR</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-app-1.4.0.jar" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Standalone .JAR</a>
     </div>
   </div>
 </div>
@@ -124,17 +142,17 @@ Download verified releases, native installers, standalone archives, browser comp
 
 ## 2. Browser Companion Extensions
 
-Install the companion browser extension to enable automatic link capturing and the floating HTML5 media sniffer.
+Install the companion browser extension to enable automatic link capturing, page `<track>` subtitle capture, and the floating HTML5 media sniffer.
 
 <div class="feature-grid">
   <div class="download-card">
     <div>
       <span class="badge-pill badge-verified">Chromium Browsers</span>
       <h3 style="margin-top: 0.75rem;">Chromium MV3 Extension</h3>
-      <p>Extension <code>v3.5.5</code> — compatible with Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi, and other Chromium-based browsers.</p>
+      <p>Extension <code>v3.7.0</code> — compatible with Google Chrome, Microsoft Edge, Brave, Opera, Vivaldi, and other Chromium-based browsers.</p>
     </div>
     <div style="margin-top: 1rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Chromium-v1.3.0.zip" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Extension (.ZIP)</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-Extension-Chromium-v1.4.0.zip" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Extension (.ZIP)</a>
       <div style="margin-top: 0.5rem; text-align: center;">
         <AppLink href="/extensions" style="font-size: 0.85rem; color: var(--vp-c-brand-1);">Installation Guide &rarr;</AppLink>
       </div>
@@ -145,10 +163,10 @@ Install the companion browser extension to enable automatic link capturing and t
     <div>
       <span class="badge-pill badge-verified">Mozilla Firefox</span>
       <h3 style="margin-top: 0.75rem;">Firefox Add-on (Unsigned)</h3>
-      <p>Firefox add-on <code>v1.1.5</code> (Manifest V2, currently unsigned) supporting Firefox 109+ (Developer Edition/Nightly/ESR or temporary load via <code>about:debugging</code>), LibreWolf, Floorp, and Waterfox.</p>
+      <p>Firefox add-on <code>v1.3.0</code> (Manifest V2, currently unsigned) supporting Firefox 109+ (Developer Edition/Nightly/ESR or temporary load via <code>about:debugging</code>), LibreWolf, Floorp, and Waterfox.</p>
     </div>
     <div style="margin-top: 1rem;">
-      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Firefox-v1.3.0.xpi" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Add-on (.XPI)</a>
+      <a href="https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-Extension-Firefox-v1.4.0.xpi" class="btn-secondary" style="width: 100%; box-sizing: border-box;">Download Add-on (.XPI)</a>
       <div style="margin-top: 0.5rem; text-align: center;">
         <AppLink href="/extensions" style="font-size: 0.85rem; color: var(--vp-c-brand-1);">Installation Guide &rarr;</AppLink>
       </div>
@@ -162,23 +180,27 @@ Install the companion browser extension to enable automatic link capturing and t
 
 | Package Name | File Type | Description | Download |
 |:---|:---:|:---|:---:|
-| **Plugin API v2 (`xdm-plugin-api`)** | `.jar` | Public Java SPI jar (`1.3.0` Maven artifact; host API version `1.1.0`) for building decoupled plugins. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/xdm-plugin-api-1.3.0.jar) |
-| **yt-dlp Downloader Plugin** | `.xdmplugin` | Official download provider integrating authorized yt-dlp media extraction. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/ytdlp-downloader.xdmplugin) |
-| **Proxy Profile Provider** | `.xdmplugin` | Network provider demonstrating scoped SOCKS5/HTTP proxy profile management. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/proxy-provider.xdmplugin) |
-| **VPN Telemetry Client** | `.xdmplugin` | Non-privileged VPN client status monitoring and pause policy integration. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/vpn-status.xdmplugin) |
-| **UI &amp; Alerts Notification Plugin** | `.xdmplugin` | Demonstrates UI tabs, toast notifications, status pills, and theme observation. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/ui-notification.xdmplugin) |
-| **Reference SDK v2 Plugin** | `.xdmplugin` | Complete sample plugin demonstrating typed EventTopics and lifecycle methods. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/v2-sample-plugin.xdmplugin) |
-| **Checksum Verifier Plugin** | `.xdmplugin` | Automated cryptographic post-download verification (MD5, SHA-1, SHA-256). | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/checksum-verifier.xdmplugin) |
-| **Retro Hi-Fi Console Skin** | `.xdmskin` | Schema v3 deck chrome with LCD ticker, WindowShade toggle, LED bars, and scanlines. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/retro-hifi.xdmskin) |
-| **Anime Sakura Studio Skin** | `.xdmskin` | Schema v3 cherry-blossom anime theme in dark &amp; light palettes with candy meters. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/anime-sakura.xdmskin) |
-| **Steampunk Brass Works Skin** | `.xdmskin` | Schema v3 mahogany &amp; riveted brass bezel theme with pressure-gauge progress bars. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/steampunk-brass.xdmskin) |
-| **Modern Aurora Frost Skin** | `.xdmskin` | Schema v3 centered frameless workspace with minimal controls and aurora glow bars. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/modern-aurora.xdmskin) |
-| **Synthwave Outrun 1986 Skin** | `.xdmskin` | Schema v3 ultraviolet sunset laser grid with neon button outlines and scanlines. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/synthwave-outrun.xdmskin) |
-| **Cyber Neon Skin** | `.xdmskin` | Verified Schema v2 custom skin package styling all 13 UI region slots. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/cyber-neon.xdmskin) |
+| **Plugin API v2 (`xdm-plugin-api`)** | `.jar` | Public Java SPI jar (`1.4.0` Maven artifact; host API version `1.1.0`) for building decoupled plugins. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/xdm-plugin-api-1.4.0.jar) |
+| **yt-dlp Downloader Plugin** | `.xdmplugin` | Official download provider integrating authorized yt-dlp media extraction. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/ytdlp-downloader.xdmplugin) |
+| **Proxy Profile Provider** | `.xdmplugin` | Network provider demonstrating scoped SOCKS5/HTTP proxy profile management. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/proxy-provider.xdmplugin) |
+| **VPN Telemetry Client** | `.xdmplugin` | Non-privileged VPN client status monitoring and pause policy integration. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/vpn-status.xdmplugin) |
+| **UI &amp; Alerts Notification Plugin** | `.xdmplugin` | Demonstrates UI tabs, toast notifications, status pills, and theme observation. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/ui-notification.xdmplugin) |
+| **Reference SDK v2 Plugin** | `.xdmplugin` | Complete sample plugin demonstrating typed EventTopics and lifecycle methods. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/v2-sample-plugin.xdmplugin) |
+| **Checksum Verifier Plugin** | `.xdmplugin` | Automated cryptographic post-download verification (MD5, SHA-1, SHA-256). | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/checksum-verifier.xdmplugin) |
+| **Retro Hi-Fi Console Skin** | `.xdmskin` | Schema v3 deck chrome with LCD ticker, WindowShade toggle, LED bars, and scanlines. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/retro-hifi.xdmskin) |
+| **Anime Sakura Studio Skin** | `.xdmskin` | Schema v3 cherry-blossom anime theme in dark &amp; light palettes with candy meters. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/anime-sakura.xdmskin) |
+| **Steampunk Brass Works Skin** | `.xdmskin` | Schema v3 mahogany &amp; riveted brass bezel theme with pressure-gauge progress bars. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/steampunk-brass.xdmskin) |
+| **Modern Aurora Frost Skin** | `.xdmskin` | Schema v3 centered frameless workspace with minimal controls and aurora glow bars. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/modern-aurora.xdmskin) |
+| **Synthwave Outrun 1986 Skin** | `.xdmskin` | Schema v3 ultraviolet sunset laser grid with neon button outlines and scanlines. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/synthwave-outrun.xdmskin) |
+| **Cyber Neon Skin** | `.xdmskin` | Verified Schema v2 custom skin package styling all 13 UI region slots. | [Download](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/cyber-neon.xdmskin) |
 
 ---
 
-## 4. SHA-256 Checksums (`v1.3.0`, `v1.2.0` &amp; `v1.1.0`)
+## 4. SHA-256 Checksums (`v1.4.0`, `v1.3.0`, `v1.2.0` &amp; `v1.1.0`)
+
+Verify `v1.4.0` release assets against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/SHA256SUMS.txt) on the [`v1.4.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0).
+
+### Previous Stable (`v1.3.0`)
 
 Verify `v1.3.0` release assets against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/SHA256SUMS.txt) on the `v1.3.0` GitHub Release:
 
@@ -551,10 +573,11 @@ Verify `v1.2.0` release assets against [`SHA256SUMS.txt`](https://github.com/jak
 
 ```powershell
 # On Windows (PowerShell)
-Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.3.0-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.4.0-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-v1.4.0-android.apk
 
 # On Linux / macOS (Terminal)
-sha256sum XDM-Enhanced-Setup-v1.3.0-win-x64.exe
+sha256sum XDM-Enhanced-Setup-v1.4.0-win-x64.exe
 ```
 
 ---

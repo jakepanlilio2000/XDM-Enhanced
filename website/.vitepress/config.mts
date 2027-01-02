@@ -2,7 +2,7 @@
 
 export default defineConfig({
   title: 'XDM Enhanced',
-  description: 'High-speed, modular, extensible open-source download manager for desktop.',
+  description: 'High-speed, modular, extensible open-source download manager for desktop and Android.',
   base: '/XDM-Enhanced/',
   cleanUrls: true,
   lastUpdated: true,
@@ -46,6 +46,7 @@ export default defineConfig({
         items: [
           { text: 'Documentation Home', link: '/docs/' },
           { text: 'Getting Started', link: '/docs/getting-started' },
+          { text: 'Android App', link: '/docs/android' },
           { text: 'Browser Setup', link: '/docs/browser-integration' },
           { text: 'BitTorrent & Magnets', link: '/docs/torrent-guide' },
           { text: 'Post-Download Rules', link: '/docs/automation' },
@@ -82,6 +83,7 @@ export default defineConfig({
           items: [
             { text: 'Overview', link: '/docs/' },
             { text: 'Getting Started', link: '/docs/getting-started' },
+            { text: 'Android App', link: '/docs/android' },
             { text: 'Browser Setup', link: '/docs/browser-integration' },
             { text: 'BitTorrent & Magnets', link: '/docs/torrent-guide' },
             { text: 'Post-Download Rules', link: '/docs/automation' },
@@ -150,7 +152,7 @@ export default defineConfig({
 
     footer: {
       message: 'Released under the GNU GPL v3.0 (GPL-3.0-or-later) License. Independently maintained fork of Xtreme Download Manager by subhra74.',
-      copyright: 'Copyright © 2026 XDM Enhanced Contributors'
+      copyright: 'Copyright © 2026-2027 XDM Enhanced Contributors'
     },
 
     docFooter: {
