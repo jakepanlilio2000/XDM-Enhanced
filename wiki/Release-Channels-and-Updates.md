@@ -25,7 +25,43 @@ Every official release includes a CI-generated `SHA256SUMS.txt` manifest. Verify
 
 ### Verified Hashes for `v1.4.0` (Current Stable)
 
-Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/SHA256SUMS.txt) attached to the [`v1.4.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0).
+Download and verify against [`SHA256SUMS.txt`](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/SHA256SUMS.txt) attached to the [`v1.4.0` GitHub Release](https://github.com/jakepanlilio2000/XDM-Enhanced/releases/tag/v1.4.0):
+
+| Package Filename | Target System / Type | SHA-256 Hash |
+|:---|:---|:---|
+| `XDM-Enhanced-Setup-v1.4.0-win-x64.exe` | Windows x64 NSIS Setup | `da597b04f08a0d972e0bf5e4ff671bda99ef22144f1852bc286784b2014049a9` |
+| `XDM-Enhanced-v1.4.0-android.apk` | Android 7.0+ Universal APK | `2320be06ac716bcdd5645fab72015402a70a62dae438b48406dd195e862f275b` |
+| `XDM-Enhanced-v1.4.0-windows-x64.zip` | Windows x64 Portable | `c52c650b620dfa957b0486f02b5fbb513152d66bc9b387d21851dba003557cda` |
+| `xdm-1.4.0-x64.msi` | Windows x64 MSI | `b8950c1fa4b9497ec9db050d7bb8cf4205237a20d6153343a23ce84c70230f1d` |
+| `xdmsetup-1.4.0.msi` | Windows x64 Legacy Update MSI | `b8950c1fa4b9497ec9db050d7bb8cf4205237a20d6153343a23ce84c70230f1d` |
+| `xdm-1.4.0-arm64.msi` | Windows ARM64 MSI | `641e158b12a4bda08f501a79ab6fd83e25efcd26896335f6e48713c3190ea8da` |
+| `xdm-app-1.4.0-arm64.dmg` | macOS Apple Silicon DMG | `3f0bddd94febeb2eae0286715d9d29b6d3d14a8fafec4a38d944a70e62b5d1a8` |
+| `xdm-app-1.4.0-x64.dmg` | macOS Intel DMG | `04faad215be71748340ed56417f5233feeef9c148f188583e594fc03fa521619` |
+| `xdm-app_1.4.0_amd64.deb` | Debian / Ubuntu Linux x64 | `d695c63833058f2bb59dcf12df19ea475d8034e113ca7f6e655f920e05951cc9` |
+| `xdm-app_1.4.0_arm64.deb` | Debian / Ubuntu Linux ARM64 | `450c5690f4e127e15cbbeb1f9954669fdf97818134ebcb444b0291cac44686c5` |
+| `xdm-app-1.4.0-1.x86_64.rpm` | Fedora / RHEL Linux x64 | `04c446bd6411a9a9c09322d91c0230b6afe6d45c6477f11e5ee0122d19314415` |
+| `xdm-app-1.4.0-1.aarch64.rpm` | Fedora / RHEL Linux ARM64 | `ce85868c4397cfbae0ae74d88aa9704eeab57a295d18240255c46dcd724fba9b` |
+| `xdm-app-1.4.0-1-x86_64.pkg.tar.zst` | Arch Linux / Manjaro x64 | `2ab6584f29466cd3b917ef7653dbe76d61d041faced5bc49e5ead9f32646e2aa` |
+| `xdm-app-1.4.0-1-aarch64.pkg.tar.zst` | Arch Linux / Manjaro ARM64 | `ab5f21cb12ec3d70a1d5279e96a716ebc1990022276b2d0cc115bf86cc51acb8` |
+| `xdm-app-1.4.0-linux-x64.tar.gz` | Linux x64 Portable | `25a8c8efe5fbfc6b5a0d1d16d01edd73246fd51bba8b161335ada03b9b8a02de` |
+| `xdm-app-1.4.0-linux-arm64.tar.gz` | Linux ARM64 Portable | `88daa066c20aca4e9ede332fb29ed6d5a286693cb0a3b03403741f1bddcad3bb` |
+| `xdm-app-1.4.0.jar` | Universal Java 25 Application | `c9d95a896db7b9180899640985804d7069ad40632246895f662dab25405f9932` |
+| `xdm-plugin-api-1.4.0.jar` | Public Plugin API JAR | `2e9d6e53fd9960648f4aeddf71d5e8d541fe14f99f7ddd1900a0fb080661c87c` |
+| `XDM-Enhanced-Extension-Chromium-v1.4.0.zip` | Chromium Extension (MV3 `3.7.0`) | `ea6fe918afb2c4bc821ce4bf2bb555048604bada609726aadc4995feb45b6f19` |
+| `XDM-Enhanced-Extension-Firefox-v1.4.0.xpi` | Firefox Add-on (MV2 `1.3.0`) | `be2b47c3ee469646950310c24db8782f07de337912e6132b904e6e14b6d0ce14` |
+| `XDM-Enhanced-Extension-Firefox-v1.4.0.zip` | Firefox Extension Zip (MV2 `1.3.0`) | `be2b47c3ee469646950310c24db8782f07de337912e6132b904e6e14b6d0ce14` |
+| `retro-hifi.xdmskin` | Schema v3 Retro Console Skin | `8db5f5a4c4968abd2d8bc021d93b6665f8408e11d8e6097ee60de74f80092a33` |
+| `anime-sakura.xdmskin` | Schema v3 Anime Pastel Skin | `262b909a917c624d6a66b97e4e37e8f7bc4e7ff5eafb9421ac309b0621f4a8df` |
+| `steampunk-brass.xdmskin` | Schema v3 Clockwork Brass Skin | `807a3d116f8880faae8fc025097ae7f6ae1153975460e8ecdbca9d30a85b87c7` |
+| `modern-aurora.xdmskin` | Schema v3 Modern Glass Skin | `ed41d8a69f247ce6c801185254091becc0b385de40ddd9849025e893bbac3155` |
+| `synthwave-outrun.xdmskin` | Schema v3 80s Outrun Skin | `d0cf3e53e2b9adc7bc4b112a53013e499200185799fdbd3047a6d8f13532eeac` |
+| `cyber-neon.xdmskin` | Schema v2 Cyber Reference Skin | `ebbbea188f217c1a916ac5a1998c6817404e3485a801f57f159e90bf962382b5` |
+| `ytdlp-downloader.xdmplugin` | Media Engine Plugin | `feaafa5d8e8ad2551ddf629ca7880ef06c282f992ead0f93e796f142150d6619` |
+| `proxy-provider.xdmplugin` | Network Proxy Plugin | `603b0188f2dadf8a41cab2f5e5ab3251ab97688059ec4bee83688a7adc89d5c2` |
+| `vpn-status.xdmplugin` | VPN Telemetry Plugin | `e4490047d8b240beeb3267f3c03abe91ca46ef1a9ee5161996d3c4fe6765ba16` |
+| `ui-notification.xdmplugin` | UI & Toast Alerts Plugin | `97194e499c8e6ed35f2ea4eded0f543aee6015854d0b8be2995d6200462df76f` |
+| `v2-sample-plugin.xdmplugin` | Reference SDK v2 Plugin | `8172b4f22c046890a67014b6b9efdf38e18c3b8d179a07039bf2fc76ef7f37ef` |
+| `checksum-verifier.xdmplugin` | Checksum Plugin | `8e13741bb0598b3d89a8457355ea64f5991016950b351ae9e3aaa4af58a45318` |
 
 ### Verified Hashes for `v1.3.0` (Previous Stable)
 
