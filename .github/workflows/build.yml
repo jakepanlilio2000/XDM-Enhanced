@@ -109,3 +109,57 @@ jobs:
           name: xdm-app-jar
           path: xdm-app/target/xdm-app.jar
           if-no-files-found: error
+
+  android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Set up JDK 25
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '25'
+          cache: gradle
+          cache-dependency-path: |
+            xdm-android/**/*.gradle*
+            xdm-android/gradle/libs.versions.toml
+
+      - name: Install Android SDK 37
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(command -v sdkmanager || find "$SDK_ROOT/cmdline-tools" -maxdepth 3 -name sdkmanager -type f 2>/dev/null | head -1)"
+          test -n "$SDKMANAGER" || { echo "ERROR: sdkmanager not found under $SDK_ROOT" >&2; exit 1; }
+          (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null 2>&1 || true
+          SDK_LIST="$("$SDKMANAGER" --sdk_root="$SDK_ROOT" --list 2>/dev/null || true)"
+          if grep -Eq 'platforms[;/]android-37\.0' <<< "$SDK_LIST"; then
+            PLATFORM_PKG="platforms;android-37.0"
+          elif grep -Eq 'platforms[;/]android-37([[:space:]]|$)' <<< "$SDK_LIST"; then
+            PLATFORM_PKG="platforms;android-37"
+          else
+            (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "cmdline-tools;latest" || true
+            SDKMANAGER="$SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+            SDK_LIST="$("$SDKMANAGER" --sdk_root="$SDK_ROOT" --list 2>/dev/null || true)"
+            if grep -Eq 'platforms[;/]android-37\.0' <<< "$SDK_LIST"; then
+              PLATFORM_PKG="platforms;android-37.0"
+            else
+              PLATFORM_PKG="platforms;android-37"
+            fi
+          fi
+          echo ">> Installing Android SDK packages: $PLATFORM_PKG build-tools;37.0.0"
+          (yes || true) | "$SDKMANAGER" --sdk_root="$SDK_ROOT" "$PLATFORM_PKG" "build-tools;37.0.0"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+
+      - name: Test and assemble Android debug APK
+        working-directory: xdm-android
+        run: ./gradlew --no-daemon :adblock:test :app:testDebugUnitTest :app:assembleDebug
+
+      - name: Upload Android debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: xdm-android-debug-apk
+          path: xdm-android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
