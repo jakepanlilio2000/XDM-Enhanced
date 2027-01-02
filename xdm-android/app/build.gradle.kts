@@ -49,7 +49,14 @@ android {
     }
 
     testOptions {
-        unitTests.all { it.useJUnitPlatform() }
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.useJUnitPlatform()
+            // Forward optional screenshot gallery capture flag to forked test JVM
+            System.getProperty("xdm.capture.android.gallery")?.let { v ->
+                it.systemProperty("xdm.capture.android.gallery", v)
+            }
+        }
     }
 
     // The compiled filter lists are memory-mapped straight from the APK, so they must be stored
@@ -134,5 +141,15 @@ dependencies {
     adblockTools(project(":adblock-tools"))
 
     testImplementation(libs.junit.jupiter)
+    testImplementation(libs.junit4)
+    testImplementation(libs.robolectric)
+    constraints {
+        testImplementation("org.ow2.asm:asm:9.9")
+        testImplementation("org.ow2.asm:asm-commons:9.9")
+        testImplementation("org.ow2.asm:asm-tree:9.9")
+        testImplementation("org.ow2.asm:asm-analysis:9.9")
+        testImplementation("org.ow2.asm:asm-util:9.9")
+    }
+    testRuntimeOnly(libs.junit.vintage.engine)
     testRuntimeOnly(libs.junit.platform.launcher)
 }

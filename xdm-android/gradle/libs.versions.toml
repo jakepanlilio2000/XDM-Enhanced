@@ -6,6 +6,8 @@ kotlin = "2.3.21"
 serialization = "1.10.0"
 okhttp = "5.5.1"
 junit = "5.11.4"
+junit4 = "4.13.2"
+robolectric = "4.16.1"
 webkit = "1.18.0"
 conscrypt = "2.7.0"
 libtorrent4j = "2.1.0-39"
@@ -21,6 +23,9 @@ libtorrent4j-android-arm = { module = "org.libtorrent4j:libtorrent4j-android-arm
 libtorrent4j-android-x64 = { module = "org.libtorrent4j:libtorrent4j-android-x86_64", version.ref = "libtorrent4j" }
 libtorrent4j-android-x86 = { module = "org.libtorrent4j:libtorrent4j-android-x86", version.ref = "libtorrent4j" }
 junit-jupiter = { module = "org.junit.jupiter:junit-jupiter", version.ref = "junit" }
+junit-vintage-engine = { module = "org.junit.vintage:junit-vintage-engine", version.ref = "junit" }
+junit4 = { module = "junit:junit", version.ref = "junit4" }
+robolectric = { module = "org.robolectric:robolectric", version.ref = "robolectric" }
 junit-platform-launcher = { module = "org.junit.platform:junit-platform-launcher" }
 # Desktop TLS provider; only TestSharedTls uses it, so test scope only (never in the APK).
 conscrypt-openjdk-uber = { module = "org.conscrypt:conscrypt-openjdk-uber", version.ref = "conscrypt" }

@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.text.InputType
+import android.text.method.PasswordTransformationMethod
 import android.widget.LinearLayout
 import xdm.android.BottomSheet
 import xdm.android.R
@@ -72,8 +73,9 @@ object AndroidCredentialPrompt : CredentialPrompt {
             }
             val passField = BottomSheet.textField(activity).apply {
                 hint = activity.getString(R.string.auth_password)
-                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
                 isSingleLine = true
+                inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+                transformationMethod = PasswordTransformationMethod.getInstance()
             }
             val fields = LinearLayout(activity).apply {
                 orientation = LinearLayout.VERTICAL

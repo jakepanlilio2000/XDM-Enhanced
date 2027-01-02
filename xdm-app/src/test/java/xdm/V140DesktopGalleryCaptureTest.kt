@@ -355,7 +355,7 @@ class V140DesktopGalleryCaptureTest : DownloadManagerTestBase() {
                 torrentDlg.dispose()
 
                 val netOpt = NetworkOptimizerDialog(null)
-                capture(netOpt, 560, 440, out("network-optimizer-dialog.png", alsoRoot = false))
+                capture(netOpt, 580, 510, out("network-optimizer-dialog.png", alsoRoot = false))
                 netOpt.dispose()
 
                 val owner = JFrame()
