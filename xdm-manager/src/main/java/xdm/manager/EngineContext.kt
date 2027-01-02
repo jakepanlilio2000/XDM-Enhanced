@@ -5,9 +5,15 @@
 package xdm.manager
 
 import xdm.capture.CaptureConfig
+import xdm.core.downloaders.AssemblyNote
 import xdm.core.downloaders.DownloadError
+import xdm.core.downloaders.DownloadStatusInfo
+import xdm.core.downloaders.DownloadType
+import xdm.core.downloaders.ExtractorSource
 import xdm.core.downloaders.TaskInfoDB
 import xdm.core.downloaders.web.SegmentProgress
+import xdm.core.downloaders.web.SlotProgress
+import xdm.core.media.muxer.Muxer
 import xdm.core.network.http.CertTrust
 import xdm.core.network.http.HttpAuth
 import xdm.core.storage.LocalStorage
@@ -39,6 +45,66 @@ interface EngineConfig : CaptureConfig {
 
     /** User-editable categories. Replaced as a whole on every change, never mutated in place. */
     val categories: List<DownloadCategory>
+
+    /** Keep seeding a torrent after it finishes (until a seeding limit). Off: it stops when its files are complete. */
+    val torrentSeedAfterFinish: Boolean get() = false
+
+    /** Seeding stops once this much was uploaded, as a multiple of the torrent's size; 0 for no limit. */
+    val torrentSeedRatioLimit: Float get() = 1.0f
+
+    /** Seeding stops after this many minutes; 0 for no limit. */
+    val torrentSeedTimeLimitMinutes: Int get() = 0
+
+    /** The port for incoming torrent connections; 0 keeps the random one picked at the first start. */
+    val torrentPort: Int get() = 0
+
+    /** Ask the router to forward the port (UPnP and NAT-PMP). */
+    val torrentPortMapping: Boolean get() = true
+
+    /** Find peers through the DHT (not used by private torrents in any case). */
+    val torrentDht: Boolean get() = true
+
+    /** Find peers on the local network (Local Service Discovery). */
+    val torrentLsd: Boolean get() = true
+
+    /** Connection encryption: [TORRENT_ENCRYPTION_PREFER], [TORRENT_ENCRYPTION_REQUIRE] or [TORRENT_ENCRYPTION_OFF]. */
+    val torrentEncryption: Int get() = TORRENT_ENCRYPTION_PREFER
+
+    /** Torrent download limit in KB/s for all torrents together; 0 for none. */
+    val torrentDownloadLimit: Int get() = 0
+
+    /** Torrent upload limit in KB/s for all torrents together; 0 for none. */
+    val torrentUploadLimit: Int get() = 0
+
+    /**
+     * Keep the torrent session running from XDM's start until it exits. Off: it starts when a torrent runs and
+     * closes 5 minutes after the last one leaves (no DHT traffic, open port or router mapping meanwhile).
+     */
+    val torrentKeepSession: Boolean get() = false
+
+    /** Peer exchange (PeX) for new torrents; private torrents never use it in any case. */
+    val torrentPex: Boolean get() = true
+
+    /** Add [torrentTrackerList] to every new public torrent (never to private ones). */
+    val torrentAddTrackers: Boolean get() = false
+
+    /** Extra trackers: one URL per line, a blank line starts the next tier. */
+    val torrentTrackerList: String get() = ""
+
+    /** Peer id prefix to report ("-AB1230-"); null keeps libtorrent's own. */
+    val torrentPeerIdPrefix: String? get() = null
+
+    /** User agent for trackers, web seeds and the peer handshake; null keeps libtorrent's own. */
+    val torrentUserAgent: String? get() = null
+
+    companion object {
+        /** Encrypted when the peer can, plain otherwise. */
+        const val TORRENT_ENCRYPTION_PREFER = 0
+        /** Encrypted peers only. */
+        const val TORRENT_ENCRYPTION_REQUIRE = 1
+        /** Plain connections only. */
+        const val TORRENT_ENCRYPTION_OFF = 2
+    }
 }
 
 /**
@@ -95,9 +161,17 @@ interface UiSink {
         eta: Long,
         progress: Int,
         segments: Collection<SegmentProgress>,
+        /** The connection slots for the progress window's table; empty while assembling or for torrents. */
+        slots: List<SlotProgress> = emptyList(),
         /** A batch's file counts; null for other downloads. */
         files: BatchFileCounts? = null,
     )
+
+    /** Torrent-specific figures while [id] downloads or seeds; always preceded by [progress] or [downloadUpdated]. */
+    fun torrentProgress(id: Long, progress: DownloadStatusInfo.TorrentProgress) {}
+
+    /** Seeding [id] failed (e.g. its files were moved or deleted). */
+    fun seedingFailed(id: Long) {}
 
     /** Change folder / publish progress, where download events have stopped. */
     fun moveProgress(id: Long, phase: MovePhase, progress: Int)
@@ -160,12 +234,20 @@ interface PlatformHooks {
     /** Free bytes on the volume of [folder], or null when unknown. */
     fun usableSpace(folder: String): Long?
 
+    /**
+     * The merger for an HLS, DASH or batch download, or null for the built-in one. [source] is set when
+     * an external extractor resolved the download. A new instance per call: a download's muxer is its own.
+     */
+    fun muxerFor(source: ExtractorSource?): Muxer? = null
+
     /** Marks [file] as downloaded from the internet; false when the file system can't carry the mark. */
     fun markDownloadedFile(file: File, source: DownloadSource): Boolean
 
     /** A download finished: sounds, virus scan, custom command, as the app is configured. */
-    fun downloadFinished(filePath: String)
+    fun downloadFinished(filePath: String) {}
     fun downloadFinished(filePath: String, id: Long) = downloadFinished(filePath)
+    fun downloadFinished(path: String, type: DownloadType) = downloadFinished(path)
+    fun downloadFinished(filePath: String, id: Long, type: DownloadType) = downloadFinished(filePath, type)
 
     /** A download failed (not stopped by the user). */
     fun downloadFailed(id: Long)
@@ -175,6 +257,31 @@ interface PlatformHooks {
 
     /** [id] and its metadata were deleted: drop anything the app keeps for it (a schedule entry). */
     fun downloadDeleted(id: Long)
+
+    /**
+     * [id]'s files are about to be renamed, moved or deleted: let go of any the app has open for reading (a
+     * preview), and return once they are closed. May be called under the download's lock.
+     */
+    fun releaseReaders(id: Long) {}
+
+    /**
+     * Loads the native torrent library (`xdmtorrent`) for [xdm.manager.torrent.NativeTorrent]; false when this
+     * build or platform has none, and torrents are then not offered. Called at most once.
+     */
+    fun loadTorrentLibrary(): Boolean = false
+
+    /**
+     * Makes [path] ready for the torrent library before it touches the folder (add, re-add, move): on Android a
+     * folder this app can write only through a SAF grant is routed there. False when the library can't write
+     * there; the torrent then fails with a write error, and the app may ask for access to the folder.
+     */
+    fun prepareTorrentFolder(path: String, refused: Boolean = false): Boolean = !refused
+
+    /**
+     * A PEM file of the CAs the torrent library trusts for HTTPS trackers and web seeds, or null for OpenSSL's
+     * own locations. Asked when the session starts.
+     */
+    fun torrentCaFile(): String? = null
 }
 
 /**

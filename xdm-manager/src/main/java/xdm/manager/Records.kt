@@ -4,6 +4,7 @@
 
 package xdm.manager
 
+import xdm.core.downloaders.DownloadStatusInfo
 import xdm.core.downloaders.DownloadType
 import xdm.core.util.MovePhase
 import xdm.core.util.StableId
@@ -62,10 +63,23 @@ data class DbRecord(
      */
     var allocating: Int = -1,
     /**
+     * Torrent only: a FINISHED torrent that is seeding right now (status stays FINISHED, so every finished-only
+     * action keeps working). Not persisted: seeding never resumes by itself after a restart.
+     */
+    var seeding: Boolean = false,
+    /** Torrent only: the latest torrent figures while it downloads or seeds; null otherwise. Not persisted. */
+    var torrent: DownloadStatusInfo.TorrentProgress? = null,
+    /**
      * While downloading: wall-clock time the next attempt is due when every connection waits on a busy server
      * ([xdm.core.downloaders.DownloadStatusInfo.ProgressInfo.retryAt]); 0 otherwise. Not persisted.
      */
     var retryAt: Long = 0,
+    /**
+     * This download's own speed limit, set from its progress window: null follows the global setting, 0 is no
+     * limit (even when a global one is on), more is KB/s. A torrent's own limit sits under the session's limit,
+     * which still caps every torrent together. Persisted.
+     */
+    var speedLimit: Int? = null,
 )
 
 data class QueueItem(val id: Long, val resume: Boolean)

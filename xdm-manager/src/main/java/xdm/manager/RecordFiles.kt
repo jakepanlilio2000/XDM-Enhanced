@@ -38,9 +38,15 @@ fun getFileFolder(ent: DbRecord): Pair<String?, String?>? {
         }
 
         DownloadType.Torrent -> {
-            val md = EngineContext.taskInfoDB.getTorrentTask(ent.id)
-            folder = md?.targetFolder
-            fileName = md?.name ?: ent.fileName
+            val managed = EngineContext.taskInfoDB.getManagedTorrentTask(ent.id)
+            if (managed != null) {
+                folder = managed.folder
+                fileName = managed.name
+            } else {
+                val md = EngineContext.taskInfoDB.getTorrentTask(ent.id)
+                folder = md?.targetFolder
+                fileName = md?.name ?: ent.fileName
+            }
         }
 
         DownloadType.Plugin -> {

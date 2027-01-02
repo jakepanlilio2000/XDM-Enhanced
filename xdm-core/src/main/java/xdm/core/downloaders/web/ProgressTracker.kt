@@ -17,6 +17,9 @@ data class SegmentProgress(
     val id: Long = 0,
     var status: String = "Downloading",
     var speed: Float = 0f,
+    var chunkStatus: ChunkStatus = ChunkStatus.Ready,
+    var live: Boolean = false,
+    var bytes: Long = 0,
 )
 
 data class ByteSample(val nanoTime: Long, val totalBytes: Long)
@@ -96,6 +99,7 @@ class ProgressTracker(val singleFile: Boolean) {
     private val offsetComparator = compareBy<SegmentProgress> { it.start }
     private val segments = ArrayList<SegmentProgress>()
     private val sortedSegments = sortedSetOf(offsetComparator)
+    private val slots = ConnectionSlots()
 
     /**
      * A snapshot for the progress window, which paints it on the EDT while the download threads keep
@@ -105,18 +109,41 @@ class ProgressTracker(val singleFile: Boolean) {
         @Synchronized get() = (if (singleFile) sortedSegments else segments).map { it.copy() }
 
     /**
+     * The connection slots for the window's table, kept for the whole session: closing and reopening
+     * the window shows the same rows, each with the bytes of every piece that used it.
+     */
+    val slotData: List<SlotProgress>
+        @Synchronized get() = slots.snapshot()
+
+    /** For a task that builds its own [segments] (batch): follows them into the slots and returns those. */
+    @Synchronized
+    fun slotsFor(segments: Collection<SegmentProgress>): List<SlotProgress> {
+        slots.update(segments)
+        return slots.snapshot()
+    }
+
+    /**
      * The download is done (about to assemble, or complete): takes the pieces' final state, which the
      * periodic updates may not have caught, so the final progress snapshot shows every piece finished.
      */
     @Synchronized
     fun finish(chunks: Map<Long, Chunk>) {
         updateChunkProgressDataSingleFile(chunks)
+        slots.finish(sortedSegments)
     }
 
     /** Streaming: captures the final chunk state before assembly. */
     @Synchronized
     fun finish(chunks: List<StreamingChunk>) {
         updateChunkProgressData(chunks)
+        slots.finish(segments)
+    }
+
+    /** Batch: as [finish], with the segments it built. */
+    @Synchronized
+    fun finishSlots(segments: Collection<SegmentProgress>): List<SlotProgress> {
+        slots.finish(segments)
+        return slots.snapshot()
     }
 
     /**
@@ -326,24 +353,34 @@ class ProgressTracker(val singleFile: Boolean) {
         }
         for (chunk in chunks.values) {
             val seg = sortedSegments.find { it.id == chunk.id }
-            val statusStr = statusLabel(chunk.status.get())
+            val cs = chunk.status.get() ?: ChunkStatus.Ready
+            val statusStr = statusLabel(cs)
+            val dl = chunk.downloaded.get()
+            val isLive = cs == ChunkStatus.Downloading || cs == ChunkStatus.Ready
             if (seg == null) {
                 sortedSegments.add(
                     SegmentProgress(
                         id = chunk.id,
                         start = chunk.offset,
-                        downloaded = chunk.downloaded.get(),
+                        downloaded = dl,
                         length = chunk.length.get(),
                         status = statusStr,
+                        chunkStatus = cs,
+                        live = isLive,
+                        bytes = dl,
                     )
                 )
             } else {
                 seg.start = chunk.offset
                 seg.length = chunk.length.get()
-                seg.downloaded = chunk.downloaded.get()
+                seg.downloaded = dl
                 seg.status = statusStr
+                seg.chunkStatus = cs
+                seg.live = isLive
+                seg.bytes = dl
             }
         }
+        slots.update(sortedSegments)
     }
 
     /**
@@ -360,7 +397,7 @@ class ProgressTracker(val singleFile: Boolean) {
         }
         for ((index, chunk) in chunks.withIndex()) {
             val len = chunk.length.get()
-            val chunkStatus = chunk.status.get()
+            val chunkStatus = chunk.status.get() ?: ChunkStatus.Ready
             val fraction = when {
                 chunkStatus == ChunkStatus.Finished -> 1.0
                 len > 0 -> (chunk.downloaded.get().toDouble() / len).coerceIn(0.0, 1.0)
@@ -371,7 +408,11 @@ class ProgressTracker(val singleFile: Boolean) {
             s.length = STREAM_SLOT
             s.downloaded = (fraction * STREAM_SLOT).toLong()
             s.status = statusLabel(chunkStatus)
+            s.chunkStatus = chunkStatus
+            s.live = chunkStatus == ChunkStatus.Downloading
+            s.bytes = chunk.downloaded.get()
         }
+        slots.update(segments)
     }
 
     private fun statusLabel(chunkStatus: ChunkStatus?): String = when (chunkStatus) {

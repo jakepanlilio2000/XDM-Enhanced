@@ -549,7 +549,7 @@ class BatchDownloaderTask(
             val status = f.status.get()
             SegmentProgress(
                 start = i * SLOT, length = SLOT, downloaded = (fraction * SLOT).toLong(), id = i.toLong(),
-                status = status.name,
+                status = status.name, chunkStatus = status, live = status == ChunkStatus.Downloading, bytes = f.bytes,
             )
         }
         host.onDownloadProgress(
@@ -560,6 +560,7 @@ class BatchDownloaderTask(
                 eta = progressTracker.eta,
                 downloaded = totalDownloaded.get(),
                 segments = segments,
+                slots = if (final) progressTracker.finishSlots(segments) else progressTracker.slotsFor(segments),
                 filesDone = done,
                 failedFiles = failedNow,
                 filesTotal = total,

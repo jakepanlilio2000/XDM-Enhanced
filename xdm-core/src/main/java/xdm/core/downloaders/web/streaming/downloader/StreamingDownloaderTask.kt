@@ -142,6 +142,26 @@ abstract class StreamingDownloaderTask(
         return null
     }
 
+    /** [download] is done: finished, failed or stopped. */
+    @Volatile
+    private var over = false
+
+    /** Made once the segments are known. */
+    private val preview by lazy {
+        StreamingPreview(context.chunks, { File(getChunkTempFileName(it)) }, ::previewKeys, ::previewEnded)
+    }
+
+    override fun preview(): PreviewStatus = when {
+        !context.init.get() || previewEnded() -> PreviewStatus.NotReady
+        !preview.supported -> PreviewStatus.Unsupported
+        else -> PreviewStatus.Ready(preview)
+    }
+
+    private fun previewEnded() = context.stopFlag.get() || context.assembling.get() || over
+
+    /** The keys of encrypted segments, by URL, for a player to decrypt them with. */
+    protected open fun previewKeys(): Map<String, ByteArray> = emptyMap()
+
     abstract fun initDownload(): DownloadStatusInfo.InitInfo?
     abstract fun fileExt(): String
     abstract fun downloadType(): DownloadType
@@ -285,6 +305,7 @@ abstract class StreamingDownloaderTask(
             Logger.error("XDM", "Download failed due to error", ex)
             context.downloadHost.onDownloadFailed(context.id, setupError(DownloadError.InternalError))
         } finally {
+            over = true
             // Success, failure or pause: the task is done, so release its segment threads and its
             // HTTP client (dispatcher + connection pool). stop() may already have done both.
             executorService.shutdownNow()
@@ -308,7 +329,7 @@ abstract class StreamingDownloaderTask(
         if (context.stopFlag.get()) return
         val count = context.chunks.count { it.status.get() != ChunkStatus.Finished }
         val latch = CountDownLatch(count)
-        context.chunks.filter { it.status.get() != ChunkStatus.Finished }.forEach { pc ->
+        interleaveByTime(context.chunks.filter { it.status.get() != ChunkStatus.Finished }).forEach { pc ->
             val pg = createPieceGrabber(pc, latch)
             executorService.submit(pg)
         }
@@ -351,6 +372,7 @@ abstract class StreamingDownloaderTask(
                 this.speed = 0f
                 this.eta = 0
                 this.segments = progressTracker.segmentData
+                this.slots = progressTracker.slotData
             }
         }
         context.downloadHost.onDownloadProgress(prgInfo)
@@ -760,8 +782,9 @@ abstract class StreamingDownloaderTask(
                     this.eta = progressTracker.eta
                     this.speed = progressTracker.downloadSpeed
                     this.segments = progressTracker.segmentData
+                    this.slots = progressTracker.slotData
                 }
-                snapshotToSend = prgInfo.copy(segments = progressTracker.segmentData.toList())
+                snapshotToSend = prgInfo.copy(segments = progressTracker.segmentData.toList(), slots = progressTracker.slotData)
             }
             val now = System.currentTimeMillis()
             if (now - lastUpdate > 5000) {

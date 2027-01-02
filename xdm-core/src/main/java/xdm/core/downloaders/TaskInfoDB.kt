@@ -29,11 +29,15 @@ private const val F_COOKIE = 8
 private const val F_HEADERS = 9
 private const val F_ORIGIN = 10
 private const val F_TYPE = 11
+/** [ExtractorSource]: where an external extractor got the links. HTTP, HLS and DASH. */
+private const val F_EXTRACTOR = 12
 
 private const val HTTP_KNOWN_FILE_SIZE = 20
 private const val HTTP_CONVERT_TO_SRT = 21
 private const val HTTP_SOURCE_URL = 22
 private const val HTTP_SOURCE_COOKIE = 23
+private const val HTTP_SAVED_FROM_TEXT = 24
+private const val HTTP_IN_ORDER = 25
 private const val HTTP_REQUESTED_FILE_NAME = 26
 
 private const val HLS_AUDIO_URL = 20
@@ -72,6 +76,24 @@ private const val BATCH_HEADERS = 6
 private const val BATCH_COOKIE = 7
 private const val BATCH_ITEM = 8
 private const val BATCH_TEMP_DIR = 9
+
+// Managed torrent (Android / xdm.manager.torrent): own numbering like Batch (F_TYPE shared).
+private const val MTORRENT_ID = 1
+private const val MTORRENT_KEY = 2
+private const val MTORRENT_NAME = 3
+private const val MTORRENT_FOLDER = 4
+private const val MTORRENT_MAGNET = 5
+private const val MTORRENT_CATEGORY_ID = 6
+private const val MTORRENT_FILE_PRIORITIES = 7
+private const val MTORRENT_SEQUENTIAL = 8
+private const val MTORRENT_ORIGIN = 9
+
+// ExtractorSource.
+private const val EX_EXTRACTOR = 1
+private const val EX_PAGE_URL = 2
+private const val EX_FORMAT_ID = 3
+private const val EX_CONTAINER = 4
+private const val EX_PIECES = 5
 
 // BatchItem
 private const val ITEM_URL = 1
@@ -199,6 +221,38 @@ private fun TagReader.subtitle(): SubtitleTrack {
     return SubtitleTrack(name, language, playlistUrl, segments, isDefault, forced)
 }
 
+private fun TagWriter.extractor(no: Int, source: ExtractorSource?) {
+    source ?: return
+    message(no) {
+        string(EX_EXTRACTOR, source.extractor)
+        string(EX_PAGE_URL, source.pageUrl)
+        source.formatIds.forEach { string(EX_FORMAT_ID, it) }
+        stringOrNull(EX_CONTAINER, source.container)
+        if (source.pieces) bool(EX_PIECES, true)
+    }
+}
+
+private fun TagReader.extractor(): ExtractorSource {
+    val r = message()
+    var extractor = ""
+    var pageUrl = ""
+    val formatIds = ArrayList<String>()
+    var container: String? = null
+    var pieces = false
+    while (true) {
+        when (r.next()) {
+            -1 -> break
+            EX_EXTRACTOR -> extractor = r.string()
+            EX_PAGE_URL -> pageUrl = r.string()
+            EX_FORMAT_ID -> formatIds.add(r.string())
+            EX_CONTAINER -> container = r.string()
+            EX_PIECES -> pieces = r.bool()
+            else -> r.skip()
+        }
+    }
+    return ExtractorSource(extractor, pageUrl, formatIds, container, pieces)
+}
+
 /** Fields 1..19, shared by the HTTP, HLS and DASH records. */
 private class CommonFields {
     var id = 0L
@@ -212,6 +266,7 @@ private class CommonFields {
     var headers: HeaderMap? = null
     var origin: String? = null
     var type = 0
+    var extractor: ExtractorSource? = null
 
     /** Reads field [no] if it is a shared one; false for any other field, which the caller handles. */
     fun read(no: Int, r: TagReader): Boolean {
@@ -227,6 +282,7 @@ private class CommonFields {
             F_HEADERS -> headers = r.headers()
             F_ORIGIN -> origin = r.string()
             F_TYPE -> type = r.int()
+            F_EXTRACTOR -> extractor = r.extractor()
             else -> return false
         }
         return true
@@ -239,6 +295,7 @@ private class CommonFields {
 private fun TagWriter.common(
     type: DownloadType, id: Long, url: String, fileName: String, respectFileName: Boolean, categoryId: String?,
     targetFolder: String, maxPiece: Int, cookie: String?, headers: HeaderMap?, origin: String?,
+    extractor: ExtractorSource? = null,
 ) {
     int(F_TYPE, type.id)
     long(F_ID, id)
@@ -254,6 +311,7 @@ private fun TagWriter.common(
     // Credentials such as Authorization stay in memory only.
     headers(F_HEADERS, SensitiveHeaders.strip(id, headers))
     stringOrNull(F_ORIGIN, origin)
+    extractor(F_EXTRACTOR, extractor)
 }
 
 /**
@@ -272,6 +330,7 @@ class TaskInfoDB(private val configDir: String) {
             }
         }
 
+    @Synchronized
     fun getHttpTask(id: Long): HttpDownloadTaskInfo? {
         AtomicIO.readTransacted("task-$id.info", configDir) { input ->
             val r = TaggedFile.read(input)
@@ -280,6 +339,8 @@ class TaskInfoDB(private val configDir: String) {
             var convertToSrt = false
             var sourceUrl: String? = null
             var sourceCookie: String? = null
+            var savedFromText = false
+            var downloadInOrder = false
             var requestedFileName: String? = null
             while (true) {
                 val no = r.next()
@@ -290,6 +351,8 @@ class TaskInfoDB(private val configDir: String) {
                     HTTP_CONVERT_TO_SRT -> convertToSrt = r.bool()
                     HTTP_SOURCE_URL -> sourceUrl = r.string()
                     HTTP_SOURCE_COOKIE -> sourceCookie = r.string()
+                    HTTP_SAVED_FROM_TEXT -> savedFromText = r.bool()
+                    HTTP_IN_ORDER -> downloadInOrder = r.bool()
                     HTTP_REQUESTED_FILE_NAME -> requestedFileName = r.string()
                     else -> r.skip()
                 }
@@ -309,14 +372,18 @@ class TaskInfoDB(private val configDir: String) {
                 authInfo = null,
                 knownFileSize = knownFileSize,
                 convertToSrt = convertToSrt,
+                extractor = c.extractor,
                 sourceUrl = sourceUrl,
                 sourceCookie = sourceCookie,
+                savedFromText = savedFromText,
+                downloadInOrder = downloadInOrder,
                 requestedFileName = requestedFileName,
             )
         }
         return null
     }
 
+    @Synchronized
     fun getHlsTask(id: Long): HlsDownloadTaskInfo? {
         AtomicIO.readTransacted("task-$id.info", configDir) { input ->
             val r = TaggedFile.read(input)
@@ -359,12 +426,14 @@ class TaskInfoDB(private val configDir: String) {
                 tempDir = tempDir,
                 independent = independent,
                 subtitles = subtitles,
+                extractor = c.extractor,
                 keepOriginalFormat = keepOriginal,
             )
         }
         return null
     }
 
+    @Synchronized
     fun getDashTask(id: Long): DashDownloadTaskInfo? {
         AtomicIO.readTransacted("task-$id.info", configDir) { input ->
             val r = TaggedFile.read(input)
@@ -408,6 +477,7 @@ class TaskInfoDB(private val configDir: String) {
                 audioMime = audioMime,
                 videoMime = videoMime,
                 subtitles = subtitles,
+                extractor = c.extractor,
             )
         }
         return null
@@ -422,11 +492,14 @@ class TaskInfoDB(private val configDir: String) {
                     DownloadType.Http,
                     task.id, task.url, task.fileName, task.respectFileName, task.categoryId,
                     task.targetFolder, task.maxPiece, task.cookie, task.headers, task.origin,
+                    task.extractor,
                 )
                 task.knownFileSize?.let { long(HTTP_KNOWN_FILE_SIZE, it) }
                 if (task.convertToSrt) bool(HTTP_CONVERT_TO_SRT, true)
                 task.sourceUrl?.let { string(HTTP_SOURCE_URL, it) }
                 task.sourceCookie?.let { string(HTTP_SOURCE_COOKIE, it) }
+                if (task.savedFromText) bool(HTTP_SAVED_FROM_TEXT, true)
+                if (task.downloadInOrder) bool(HTTP_IN_ORDER, true)
                 task.requestedFileName?.let { string(HTTP_REQUESTED_FILE_NAME, it) }
             }
         }.onFailure { Logger.error("XDM", "Error saving task info ${task.id}", it) }.isSuccess
@@ -439,6 +512,7 @@ class TaskInfoDB(private val configDir: String) {
                     DownloadType.Hls,
                     task.id, task.url, task.fileName, task.respectFileName, task.categoryId,
                     task.targetFolder, task.maxPiece, task.cookie, task.headers, task.origin,
+                    task.extractor,
                 )
                 stringOrNull(HLS_AUDIO_URL, task.audioUrl)
                 bool(HLS_AUDIO_ONLY, task.audioOnly)
@@ -458,6 +532,7 @@ class TaskInfoDB(private val configDir: String) {
                     DownloadType.Dash,
                     task.id, task.url, task.fileName, task.respectFileName, task.categoryId,
                     task.targetFolder, task.maxPiece, task.cookie, task.headers, task.origin,
+                    task.extractor,
                 )
                 string(DASH_TEMP_DIR, task.tempDir)
                 task.audioSegments.forEach { dashSegment(DASH_AUDIO_SEGMENT, it) }
@@ -469,6 +544,7 @@ class TaskInfoDB(private val configDir: String) {
         }.onFailure { Logger.error("XDM", "Error saving task info ${task.id}", it) }
     }
 
+    @Synchronized
     fun getBatchTask(id: Long): BatchDownloadTaskInfo? {
         AtomicIO.readTransacted("task-$id.info", configDir) { input ->
             val r = TaggedFile.read(input)
@@ -572,6 +648,7 @@ class TaskInfoDB(private val configDir: String) {
         }.onFailure { Logger.error("XDM", "Error saving task info ${task.id}", it) }
     }
 
+    @Synchronized
     fun getTorrentTask(id: Long): TorrentDownloadTaskInfo? {
         AtomicIO.readTransacted("task-$id.info", configDir) { input ->
             val r = TaggedFile.read(input)
@@ -655,6 +732,70 @@ class TaskInfoDB(private val configDir: String) {
             }
         }.onFailure { Logger.error("XDM", "Error saving torrent task info ${task.id}", it) }.isSuccess
 
+    @Synchronized
+    fun getManagedTorrentTask(id: Long): ManagedTorrentTaskInfo? {
+        AtomicIO.readTransacted("task-$id.info", configDir) { input ->
+            val r = TaggedFile.read(input)
+            var type = 0
+            var taskId = 0L
+            var key = ""
+            var name = ""
+            var folder = ""
+            var magnet: String? = null
+            var categoryId: String? = null
+            var priorities = ByteArray(0)
+            var sequential = false
+            var origin: String? = null
+            while (true) {
+                when (r.next()) {
+                    -1 -> break
+                    F_TYPE -> type = r.int()
+                    MTORRENT_ID -> taskId = r.long()
+                    MTORRENT_KEY -> key = r.string()
+                    MTORRENT_NAME -> name = r.string()
+                    MTORRENT_FOLDER -> folder = r.string()
+                    MTORRENT_MAGNET -> magnet = r.string()
+                    MTORRENT_CATEGORY_ID -> categoryId = r.string()
+                    MTORRENT_FILE_PRIORITIES -> priorities = r.bytes()
+                    MTORRENT_SEQUENTIAL -> sequential = r.bool()
+                    MTORRENT_ORIGIN -> origin = r.string()
+                    else -> r.skip()
+                }
+            }
+            if (type != DownloadType.Torrent.id || key.isEmpty()) return null
+            return ManagedTorrentTaskInfo(
+                id = taskId,
+                key = key,
+                name = name,
+                folder = folder,
+                magnet = magnet,
+                categoryId = categoryId,
+                filePriorities = priorities,
+                sequential = sequential,
+                origin = origin,
+            )
+        }
+        return null
+    }
+
+    @Synchronized
+    fun saveManagedTorrentTask(task: ManagedTorrentTaskInfo): Boolean =
+        AtomicIO.writeTransacted("task-${task.id}.info", configDir, ownerOnly = true) { out ->
+            TaggedFile.write(out) {
+                int(F_TYPE, DownloadType.Torrent.id)
+                long(MTORRENT_ID, task.id)
+                string(MTORRENT_KEY, task.key)
+                string(MTORRENT_NAME, task.name)
+                string(MTORRENT_FOLDER, task.folder)
+                stringOrNull(MTORRENT_MAGNET, task.magnet)
+                stringOrNull(MTORRENT_CATEGORY_ID, task.categoryId)
+                if (task.filePriorities.isNotEmpty()) bytes(MTORRENT_FILE_PRIORITIES, task.filePriorities)
+                if (task.sequential) bool(MTORRENT_SEQUENTIAL, true)
+                stringOrNull(MTORRENT_ORIGIN, task.origin)
+            }
+        }.onFailure { Logger.error("XDM", "Error saving managed torrent task info ${task.id}", it) }.isSuccess
+
+    @Synchronized
     fun getPluginTask(id: Long): PluginDownloadTaskInfo? {
         AtomicIO.readTransacted("task-$id.info", configDir) { input ->
             val r = TaggedFile.read(input)

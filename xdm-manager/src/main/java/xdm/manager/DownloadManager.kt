@@ -4,6 +4,7 @@
 
 package xdm.manager
 
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import xdm.capture.CaptureContext
 import xdm.capture.VideoHelper
 import xdm.core.CoreConfig
@@ -15,13 +16,16 @@ import xdm.core.downloaders.web.batch.deleteBatchTracks
 import xdm.core.downloaders.web.batch.loadBatchState
 import xdm.core.downloaders.web.http.ChunkStatus
 import xdm.core.downloaders.web.http.HttpDownloaderTask
+import xdm.core.downloaders.web.loadDashState
 import xdm.core.downloaders.web.readContext
 import xdm.core.downloaders.web.saveState
 import xdm.core.downloaders.web.streaming.downloader.dash.DashDownloaderTask
 import xdm.core.downloaders.web.streaming.downloader.hls.HlsDownloaderTask
 import xdm.core.downloaders.web.streaming.downloader.hls.HlsKeyStore
 import xdm.core.downloaders.web.streaming.downloader.hls.HlsPlaylistStore
+import xdm.core.downloaders.web.streaming.manifest.dash.DashSegment
 import xdm.core.media.muxer.MuxContainer
+import xdm.core.media.muxer.Muxer
 import xdm.core.media.muxer.impl.TransmuxingMuxer
 import xdm.core.media.subtitle.Subtitles
 import xdm.core.network.http.CertExceptions
@@ -45,6 +49,22 @@ import xdm.core.util.Logger
 import xdm.core.util.MovePhase
 import xdm.core.util.getFileName
 import xdm.core.util.getHeader
+import xdm.manager.torrent.FilePriority
+import xdm.manager.torrent.JniTorrentEngine
+import xdm.manager.torrent.SeedLimits
+import xdm.manager.torrent.SeedingListener
+import xdm.manager.torrent.TorrentDetails
+import xdm.manager.torrent.TorrentDownloaderTask
+import xdm.manager.torrent.TorrentEngine
+import xdm.manager.torrent.TorrentFlags
+import xdm.manager.torrent.TorrentInfo
+import xdm.manager.torrent.TorrentLink
+import xdm.manager.torrent.TorrentProxy
+import xdm.manager.torrent.TorrentSeeder
+import xdm.manager.torrent.TorrentService
+import xdm.manager.torrent.TorrentSettings
+import xdm.manager.torrent.TorrentStatus
+import xdm.manager.torrent.TorrentTrackers
 import java.io.File
 import java.io.FileNotFoundException
 import java.util.concurrent.ConcurrentHashMap
@@ -67,9 +87,17 @@ enum class ChangeFolderPlan {
 /** How a Change folder ended. */
 enum class ChangeFolderResult { DONE, CANCELLED, NO_SPACE, FAILED }
 
+/** Direction for reordering waiting downloads in the queue ([IDownloadManager.moveQueued]). */
+enum class QueueMove { TOP, UP, DOWN, BOTTOM }
+
 interface IDownloadManager {
     fun stopDownload(id: Long)
     fun resumeDownload(id: Long)
+    /**
+     * Starts [id] for a repeating schedule: an HTTP file that was already downloaded is fetched again from
+     * the start, into the same entry and folder; anything else is resumed like [resumeDownload].
+     */
+    fun downloadAgain(id: Long) = repeatScheduledDownload(id)
     fun deleteDownload(id: Long, fromDisk: Boolean)
     fun deleteDownloads(ids: Collection<Long>, fromDisk: Boolean)
     /** Returns the download's id: [task]'s, or a fresh one when that is already taken. */
@@ -78,10 +106,12 @@ interface IDownloadManager {
     /** [subtitle] is one of the stream's tracks, saved beside the video; null saves none. */
     /** [convertToSrt]: a captured WebVTT/TTML subtitle is saved as SRT; ignored for videos. */
     /** [keepOriginalFormat]: an HLS stream's TS is kept as `.ts` ([HlsDownloadTaskInfo.keepOriginalFormat]). */
+    /** [downloadInOrder]: see [HttpDownloadTaskInfo.downloadInOrder]; ignored for streams. */
     /** Returns the new download's id, or null when the tracker no longer has [videoId]. */
     fun addVideoDownload(
         videoId: Long, fileName: String, categoryId: String?, targetFolder: String, maxPiece: Int? = null,
         subtitle: SubtitleTrack? = null, convertToSrt: Boolean = false, keepOriginalFormat: Boolean = false,
+        downloadInOrder: Boolean = false,
     ): Long?
     fun startHlsDownload(task: HlsDownloadTaskInfo): Long
     fun startDashDownload(task: DashDownloadTaskInfo): Long
@@ -119,11 +149,28 @@ interface IDownloadManager {
     /** True while Change folder is moving [id]; it cannot be deleted or resumed meanwhile. */
     fun isMoving(id: Long): Boolean
 
+    /** What a player can be given of [id] while it downloads. */
+    fun preview(id: Long): PreviewStatus = PreviewStatus.NotReady
+
+    /** Turns [HttpDownloadTaskInfo.downloadInOrder] on or off, for the running download too. HTTP only. */
+    fun setDownloadInOrder(id: Long, on: Boolean) {}
+
+    /** Replaces the video/audio track URLs of an extractor-resolved DASH download. */
+    fun updateTrackLinks(
+        id: Long, videoUrl: String?, audioUrl: String?, headers: HeaderMap?, cookie: String?,
+    ): Boolean = false
+
     /** 1-based waiting queue position for [id], or null if it is not waiting in the queue. */
     fun queuePosition(id: Long): Int?
 
+    /** Number of downloads currently waiting in the queue. */
+    fun queueLength(): Int = 0
+
     /** Moves waiting downloads [ids] to the front of the queue without stopping running ones. */
     fun downloadNext(ids: Collection<Long>)
+
+    /** Moves waiting downloads [ids] in [move] direction within the queue. */
+    fun moveQueued(ids: Collection<Long>, move: QueueMove) {}
 
     /** Moves waiting downloads [ids] one slot earlier in the queue. */
     fun moveQueueUp(ids: Collection<Long>)
@@ -136,6 +183,12 @@ interface IDownloadManager {
 
     /** Resets and re-queues a finished HTTP download for a recurring schedule. */
     fun repeatScheduledDownload(id: Long)
+
+    /** Sets [id]'s own speed limit (null = global, 0 = unlimited, >0 = KB/s). */
+    fun setSpeedLimit(id: Long, kbps: Int?) {}
+
+    /** [id]'s own speed limit, or null when following the global setting. */
+    fun speedLimitOf(id: Long): Int? = null
 
 }
 
@@ -151,6 +204,8 @@ class DownloadManager(
     val taskInfoDB: TaskInfoDB,
     private val configDir: String,
     taskFactory: DownloaderTaskFactory? = null,
+    /** The BitTorrent engine; by default the native one when [PlatformHooks.loadTorrentLibrary] succeeds. */
+    torrentEngineFactory: (() -> TorrentEngine?)? = null,
 ) : IDownloadManager {
     private val taskFactory: DownloaderTaskFactory = taskFactory ?: ::createTask
     private val config: EngineConfig get() = EngineContext.config
@@ -191,6 +246,35 @@ class DownloadManager(
     /** Downloads Change folder is moving right now. */
     private val moving: MutableSet<Long> = ConcurrentHashMap.newKeySet()
     private val activeSessions = ConcurrentHashMap<Long, DownloaderTask>()
+
+    /**
+     * Each download's own speed limit ([DbRecord.speedLimit]) while it may run: 0 none, more KB/s; absent follows
+     * the global setting. Read by the tasks on every block of data, so kept here rather than behind the store's lock.
+     */
+    private val ownLimits = ConcurrentHashMap<Long, Int>()
+
+    /** The BitTorrent session, started when the first torrent runs (or [TorrentService.warmUp]). */
+    val torrents = TorrentService(
+        configDir,
+        torrentEngineFactory ?: {
+            if (hooks.loadTorrentLibrary()) JniTorrentEngine { hooks.prepareTorrentFolder(it) } else null
+        },
+        ::torrentSessionSettings,
+        keepOpen = { config.torrentKeepSession },
+        addFlags = { if (config.torrentPex) 0 else TorrentFlags.DISABLE_PEX },
+    )
+
+    private val seeder = TorrentSeeder(
+        torrents,
+        { SeedLimits(config.torrentSeedRatioLimit, config.torrentSeedTimeLimitMinutes) },
+        object : SeedingListener {
+            override fun seedingStarted(id: Long) = setSeeding(id, true, null)
+            override fun seedingProgress(id: Long, status: TorrentStatus) =
+                setSeeding(id, true, TorrentDownloaderTask.torrentProgress(status, seeding = true))
+            override fun seedingStopped(id: Long) = setSeeding(id, false, null)
+            override fun seedingFailed(id: Long, message: String) = ui.seedingFailed(id)
+        },
+    )
 
     /** Sizes of subtitles converted to SRT at publish, which differ from the bytes downloaded. */
     private val convertedSizes = ConcurrentHashMap<Long, Long>()
@@ -257,7 +341,15 @@ class DownloadManager(
                             DownloadType.Hls -> {}
                             DownloadType.Dash -> {}
                             DownloadType.Batch -> {}
-                            DownloadType.Torrent -> { data.fileSize?.let { if (it > 0) e.size = it } }
+                            DownloadType.Torrent -> {
+                                val managed = taskInfoDB.getManagedTorrentTask(data.id)
+                                if (managed != null) {
+                                    e.fileName = managed.name
+                                    data.fileSize?.let { e.size = it }
+                                } else {
+                                    data.fileSize?.let { if (it > 0) e.size = it }
+                                }
+                            }
                             DownloadType.Plugin -> {}
                         }
                         store.update(e)
@@ -278,6 +370,7 @@ class DownloadManager(
                         it.progress = event.progress
                         it.speed = event.speed
                         it.eta = event.eta
+                        it.torrent = event.torrent
                         it.retryAt = event.retryAt
                         size = it.size
                         fileName = it.fileName
@@ -285,13 +378,16 @@ class DownloadManager(
                 }
                 ui.downloadUpdated(event.id)
                 ui.progress(
-                    event.id, fileName, event.downloaded, size, event.speed, event.eta, event.progress, event.segments,
+                    event.id, fileName, event.downloaded, size, event.speed, event.eta, event.progress,
+                    event.segments, event.slots,
                     if (event.filesTotal > 0) BatchFileCounts(event.filesDone, event.failedFiles, event.filesTotal) else null
                 )
+                event.torrent?.let { ui.torrentProgress(event.id, it) }
             }
         }
 
         override fun onAssembleStart(id: Long) {
+            hooks.releaseReaders(id)
             activeSessions[id]?.let {
                 var fileName: String? = null
                 synchronized(store) {
@@ -339,31 +435,7 @@ class DownloadManager(
                 deleteTempFolders(event.id)
                 // Only a start over needs the captured playlists, and a finished download has no use for them.
                 HlsPlaylistStore.delete(event.id, configDir)
-                // Before the record turns FINISHED, so nothing (the dialog, "Open", the virus scan,
-                // the custom command) can reach the file unmarked.
-                if (config.markDownloadedFiles) markDownloaded(event)
-                synchronized(store) {
-                    store.getById(event.id)?.let { e ->
-                        e.status = RecordStatus.FINISHED
-                        e.fileName = event.finalFileName
-                        e.size = event.fileSize
-                        e.failedFiles = event.failedFiles
-                        store.update(e)
-                    }
-                }
-                ui.downloadUpdated(event.id)
-                ui.hideProgress(event.id)
-                when (config.downloadCompleteNotification) {
-                    DownloadCompleteNotification.DIALOG -> ui.downloadCompleteDialog(
-                        event.id, event.finalOutputFolder, event.finalFileName, event.fileSize, event.note, event.noteDetail
-                    )
-
-                    DownloadCompleteNotification.NOTIFICATION ->
-                        ui.downloadCompleteNotification(event.finalOutputFolder, event.finalFileName)
-
-                    DownloadCompleteNotification.NONE -> {}
-                }
-                runPostDownloadActions(event)
+                finished(event)
                 if (toDelete.remove(event.id)) {
                     // Finished before the stop took effect: keep the file, drop the record as asked.
                     pendingRestarts.remove(event.id)
@@ -500,12 +572,14 @@ class DownloadManager(
         }
 
         override fun commitOutputFile(id: Long, part: StorageFile, downloadType: DownloadType, container: String?): CommitResult {
+            hooks.releaseReaders(id)
             // A muxed download is named after the container written (MuxContainer), which may not be the one picked up front.
             fun named(fileName: String) = container?.let { MuxContainer.withExtension(fileName, it) } ?: fileName
             when (downloadType) {
                 DownloadType.Http -> taskInfoDB.getHttpTask(id)?.let { t ->
                     val name = if (t.convertToSrt) convertToSrt(id, t.fileName, part) else t.fileName
                     return publishInFolder(name, part) { finalName, _ ->
+                        if (finalName != t.fileName) t.requestedFileName = t.fileName
                         t.fileName = finalName
                         taskInfoDB.saveHttpTask(t)
                     }
@@ -575,6 +649,42 @@ class DownloadManager(
                 null
             }
         }
+    }
+
+    /**
+     * A download's file is in place: marks it, turns the record FINISHED and runs what follows a
+     * finished download (the complete dialog or notification, the post-download actions). For an
+     * engine download ([DownloadHost.onDownloadSuccess]) and a page subtitle written from its text ([saveText]).
+     */
+    private fun finished(event: DownloadStatusInfo.FinalInfo, quiet: Boolean = false) {
+        // Before the record turns FINISHED, so nothing (the dialog, "Open", the virus scan,
+        // the custom command) can reach the file unmarked.
+        if (config.markDownloadedFiles) markDownloaded(event)
+        synchronized(store) {
+            store.getById(event.id)?.let { e ->
+                e.status = RecordStatus.FINISHED
+                e.fileName = event.finalFileName
+                e.size = event.fileSize
+                e.failedFiles = event.failedFiles
+                if (!e.seeding) e.torrent = null
+                store.update(e)
+            }
+        }
+        ui.downloadUpdated(event.id)
+        ui.hideProgress(event.id)
+        if (!quiet) {
+            when (config.downloadCompleteNotification) {
+                DownloadCompleteNotification.DIALOG -> ui.downloadCompleteDialog(
+                    event.id, event.finalOutputFolder, event.finalFileName, event.fileSize, event.note, event.noteDetail
+                )
+
+                DownloadCompleteNotification.NOTIFICATION ->
+                    ui.downloadCompleteNotification(event.finalOutputFolder, event.finalFileName)
+
+                DownloadCompleteNotification.NONE -> {}
+            }
+        }
+        runPostDownloadActions(event)
     }
 
     /**
@@ -799,33 +909,79 @@ class DownloadManager(
         resumeDownload(id)
     }
 
+    private fun muxerFor(extractor: ExtractorSource?): Muxer =
+        hooks.muxerFor(extractor) ?: TransmuxingMuxer(configDir)
+
+    /** The config [id]'s task sees: the global one with [id]'s own speed limit, when it has one, in its place. */
+    private fun speedConfig(id: Long) = DownloadSpeedConfig(config) { ownLimits[id] }
+
+    /** [id]'s own torrent download limit in bytes per second, 0 for none (the session's limit still applies). */
+    private fun torrentOwnLimit(id: Long): Int = (ownLimits[id] ?: 0).coerceIn(0, Int.MAX_VALUE / 1024) * 1024
+
+    /**
+     * Sets [id]'s own speed limit: null follows the global setting, 0 is no limit even under a global one, more
+     * is KB/s. Saved with the download and applied at once while it runs. Any thread.
+     */
+    override fun setSpeedLimit(id: Long, kbps: Int?) {
+        val limit = kbps?.coerceAtLeast(0)
+        val rec = synchronized(store) {
+            val rec = store.getById(id) ?: return
+            rec.speedLimit = limit
+            store.update(rec)
+            rec
+        }
+        if (limit == null) ownLimits.remove(id) else ownLimits[id] = limit
+        if (rec.downloadType == DownloadType.Torrent && activeSessions.containsKey(id)) {
+            taskInfoDB.getManagedTorrentTask(id)?.let { torrents.setDownloadLimit(it.key, torrentOwnLimit(id)) }
+        }
+        ui.downloadUpdated(id)
+    }
+
+    /** [id]'s own speed limit as [setSpeedLimit] takes it; null when it follows the global setting. */
+    override fun speedLimitOf(id: Long): Int? = store.getById(id)?.speedLimit
+
     /** The real engine task for [type], built from its persisted task info. */
     private fun createTask(type: DownloadType, id: Long, host: DownloadHost): DownloaderTask? = when (type) {
         DownloadType.Http -> taskInfoDB.getHttpTask(id)?.let {
-            HttpDownloaderTask(it, host, newHttpClient(id), configDir, config)
+            HttpDownloaderTask(it, host, newHttpClient(id), configDir, speedConfig(id))
         }
 
         DownloadType.Hls -> taskInfoDB.getHlsTask(id)?.let {
             HlsDownloaderTask(
-                taskInfo = it, http = newHttpClient(id), muxer = TransmuxingMuxer(configDir),
-                host = host, configDir = configDir, config = config
+                taskInfo = it, http = newHttpClient(id), muxer = muxerFor(it.extractor),
+                host = host, configDir = configDir, config = speedConfig(id)
             )
         }
 
         DownloadType.Dash -> taskInfoDB.getDashTask(id)?.let {
             DashDownloaderTask(
-                taskInfo = it, http = newHttpClient(id), muxer = TransmuxingMuxer(configDir),
-                host = host, configDir = configDir, config = config
+                taskInfo = it, http = newHttpClient(id), muxer = muxerFor(it.extractor),
+                host = host, configDir = configDir, config = speedConfig(id)
             )
         }
 
         DownloadType.Batch -> taskInfoDB.getBatchTask(id)?.let {
-            BatchDownloaderTask(it, newHttpClient(id), host, configDir, config) {
-                TransmuxingMuxer(configDir)
+            BatchDownloaderTask(it, newHttpClient(id), host, configDir, speedConfig(id)) {
+                muxerFor(null)
             }
         }
 
-        DownloadType.Torrent, DownloadType.Plugin -> null
+        DownloadType.Torrent -> taskInfoDB.getManagedTorrentTask(id)?.let {
+            TorrentDownloaderTask(
+                it, host, torrents, taskInfoDB,
+                downloadLimit = { torrentOwnLimit(id) },
+                onFinished = { taskId, key ->
+                    // A download deleted while it ran is not seeded.
+                    if (config.torrentSeedAfterFinish && taskId !in toDelete) {
+                        seeder.adopt(taskId, key)
+                        true
+                    } else false
+                },
+                folderRefused = { folder -> hooks.prepareTorrentFolder(folder, refused = true) },
+            )
+        }
+
+        DownloadType.Plugin -> null
     }
 
     /**
@@ -840,6 +996,7 @@ class DownloadManager(
         moveCancelled.remove(id)
         return try {
             val rec = store.getById(id) ?: return false
+            rec.speedLimit?.let { ownLimits[id] = it } ?: ownLimits.remove(id)
             val controller = taskFactory(rec.downloadType, id, downloadHost) ?: run {
                 Logger.error("XDM", "Task info missing for download $id")
                 return false
@@ -891,24 +1048,31 @@ class DownloadManager(
         pumpQueue()
     }
 
-    /** Rebuilds the lock-free 1-based waiting queue position snapshot. Must hold [queue]. */
+    /**
+     * Rebuilds the lock-free 1-based waiting queue position snapshot and returns the queued ids whose
+     * position changed. Must hold [queue].
+     */
     private fun publishQueuePositions(): List<Long> {
+        val before = queuePositions
         if (queue.isEmpty()) {
             queuePositions = emptyMap()
             return emptyList()
         }
         val next = HashMap<Long, Int>(queue.size)
-        val ids = ArrayList<Long>(queue.size)
+        val changed = ArrayList<Long>(queue.size)
         var pos = 1
         for (item in queue) {
-            next[item.id] = pos++
-            ids.add(item.id)
+            next[item.id] = pos
+            if (before[item.id] != pos) changed.add(item.id)
+            pos++
         }
         queuePositions = next
-        return ids
+        return changed
     }
 
     override fun queuePosition(id: Long): Int? = queuePositions[id]
+
+    override fun queueLength(): Int = queuePositions.size
 
     private fun reorderQueue(ids: Collection<Long>, transform: (MutableList<QueueItem>, Set<Long>) -> Unit) {
         val wanted = ids.toHashSet()
@@ -926,13 +1090,54 @@ class DownloadManager(
         changedIds.forEach { ui.downloadUpdated(it) }
     }
 
-    override fun downloadNext(ids: Collection<Long>) = reorderQueue(ids) { list, wanted ->
-        val front = list.filter { it.id in wanted }
-        if (front.isEmpty()) return@reorderQueue
-        val rest = list.filter { it.id !in wanted }
-        list.clear()
-        list.addAll(front)
-        list.addAll(rest)
+    override fun moveQueued(ids: Collection<Long>, move: QueueMove) = when (move) {
+        QueueMove.TOP -> reorderQueue(ids) { list, wanted ->
+            val front = list.filter { it.id in wanted }
+            if (front.isEmpty()) return@reorderQueue
+            val rest = list.filter { it.id !in wanted }
+            list.clear()
+            list.addAll(front)
+            list.addAll(rest)
+        }
+        QueueMove.UP -> moveQueueUp(ids)
+        QueueMove.DOWN -> moveQueueDown(ids)
+        QueueMove.BOTTOM -> moveQueueToEnd(ids)
+    }
+
+    override fun downloadNext(ids: Collection<Long>) {
+        val wanted = ids.toHashSet()
+        if (wanted.isEmpty()) return
+        val changedIds = synchronized(queue) {
+            val toFront = ArrayList<QueueItem>()
+            // Waiting ones keep their current queue order; stopped ones are queued to resume behind them.
+            val remaining = ArrayList<QueueItem>(queue.size)
+            for (item in queue) {
+                if (item.id in wanted) toFront.add(item) else remaining.add(item)
+            }
+            val alreadyQueued = toFront.mapTo(HashSet()) { it.id }
+            val newlyQueued = ArrayList<Long>()
+            synchronized(store) {
+                for (id in ids) {
+                    if (id in alreadyQueued || activeSessions.containsKey(id) || id in moving) continue
+                    val rec = store.getById(id) ?: continue
+                    if (!rec.status.isStopped) continue
+                    rec.status = RecordStatus.READY
+                    store.update(rec)
+                    toFront.add(QueueItem(id, resume = true))
+                    alreadyQueued.add(id)
+                    newlyQueued.add(id)
+                }
+            }
+            if (toFront.isEmpty()) return
+            queue.clear()
+            queue.addAll(toFront)
+            queue.addAll(remaining)
+            val changed = LinkedHashSet<Long>(publishQueuePositions())
+            changed.addAll(newlyQueued)
+            changed
+        }
+        changedIds.forEach { ui.downloadUpdated(it) }
+        pumpQueue()
     }
 
     override fun moveQueueToEnd(ids: Collection<Long>) = reorderQueue(ids) { list, wanted ->
@@ -964,41 +1169,81 @@ class DownloadManager(
         }
     }
 
-    override fun repeatScheduledDownload(id: Long) {
-        if (id in moving) return
+    override fun repeatScheduledDownload(id: Long) = downloadAgain(id)
+
+    override fun downloadAgain(id: Long) {
+        val task = repeatableTask(id) ?: return resumeDownload(id)
+        if (task.sourceUrl == null) return startAgain(id, null)
+        // The link is where the source link led last time: it may have expired, or name that day's file.
+        Thread({
+            val url = runCatching { linkRefresher.resolve(task, size = null, validator = null) }
+                .onFailure { Logger.error("XDM", "Download $id: asking its source link failed", it) }
+                .getOrNull()
+            startAgain(id, url)
+        }, "download-again-$id").apply { isDaemon = true }.start()
+    }
+
+    /** Drops what [id] saved of its last run and queues it from the start, on [freshUrl] if there is one. */
+    private fun startAgain(id: Long, freshUrl: String?) {
         val queuedIds = synchronized(queue) {
-            if (activeSessions.containsKey(id) || queue.any { it.id == id }) return
-            val task = taskInfoDB.getHttpTask(id) ?: return
+            // Checked again: it may have been started, moved or deleted while the source link was asked.
+            val task = repeatableTask(id) ?: return
             val resetName = task.requestedFileName?.takeIf { it.isNotBlank() } ?: task.fileName
-            val reset = synchronized(store) {
-                val rec = store.getById(id) ?: return@synchronized false
-                if (rec.downloadType != DownloadType.Http || rec.status != RecordStatus.FINISHED) return@synchronized false
-                task.fileName = resetName
-                if (task.requestedFileName == null) task.requestedFileName = resetName
-                taskInfoDB.saveHttpTask(task)
-                val folder = storage.folder(task.targetFolder)
-                if (folder.exists(partFileName(id))) folder.delete(partFileName(id))
-                listOf("$id.xdmpart", "$id.part").forEach { legacy ->
-                    if (folder.exists(legacy)) folder.delete(legacy)
-                }
-                if (AtomicIO.exists("$id.state", configDir)) AtomicIO.delete("$id.state", configDir)
-                rec.fileName = resetName
-                rec.downloaded = 0
-                rec.progress = 0
-                rec.speed = 0.0f
-                rec.eta = 0
-                rec.size = 0
-                rec.failedFiles = 0
-                rec.status = RecordStatus.READY
-                store.update(rec)
-                true
+            Logger.info("XDM", "Download $id is complete, downloading it again")
+            AtomicIO.delete("$id.state", configDir)
+            val folder = storage.folder(task.targetFolder)
+            if (folder.exists(partFileName(id))) folder.delete(partFileName(id))
+            listOf("$id.xdmpart", "$id.part").forEach { legacy ->
+                if (folder.exists(legacy)) folder.delete(legacy)
             }
-            if (!reset) return
-            queue.add(QueueItem(id, resume = false))
-            publishQueuePositions()
+            taskInfoDB.saveHttpTask(
+                task.copy(
+                    url = freshUrl ?: task.url,
+                    fileName = resetName,
+                    requestedFileName = null,
+                )
+            )
+            synchronized(store) {
+                store.getById(id)?.let {
+                    it.fileName = resetName
+                    it.size = 0
+                    it.downloaded = 0
+                    it.progress = 0
+                    it.speed = 0.0f
+                    it.eta = 0
+                    it.failedFiles = 0
+                    it.status = RecordStatus.READY
+                    store.update(it)
+                }
+            }
+            if (queue.none { it.id == id }) queue.add(QueueItem(id, resume = false))
+            val changed = publishQueuePositions()
+            if (id in changed) changed else changed + id
         }
+        if (freshUrl != null) duplicates.updateUrl(id, freshUrl)
+        // The last run's refresh does not count against this one.
+        linkRefresher.forget(id)
         queuedIds.forEach { ui.downloadUpdated(it) }
         pumpQueue()
+    }
+
+    /**
+     * The task info of [id] when it is an idle HTTP download whose file was already published, so there is
+     * nothing left to resume; null otherwise. Besides finished downloads, that is a stopped one with every
+     * byte saved as downloaded but no part file: resuming it can only fail. A missing folder (a
+     * disconnected drive) may still hold the part file, so it does not count.
+     */
+    private fun repeatableTask(id: Long): HttpDownloadTaskInfo? {
+        if (activeSessions.containsKey(id) || id in moving) return null
+        val rec = store.getById(id)?.takeIf { it.downloadType == DownloadType.Http } ?: return null
+        if (rec.status != RecordStatus.FINISHED && !rec.status.isStopped) return null
+        val task = taskInfoDB.getHttpTask(id)?.takeIf { !it.savedFromText } ?: return null
+        if (rec.status == RecordStatus.FINISHED) return task
+        val folder = storage.folder(task.targetFolder)
+        if (!folder.exists() || folder.isFile(partFileName(id))) return null
+        val state = AtomicIO.readTransacted("$id.state", configDir) { fs -> readContext(fs, downloadHost, "", "") }
+            .getOrNull() ?: return null
+        return task.takeIf { state.completed.get() }
     }
 
     private fun deleteRecord(id: Long) {
@@ -1051,6 +1296,7 @@ class DownloadManager(
                         && rec.status != RecordStatus.ASSEMBLING
                         && rec.status != RecordStatus.READY
                         && rec.id !in moving
+                        && !seeder.isSeeding(rec.id)
                         && filter(rec)
             }
         }
@@ -1118,9 +1364,12 @@ class DownloadManager(
      */
     private fun purgeFiles(rec: DbRecord, fromDisk: Boolean = false) {
         val id = rec.id
+        hooks.releaseReaders(id)
         if (rec.downloadType == DownloadType.Batch) {
             // Its state holds the batch folder, not a temp folder: the generic cleanup below must not run.
             purgeBatchFiles(id, fromDisk)
+        } else if (rec.downloadType == DownloadType.Torrent) {
+            purgeTorrentFiles(rec, fromDisk)
         } else if (rec.status != RecordStatus.FINISHED) {
             // HLS/DASH segments live in the temp folder; every partial file sits in the target folder
             // under a name derived from the id, so the paths come from the task info (read before the
@@ -1144,6 +1393,14 @@ class DownloadManager(
         } else {
             (state?.batchFolder ?: taskInfoDB.getBatchTask(id)?.batchFolder)?.let { deleteBatchPartFiles(it) }
         }
+    }
+
+    /** Removes a managed torrent's files from disk when unfinished or when [fromDisk] is set. */
+    private fun purgeTorrentFiles(rec: DbRecord, fromDisk: Boolean) {
+        if (seeder.discard(rec.id, deleteFiles = fromDisk)) return
+        if (rec.status == RecordStatus.FINISHED && !fromDisk) return
+        val task = taskInfoDB.getManagedTorrentTask(rec.id) ?: return
+        torrents.deleteData(task.key, torrents.readTorrent(rec.id), torrents.readResume(rec.id), task.folder)
     }
 
     /**
@@ -1179,10 +1436,92 @@ class DownloadManager(
         listOf("$id.state", "$id.state.bak1", "$id.state.bak2").forEach { File(configDir, it).delete() }
         HlsKeyStore.delete(id, configDir)
         HlsPlaylistStore.delete(id, configDir)
+        TorrentService.deleteFiles(id, configDir)
+        ownLimits.remove(id)
         refused.remove(id)
         pendingRestarts.remove(id)
         linkRefresher.forget(id)
         hooks.downloadDeleted(id)
+    }
+
+    /**
+     * Saves text the app already has as a finished entry, without downloading it: a subtitle the page
+     * built itself (`CapturedSubtitle.textFile`), or one an extractor saved. It finishes quietly (no
+     * complete dialog or notification).
+     */
+    fun saveText(task: HttpDownloadTaskInfo, source: File): Long? {
+        val bytes = try {
+            source.readBytes()
+        } catch (e: Exception) {
+            Logger.error("XDM", "Couldn't read the page subtitle $source", e)
+            return null
+        }
+        val id = uniqueDownloadId(task.id)
+        val t = task.copy(id = id, savedFromText = true)
+        Logger.info("Saving page subtitle: $id ${t.fileName}, ${bytes.size} bytes")
+        taskInfoDB.saveHttpTask(t)
+        store.add(
+            DbRecord(
+                id = id,
+                size = bytes.size.toLong(),
+                downloaded = 0,
+                progress = 0,
+                date = System.currentTimeMillis(),
+                fileName = t.fileName,
+                eta = 0,
+                speed = 0.0f,
+                status = RecordStatus.READY,
+                selected = false,
+                downloadType = DownloadType.Http,
+                categoryId = t.categoryId,
+            )
+        )
+        ui.downloadAdded(id)
+        Thread({ writeText(t, bytes) }, "save-text-$id").apply { isDaemon = true }.start()
+        return id
+    }
+
+    private fun writeText(task: HttpDownloadTaskInfo, bytes: ByteArray) {
+        val id = task.id
+        val folder = storage.folder(task.targetFolder)
+        val part = folder.file(partFileName(id))
+        val result = try {
+            folder.create()
+            part.open(create = true).use { out ->
+                out.setLength(0)
+                out.write(bytes, 0, bytes.size)
+                out.force()
+            }
+            downloadHost.commitOutputFile(id, part, DownloadType.Http, null)
+        } catch (e: Exception) {
+            Logger.error("XDM", "Couldn't write the page subtitle $id to ${task.targetFolder}", e)
+            CommitResult.Failed(if (isOutOfSpace(e)) DownloadError.DiskSpaceError else DownloadError.OutputWriteError)
+        }
+        when (result) {
+            is CommitResult.Success -> finished(
+                DownloadStatusInfo.FinalInfo(
+                    id = id,
+                    fileSize = convertedSizes.remove(id) ?: bytes.size.toLong(),
+                    finalFileName = result.fileName,
+                    finalOutputFolder = result.outputDir,
+                ),
+                quiet = true,
+            )
+
+            is CommitResult.Failed -> {
+                convertedSizes.remove(id)
+                part.delete()
+                synchronized(store) {
+                    store.getById(id)?.let {
+                        it.status = RecordStatus.ERROR
+                        store.update(it)
+                    }
+                }
+                ui.downloadUpdated(id)
+                ui.downloadFailed(id, result.error)
+                hooks.downloadFailed(id)
+            }
+        }
     }
 
     /**
@@ -1228,7 +1567,7 @@ class DownloadManager(
 
     override fun addVideoDownload(
         videoId: Long, fileName: String, categoryId: String?, targetFolder: String, maxPiece: Int?,
-        subtitle: SubtitleTrack?, convertToSrt: Boolean, keepOriginalFormat: Boolean,
+        subtitle: SubtitleTrack?, convertToSrt: Boolean, keepOriginalFormat: Boolean, downloadInOrder: Boolean,
     ): Long? {
         // Each download of a detected video is a new download: copy the tracker's entry with a fresh
         // id instead of reusing (and mutating) it, so downloading the same video twice cannot share
@@ -1240,18 +1579,20 @@ class DownloadManager(
                     id = CoreUtils.uniqueId(), fileName = fileName, categoryId = categoryId,
                     targetFolder = targetFolder,
                     maxPiece = maxPiece ?: source.maxPiece,
+                    downloadInOrder = downloadInOrder,
                 )
             )
         }
 
         tracker.getSubtitle(videoId)?.let { captured ->
-            return startHttpDownload(
-                captured.task.copy(
-                    id = CoreUtils.uniqueId(), fileName = fileName, categoryId = categoryId,
-                    targetFolder = targetFolder,
-                    convertToSrt = convertToSrt && captured.format.convertible,
-                )
+            val task = captured.task.copy(
+                id = CoreUtils.uniqueId(), fileName = fileName, categoryId = categoryId,
+                targetFolder = targetFolder,
+                convertToSrt = convertToSrt && captured.format.convertible,
             )
+            // A subtitle the page built itself: XDM already has its text, there is nothing to fetch.
+            captured.textFile?.let { return saveText(task, it) }
+            return startHttpDownload(task)
         }
 
         // The tracker's entry lists every subtitle the stream has; the download keeps the picked one.
@@ -1665,6 +2006,223 @@ class DownloadManager(
 
     override fun isMoving(id: Long): Boolean = id in moving
 
+    override fun preview(id: Long): PreviewStatus = activeSessions[id]?.preview() ?: PreviewStatus.NotReady
+
+    override fun setDownloadInOrder(id: Long, on: Boolean) {
+        val task = taskInfoDB.getHttpTask(id) ?: return
+        if (task.downloadInOrder != on) {
+            task.downloadInOrder = on
+            taskInfoDB.saveHttpTask(task)
+        }
+        (activeSessions[id] as? HttpDownloaderTask)?.inOrder = on
+    }
+
+    override fun updateTrackLinks(
+        id: Long, videoUrl: String?, audioUrl: String?, headers: HeaderMap?, cookie: String?,
+    ): Boolean {
+        if (activeSessions.containsKey(id)) return false
+        val task = taskInfoDB.getDashTask(id) ?: return false
+        if (task.extractor == null) return false
+        fun relink(segments: List<DashSegment>, url: String?) =
+            url?.toHttpUrlOrNull()?.let { u -> segments.map { it.copy(url = u) } } ?: segments
+        task.videoSegments = relink(task.videoSegments, videoUrl)
+        task.audioSegments = relink(task.audioSegments, audioUrl)
+        task.headers = headers
+        task.cookie = cookie
+        task.url = videoUrl ?: audioUrl ?: task.url
+        taskInfoDB.saveDashTask(task)
+        if (!AtomicIO.exists("$id.state", configDir)) return true
+        val http = newHttpClient(id)
+        try {
+            loadDashState(id, configDir, http, downloadHost).onSuccess { context ->
+                context.chunks.forEach {
+                    when (it.tag) {
+                        "VIDEO" -> videoUrl?.let { u -> it.url = u }
+                        "AUDIO" -> audioUrl?.let { u -> it.url = u }
+                    }
+                }
+                context.url = task.url
+                context.headers = headers
+                context.cookie = cookie
+                saveState(context, configDir)
+            }.onFailure {
+                Logger.error("XDM", "Could not update the links of download $id", it)
+                return false
+            }
+        } finally {
+            http.close()
+        }
+        Logger.info("XDM", "Download $id has fresh links")
+        return true
+    }
+
+    /**
+     * Adds a managed torrent download (Android / shared TorrentService). [torrent] is the .torrent file,
+     * kept as `<id>.torrent`; null starts from [ManagedTorrentTaskInfo.magnet] alone.
+     */
+    fun startTorrentDownload(task: ManagedTorrentTaskInfo, torrent: ByteArray?, runNow: Boolean = true): Long? {
+        if (findTorrent(task.key) != null) {
+            Logger.info("XDM", "Torrent ${task.key} is already in the list")
+            return null
+        }
+        val id = uniqueDownloadId(task.id)
+        var t = if (id != task.id) task.copy(id = id) else task
+        var bytes = torrent
+        val tiers = if (config.torrentAddTrackers) TorrentTrackers.tiers(config.torrentTrackerList) else emptyList()
+        if (tiers.isNotEmpty()) {
+            if (bytes != null) {
+                if (torrents.parse(bytes)?.isPrivate == false) bytes = TorrentTrackers.addToTorrent(bytes, tiers) ?: bytes
+            } else {
+                t.magnet?.let { t = t.copy(magnet = TorrentTrackers.addToMagnet(it, tiers)) }
+            }
+        }
+        if (bytes != null && !torrents.saveTorrent(id, bytes)) return null
+        if (!taskInfoDB.saveManagedTorrentTask(t)) {
+            TorrentService.deleteFiles(id, configDir)
+            return null
+        }
+        Logger.info("Adding torrent: $id ${t.key} -> ${t.folder}")
+        store.add(
+            DbRecord(
+                id = id,
+                size = 0,
+                downloaded = 0,
+                progress = 0,
+                date = System.currentTimeMillis(),
+                fileName = t.name,
+                eta = 0,
+                speed = 0.0f,
+                status = if (runNow) RecordStatus.READY else RecordStatus.PAUSED,
+                selected = false,
+                downloadType = DownloadType.Torrent,
+                categoryId = t.categoryId,
+            )
+        )
+        ui.downloadAdded(id)
+        if (runNow) enqueue(id, resume = false)
+        return id
+    }
+
+    /** The download id of the torrent with [key] in the list, or null. */
+    fun findTorrent(key: String): Long? =
+        store.filter { it.downloadType == DownloadType.Torrent }
+            .firstOrNull { taskInfoDB.getManagedTorrentTask(it.id)?.key == key }?.id
+
+    /** Whether [id] is a torrent seeding right now. */
+    fun isSeeding(id: Long): Boolean = seeder.isSeeding(id)
+
+    /** Starts seeding a finished torrent by hand, until the seeding limits; false when it cannot. */
+    fun startSeeding(id: Long): Boolean {
+        val rec = store.getById(id) ?: return false
+        if (rec.downloadType != DownloadType.Torrent || rec.status != RecordStatus.FINISHED || !torrents.available) return false
+        val task = taskInfoDB.getManagedTorrentTask(id) ?: return false
+        if (!torrentFilesPresent(id)) {
+            Logger.info("Torrent", "Not seeding $id: its files are not on disk")
+            return false
+        }
+        return seeder.start(id, task.key, task.folder)
+    }
+
+    /** Whether [id]'s wanted files are on disk at their full size. */
+    fun torrentFilesPresent(id: Long): Boolean {
+        val task = taskInfoDB.getManagedTorrentTask(id) ?: return false
+        val folder = storage.folder(task.folder)
+        val info = torrents.torrentInfo(id)
+            ?: return folder.file(task.name).exists || folder.child(task.name).exists()
+        val p = task.filePriorities
+        return info.files.withIndex().all { (i, f) ->
+            val wanted = p.isEmpty() || (i < p.size && p[i] != FilePriority.SKIP)
+            f.isPad || !wanted || folder.file(f.path).let { it.exists && it.length() >= f.size }
+        }
+    }
+
+    /** Stops seeding [id]; its resume data is saved and it leaves the session. */
+    fun stopSeeding(id: Long) = seeder.stop(id)
+
+    /** The torrent window's live view of [id] while it is in the session (downloading or seeding), else null. */
+    fun torrentDetails(id: Long): TorrentDetails? = taskInfoDB.getManagedTorrentTask(id)?.let { torrents.details(it.key) }
+
+    /** [id]'s files from its saved metadata, for when it is not in the session; null without metadata. */
+    fun torrentFiles(id: Long): TorrentInfo? = torrents.torrentInfo(id)
+
+    /** Sets [id]'s file priorities (libtorrent's file order; empty means all normal). */
+    fun setTorrentFilePriorities(id: Long, priorities: ByteArray) {
+        val task = taskInfoDB.getManagedTorrentTask(id) ?: return
+        val old = task.filePriorities
+        task.filePriorities = priorities
+        if (!taskInfoDB.saveManagedTorrentTask(task)) return
+        val status = synchronized(store) { store.getById(id)?.status } ?: return
+        if (status == RecordStatus.FINISHED && wantsMore(old, priorities)) {
+            Logger.info("Torrent", "Torrent $id wants more files: downloading again")
+            if (seeder.isSeeding(id)) seeder.stop(id)
+            resumeDownload(id)
+            return
+        }
+        torrents.setFilePriorities(task.key, priorities)
+    }
+
+    /** Adds trackers to [id] while it is in the session. */
+    fun addTorrentTrackers(id: Long, text: String): Boolean {
+        val task = taskInfoDB.getManagedTorrentTask(id) ?: return false
+        val tiers = TorrentTrackers.tiers(text).takeIf { it.isNotEmpty() } ?: return false
+        return torrents.addTrackers(task.key, tiers)
+    }
+
+    private fun wantsMore(old: ByteArray, new: ByteArray): Boolean {
+        fun wants(p: ByteArray, i: Int) = p.isEmpty() || (i < p.size && p[i] != FilePriority.SKIP)
+        return (0 until maxOf(old.size, new.size)).any { !wants(old, it) && wants(new, it) }
+    }
+
+    /** Applies the BitTorrent settings (limits, port, DHT/LSD, port mapping, encryption) to the running session. */
+    fun applyTorrentSettings() {
+        torrents.applySettings(TorrentSettings.lines(torrentOptions() + torrentLimits()))
+    }
+
+    /** Saves torrents' resume data and session state, then closes the torrent session. */
+    fun shutdown(timeoutMs: Long = 30_000) = torrents.shutdown(timeoutMs)
+
+    /** Fetches a link to a .torrent file with the app's proxy and certificate settings. */
+    fun fetchTorrentLink(url: String, headers: HeaderMap? = null, cookie: String? = null): ByteArray? {
+        val client = HttpClientImpl(
+            1, config.toProxy(), hooks.insecureTrust(), config.readTimeoutSeconds,
+            config.proxyUser, config.proxyPass, auth = hooks.httpAuth, serverAuth = true,
+        )
+        return TorrentLink.fetch(client, url, headers, cookie) { torrents.parse(it) != null }
+    }
+
+    private fun torrentLimits() = TorrentSettings.limits(
+        config.torrentDownloadLimit.coerceAtLeast(0) * 1024, config.torrentUploadLimit.coerceAtLeast(0) * 1024,
+    )
+
+    private fun torrentOptions() = TorrentSettings.options(
+        config.torrentPortMapping, config.torrentDht, config.torrentLsd, config.torrentEncryption, config.torrentPort,
+        config.torrentPeerIdPrefix, config.torrentUserAgent,
+    )
+
+    private fun torrentSessionSettings(listenPort: Int?): String {
+        val proxy = if (config.useProxy && config.proxyHost.isNotBlank() && config.proxyPort > 0) TorrentProxy(
+            if (config.socksProxy) TorrentProxy.Type.SOCKS5 else TorrentProxy.Type.HTTP,
+            config.proxyHost, config.proxyPort, config.proxyUser.takeIf { it.isNotEmpty() }, config.proxyPass,
+        ) else null
+        val caFile = runCatching { hooks.torrentCaFile() }.getOrNull()
+        return TorrentSettings.session(
+            listenPort.takeIf { config.torrentPort <= 0 },
+            config.torrentDownloadLimit.coerceAtLeast(0) * 1024, config.torrentUploadLimit.coerceAtLeast(0) * 1024,
+            proxy, if (caFile != null) torrentOptions() + ("xt.ca_file" to caFile) else torrentOptions(),
+        )
+    }
+
+    private fun setSeeding(id: Long, seeding: Boolean, progress: DownloadStatusInfo.TorrentProgress?) {
+        synchronized(store) {
+            store.getById(id)?.let {
+                it.seeding = seeding
+                it.torrent = progress
+            }
+        }
+        ui.downloadUpdated(id)
+        progress?.let { ui.torrentProgress(id, it) }
+    }
+
     override fun changeFolderPlan(id: Long, folder: String): ChangeFolderPlan {
         val rec = store.getById(id) ?: return ChangeFolderPlan.NOT_ALLOWED
         if (!rec.status.isStopped || id in moving || activeSessions.containsKey(id)) return ChangeFolderPlan.NOT_ALLOWED
@@ -1754,6 +2312,7 @@ class DownloadManager(
      * at a complete file, so nothing needs recovering; at worst a stray copy is left behind.
      */
     private fun moveTo(id: Long, newFolder: String): ChangeFolderResult {
+        hooks.releaseReaders(id)
         val folder = storage.folder(newFolder)
         if (!folder.create()) return ChangeFolderResult.FAILED
         taskInfoDB.getHlsTask(id)?.let { t ->
@@ -1931,6 +2490,7 @@ class DownloadManager(
 
     private fun deleteAfterStopped(id: Long, task: DownloaderTask) {
         try {
+            hooks.releaseReaders(id)
             // deleteTemp resolves a streaming download's output path from its task info, so it
             // must run before the metadata is removed.
             task.deleteTemp()
@@ -1984,10 +2544,12 @@ class DownloadManager(
             ?: return
         val type = synchronized(store) { store.getById(event.id)?.downloadType }
         if (type == DownloadType.Batch) return markBatchDownloaded(event.id)
+        if (type == DownloadType.Torrent && markTorrentDownloaded(event)) return
         val source = when (type) {
             DownloadType.Http -> taskInfoDB.getHttpTask(event.id)?.let { DownloadSource(it.url, it.origin) }
             DownloadType.Hls -> taskInfoDB.getHlsTask(event.id)?.let { DownloadSource(it.url, it.origin) }
             DownloadType.Dash -> taskInfoDB.getDashTask(event.id)?.let { DownloadSource(it.url, it.origin) }
+            DownloadType.Torrent -> taskInfoDB.getManagedTorrentTask(event.id)?.let { DownloadSource(it.magnet, it.origin) }
             else -> null
         } ?: DownloadSource(null, null)
         try {
@@ -1997,6 +2559,25 @@ class DownloadManager(
         } catch (e: Exception) {
             Logger.error("Error marking $file as downloaded", e)
         }
+    }
+
+    private fun markTorrentDownloaded(event: DownloadStatusInfo.FinalInfo): Boolean {
+        val info = torrents.torrentInfo(event.id) ?: return false
+        if (info.singleFile) return false
+        val task = taskInfoDB.getManagedTorrentTask(event.id)
+        val source = DownloadSource(task?.magnet, task?.origin)
+        val folder = storage.folder(event.finalOutputFolder)
+        for (f in info.files) {
+            if (f.isPad) continue
+            val file = folder.file(f.path).localPath?.let { File(it) } ?: continue
+            if (!file.isFile) continue
+            try {
+                hooks.markDownloadedFile(file, source)
+            } catch (e: Exception) {
+                Logger.error("Error marking $file as downloaded", e)
+            }
+        }
+        return true
     }
 
     /** Marks each file a batch finished with its own link as the source. */
@@ -2018,8 +2599,9 @@ class DownloadManager(
     /** The app's own reaction to a freshly completed file: sound, antivirus scan, custom command. */
     private fun runPostDownloadActions(event: DownloadStatusInfo.FinalInfo) {
         val filePath = File(event.finalOutputFolder, event.finalFileName).absolutePath
+        val type = synchronized(store) { store.getById(event.id)?.downloadType } ?: DownloadType.Http
         try {
-            hooks.downloadFinished(filePath, event.id)
+            hooks.downloadFinished(filePath, event.id, type)
         } catch (error: Exception) {
             Logger.error("XDM", "Error running post-download actions", error)
         }
