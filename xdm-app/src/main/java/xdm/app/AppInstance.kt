@@ -30,6 +30,7 @@ import xdm.app.utils.WorkingSetTrim
 import xdm.app.utils.createTray
 import xdm.app.utils.detectOS
 import xdm.app.utils.logoImage
+import xdm.app.utils.mac.MacDock
 import xdm.app.utils.mac.MacNotifications
 import xdm.app.utils.mainWindowOnScreen
 import xdm.app.utils.offerMacNotificationSettings
@@ -189,6 +190,8 @@ open class AppInstance : IAppInstance {
             WorkingSetTrim.install()
             appWindow = AppWindow(image, startHidden = minimized)
             val hasTray = createTray(image)
+            // "Hide the Dock icon when no window is open": only with a menu-bar icon to come back by.
+            MacDock.install(hasTray)
             // Hidden even without a tray icon (GNOME without the AppIndicator extension, the Wayland
             // toolkit): the browser extension still works, and launching XDM again hands over to this
             // instance, which shows the window - the same state as closing the window.
@@ -240,12 +243,25 @@ open class AppInstance : IAppInstance {
         installDockMenu()
     }
 
-    /** Right-click on the Dock icon: Restore Window. macOS adds its own Quit below it. */
+    /**
+     * Right-click on the Dock icon: Restore Window, new download actions, and Settings.
+     * macOS adds its own Quit below. Actions arrive on the EDT.
+     */
     private fun installDockMenu() {
         if (!Taskbar.isTaskbarSupported() || !Taskbar.getTaskbar().isSupported(Taskbar.Feature.MENU)) return
+        val owner = { if (::appWindow.isInitialized && appWindow.isShowing) appWindow else null }
+        fun PopupMenu.item(key: String, fallback: String? = null, action: () -> Unit) =
+            add(MenuItem(text(key).ifBlank { fallback ?: key }).apply { addActionListener { action() } })
         runCatching {
             Taskbar.getTaskbar().menu = PopupMenu().apply {
-                add(MenuItem(text("MSG_RESTORE")).apply { addActionListener { showAppWindow() } })
+                item("MSG_RESTORE") { showAppWindow() }
+                addSeparator()
+                item("NEW_HTTP_DOWNLOAD", "New Download") { addDownload(null) }
+                item("NEW_TORRENT_DOWNLOAD", "Add Torrent File…") { TorrentUiBridge.addTorrentFile(owner()) }
+                item("MENU_STREAM_DOWNLOAD", "Stream Download (HLS/DASH)") { AppMenuHandler.showStreamDialog(owner()) }
+                item("MENU_BATCH_DOWNLOAD", "Batch Download") { AppMenuHandler.showBatchDialog(owner()) }
+                addSeparator()
+                item("TITLE_SETTINGS") { if (::appWindow.isInitialized) appWindow.showSettings() }
             }
         }.onFailure { Logger.error("Could not set the Dock menu", it) }
     }

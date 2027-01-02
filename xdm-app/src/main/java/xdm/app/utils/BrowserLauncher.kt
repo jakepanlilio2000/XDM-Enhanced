@@ -52,7 +52,9 @@ enum class Browser(
         listOf("brave-browser-stable", "brave-browser", "brave"),
         listOf("/opt/brave.com/brave/brave-browser", "/opt/brave-bin/brave"),
         "com.brave.Browser",
-    ),
+    );
+
+    internal val app = DesktopApp(macBundleIds, windowsExe, windowsDir, linuxCommands, linuxPaths, flatpakId)
 }
 
 /**
@@ -67,11 +69,10 @@ enum class Browser(
 object BrowserLauncher {
 
     /** Returns false when [browser] does not seem to be installed or could not be started. */
-    fun launch(browser: Browser, url: String): Boolean = when (detectOS()) {
-        OS.MacOS -> launchMac(browser, url)
-        OS.Windows -> launchWindows(browser, url)
-        else -> launchLinux(browser, url)
-    }
+    fun launch(browser: Browser, url: String): Boolean =
+        browser.app.open(url) ||
+            // Edge ships with Windows 10/11 and always owns this scheme, even without App Paths.
+            browser == Browser.EDGE && detectOS() == OS.Windows && Win32Shell.execute("microsoft-edge:$url")
 
     /** Opens [url] in the system's default browser. */
     fun launch(url: String) = openInDefaultBrowser(url)

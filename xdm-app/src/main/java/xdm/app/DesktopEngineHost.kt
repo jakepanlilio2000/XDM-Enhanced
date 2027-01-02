@@ -1,13 +1,16 @@
 package xdm.app
 
 import xdm.app.power.CompletionCoordinator
+import xdm.app.preview.Previews
 import xdm.app.utils.KeepAwake
 import xdm.app.utils.SoundPlayer
 import xdm.app.utils.WorkingSetTrim
 import xdm.core.downloaders.AssemblyNote
 import xdm.core.downloaders.DownloadError
+import xdm.core.downloaders.DownloadType
 import xdm.core.downloaders.TaskInfoDB
 import xdm.core.downloaders.web.SegmentProgress
+import xdm.core.downloaders.web.SlotProgress
 import xdm.core.network.http.CertTrust
 import xdm.core.network.http.HttpAuth
 import xdm.core.util.Logger
@@ -111,7 +114,7 @@ object DesktopUiSink : UiSink {
 
     override fun progress(
         id: Long, fileName: String?, downloaded: Long, size: Long, speed: Float, eta: Long, progress: Int,
-        segments: Collection<SegmentProgress>, files: BatchFileCounts?,
+        segments: Collection<SegmentProgress>, slots: List<SlotProgress>, files: BatchFileCounts?,
     ) {
         app.updateProgressWindow(id, fileName, downloaded, size, speed, eta, progress, segments, files)
         val info = resolveDownloadInfo(
@@ -215,6 +218,12 @@ object DesktopPlatformHooks : PlatformHooks {
     override fun downloadFinished(filePath: String) {
         downloadFinished(filePath, -1L)
     }
+
+    override fun downloadFinished(filePath: String, id: Long, type: DownloadType) {
+        downloadFinished(filePath, id)
+    }
+
+    override fun releaseReaders(id: Long) = Previews.close(id)
 
     override fun downloadFailed(id: Long) {
         CompletionCoordinator.markDownloadFailed()

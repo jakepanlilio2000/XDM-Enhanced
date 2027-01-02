@@ -155,6 +155,13 @@ interface IAppConfig : EngineConfig {
      */
     var nativeWayland: Boolean
     /**
+     * macOS: take the icon out of the Dock while no XDM window is open; the menu-bar icon stays.
+     * Off by default. See [xdm.app.utils.mac.MacDock].
+     */
+    var macHideDockWhenNoWindow: Boolean
+    /** Windows: show the "not starting at login" banner when auto-start is off. On by default. */
+    var showAutoStartNotice: Boolean
+    /**
      * Linux: always use Swing's file chooser instead of the desktop's own dialog through the XDG portal
      * (Advanced settings). Off by default. See [xdm.app.utils.linux.PortalFileChooser].
      */
@@ -174,8 +181,8 @@ interface IAppConfig : EngineConfig {
     var failedSoundFile: String
 
     // --- BitTorrent Settings ---
-    var torrentDownloadLimit: Int
-    var torrentUploadLimit: Int
+    override var torrentDownloadLimit: Int
+    override var torrentUploadLimit: Int
     var torrentMaxConnections: Int
     var torrentMaxActiveDownloads: Int
     var torrentMaxActiveSeeds: Int
@@ -327,6 +334,8 @@ private const val F_VPN_AUTO_RESUME_ON_RECONNECT = 96
 private const val F_FORCE_IPV4 = 97
 private const val F_SAVE_STREAMS_AS_MP4 = 98
 private const val F_SCHEDULE_DEFAULTS = 99
+private const val F_SHOW_AUTOSTART_NOTICE = 100
+private const val F_MAC_HIDE_DOCK_WHEN_NO_WINDOW = 101
 
 // Inside F_SCHEDULE_DEFAULTS
 private const val SD_WEEKLY = 1
@@ -531,6 +540,8 @@ class AppConfig(private val configDir: String) : IAppConfig {
     override var batchAsOneFromBrowser: Boolean = true
     override var batchAsOneFromClipboard: Boolean = false
     override var nativeWayland: Boolean = true
+    override var macHideDockWhenNoWindow: Boolean = false
+    override var showAutoStartNotice: Boolean = true
     override var swingFileChooser: Boolean = false
     override var forceIpv4: Boolean = false
     override var listSelectionMode: ListSelectionMode = ListSelectionMode.CLASSIC
@@ -662,6 +673,8 @@ class AppConfig(private val configDir: String) : IAppConfig {
         w.bool(F_BATCH_AS_ONE_FROM_BROWSER, batchAsOneFromBrowser)
         w.bool(F_BATCH_AS_ONE_FROM_CLIPBOARD, batchAsOneFromClipboard)
         w.bool(F_NATIVE_WAYLAND, nativeWayland)
+        w.bool(F_MAC_HIDE_DOCK_WHEN_NO_WINDOW, macHideDockWhenNoWindow)
+        w.bool(F_SHOW_AUTOSTART_NOTICE, showAutoStartNotice)
         w.int(F_LIST_SELECTION_MODE, listSelectionMode.id)
         w.bool(F_PLAY_SOUND, playSound)
         w.string(F_SOUND_COMPLETE_FILE, completeSoundFile)
@@ -790,6 +803,8 @@ class AppConfig(private val configDir: String) : IAppConfig {
                 F_BATCH_AS_ONE_FROM_BROWSER -> batchAsOneFromBrowser = r.bool()
                 F_BATCH_AS_ONE_FROM_CLIPBOARD -> batchAsOneFromClipboard = r.bool()
                 F_NATIVE_WAYLAND -> nativeWayland = r.bool()
+                F_MAC_HIDE_DOCK_WHEN_NO_WINDOW -> macHideDockWhenNoWindow = r.bool()
+                F_SHOW_AUTOSTART_NOTICE -> showAutoStartNotice = r.bool()
                 F_LIST_SELECTION_MODE -> ListSelectionMode.entries.toTypedArray().byStableId(r.int())
                     ?.let { listSelectionMode = it }
                 F_PLAY_SOUND -> playSound = r.bool()

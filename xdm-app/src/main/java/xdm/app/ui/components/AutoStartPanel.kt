@@ -13,7 +13,13 @@ import xdm.app.utils.RemixIcon
  * it off. The button is the user's request to write it. Dismissing hides it for this session.
  * Must be used on the EDT.
  */
-class AutoStartPanel : BannerPanel(RemixIcon.TOGGLE_FILL, "BTN_AUTOSTART_ENABLE", "BTN_AUTOSTART_DISMISS") {
+class AutoStartPanel : BannerPanel(
+    RemixIcon.TOGGLE_FILL,
+    "BTN_AUTOSTART_ENABLE",
+    "BTN_AUTOSTART_DISMISS",
+    neverShowName = "BTN_AUTOSTART_NEVER",
+    neverShowTip = I8N.text("MSG_AUTOSTART_NEVER"),
+) {
 
     /** Dev runs would register `java -jar`, as on first run elsewhere. */
     private val applies = AutoStart.isInstallerOwned && AppLauncher.isPackaged
@@ -33,12 +39,19 @@ class AutoStartPanel : BannerPanel(RemixIcon.TOGGLE_FILL, "BTN_AUTOSTART_ENABLE"
      * settings or in Task Manager shows up. Two registry reads, nothing is written.
      */
     fun refresh() {
-        setShown(applies && !dismissed && !AutoStart.isEnabled())
+        setShown(applies && !dismissed && AppContext.config.showAutoStartNotice && !AutoStart.isEnabled())
     }
 
     private fun enableAutoStart() {
         val config = AppContext.config
         config.runOnStartup = AutoStart.setEnabled(true)
+        config.save()
+        refresh()
+    }
+
+    override fun neverShowClicked() {
+        val config = AppContext.config
+        config.showAutoStartNotice = false
         config.save()
         refresh()
     }

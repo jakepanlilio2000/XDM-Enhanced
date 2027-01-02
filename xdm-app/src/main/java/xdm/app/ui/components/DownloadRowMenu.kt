@@ -2,6 +2,8 @@ package xdm.app.ui.components
 
 import xdm.app.AppContext
 import xdm.app.I8N.text
+import xdm.app.preview.Previews
+import xdm.app.ui.screens.PreviewDialog
 import xdm.core.downloaders.DownloadType
 import xdm.manager.DbRecord
 import xdm.manager.RecordStatus
@@ -48,6 +50,9 @@ class DownloadRowMenu(private val withPrimaryActions: Boolean) {
         }
         if (ent.status == RecordStatus.DOWNLOADING) {
             menu.item("LBL_SHOW_PROGRESS") { AppContext.app.showProgressWindow(ent.id, ent.fileName) }
+        }
+        if (Previews.offeredFor(ent)) {
+            menu.item("CTX_PREVIEW") { PreviewDialog.show(window(), ent.id, ent.fileName) }
         }
         if (ent.downloadType == DownloadType.Batch && ent.status == RecordStatus.FINISHED && ent.failedFiles > 0) {
             menu.item("CTX_RETRY_FAILED") { AppContext.downloader.retryFailedFiles(ent.id) }
@@ -162,7 +167,11 @@ class DownloadRowMenu(private val withPrimaryActions: Boolean) {
     }
 
     private val DbRecord.canRestart: Boolean
-        get() = (status.isStopped || status == RecordStatus.FINISHED) && downloadType != DownloadType.Batch
+        get() = (status.isStopped || status == RecordStatus.FINISHED) && downloadType != DownloadType.Batch && !isPageText
+
+    /** A subtitle saved from the text the page held: it was never downloaded, so there is nothing to restart. */
+    private val DbRecord.isPageText: Boolean
+        get() = downloadType == DownloadType.Http && AppContext.taskInfoDB.getHttpTask(id)?.savedFromText == true
 
     private fun JPopupMenu.item(id: String, action: () -> Unit) {
         add(JMenuItem(text(id)).apply {

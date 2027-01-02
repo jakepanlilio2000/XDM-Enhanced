@@ -103,3 +103,13 @@ fun rememberHandPickedFolder(folder: String, underNone: Boolean) {
     if (underNone) config.noneFolder = path
     config.save()
 }
+
+/**
+ * Drops the remembered hand-picked folders from the Save to dropdown. Leaves the None folder and
+ * the category folders alone: those are destinations, not history.
+ */
+fun clearFolderHistory() {
+    if (config.folderHistory.isEmpty()) return
+    config.folderHistory = emptyList()
+    config.save()
+}

@@ -8,6 +8,7 @@ import xdm.app.AppContext
 import xdm.app.I8N
 import xdm.app.BatchRequest
 import xdm.app.BatchRequestItem
+import xdm.app.preview.PreviewServer
 import xdm.app.update.UpdateChecker
 import xdm.app.utils.Browser
 import xdm.app.utils.GcScheduler
@@ -15,6 +16,7 @@ import xdm.capture.CaptureContext
 import xdm.capture.CaptureHandler
 import xdm.capture.ExtensionMessage
 import xdm.capture.MediaFilter
+import xdm.capture.PageTrackMessage
 import xdm.core.util.*
 import java.io.IOException
 import java.net.HttpURLConnection
@@ -83,7 +85,7 @@ object BrowserIntegration {
         "safari-web-extension://"
     )
     private val stateChangingPaths =
-        setOf("/download", "/media", "/vid", "/batch", "/clear", "/clear-tab", "/tab-update", "/show", "/poll", "/preview", "/shutdown")
+        setOf("/download", "/media", "/track", "/vid", "/batch", "/clear", "/clear-tab", "/tab-update", "/show", "/poll", "/preview", "/shutdown")
 
     /** What [acquire] found when it tried to take ownership of [PORT]. */
     sealed interface Acquired {
@@ -199,6 +201,10 @@ object BrowserIntegration {
         }
 
     private fun handleRequest(context: RequestContext) {
+        if (context.requestPath.startsWith(PreviewServer.PATH)) {
+            PreviewServer.handle(context)
+            return
+        }
         // Every reply but the long poll's is the last one on its connection: the handler thread ends
         // with the response instead of parking in the keep-alive loop. The poll re-connects each time.
         // Requests refused by RequestFilter never get here: the server answers them before their body.
@@ -220,6 +226,7 @@ object BrowserIntegration {
                 "/download" -> onDownloadMessage(context)
                 "/batch" -> onBatchMessage(context)
                 "/media" -> onMediaMessage(context)
+                "/track" -> decodeBody<PageTrackMessage>(context)?.let { CaptureHandler.onPageTracks(it) }
                 "/vid" -> onVideoDownloadMessage(context)
                 "/clear" -> CaptureContext.tracker.clear()
                 "/clear-tab" -> onClearTabMessage(context)
@@ -277,7 +284,7 @@ object BrowserIntegration {
         override fun reject(head: HttpParser.RequestHead): Pair<Int, String>? = rejection(head)?.also { (code, message) ->
             Logger.info(
                 "INTEGRATION",
-                "Rejected ${head.method} ${head.route} from host=${head.header("Host")} origin=${head.header("Origin")}: $code $message"
+                "Rejected ${head.method} ${if (head.route.startsWith(PreviewServer.PATH)) PreviewServer.PATH else head.route} from host=${head.header("Host")} origin=${head.header("Origin")}: $code $message"
             )
         }
 
@@ -287,6 +294,12 @@ object BrowserIntegration {
                 return Pair(403, "Forbidden")
             }
             val origin = head.header("Origin")
+            if (head.route.startsWith(PreviewServer.PATH)) {
+                // For players, which send no Origin: not even the extension has business here.
+                if (origin != null) return Pair(403, "Forbidden")
+                if (head.method != "GET" && head.method != "HEAD") return Pair(405, "Method Not Allowed")
+                return null
+            }
             if (origin != null && extensionOriginSchemes.none { origin.startsWith(it, ignoreCase = true) }) {
                 return Pair(403, "Forbidden")
             }

@@ -9,6 +9,7 @@ import xdm.app.utils.linux.dbus.Reply
 import xdm.app.utils.linux.dbus.Variant
 import xdm.core.util.Logger
 import java.awt.image.BufferedImage
+import java.io.File
 import javax.swing.SwingUtilities
 import kotlin.system.exitProcess
 
@@ -29,6 +30,11 @@ internal object DBusTray {
     private const val MENU_INTERFACE = "com.canonical.dbusmenu"
     private const val MENU_PATH = "/MenuBar"
     private const val PROPERTIES = "org.freedesktop.DBus.Properties"
+
+    /**
+     * The installed monochrome tray icon (packaging/icons/xdm-tray-symbolic.svg) recoloured by Linux panels.
+     */
+    const val TRAY_ICON_NAME = "xdm-enhanced-tray-symbolic"
 
     private const val ITEM_SHOW = 1
     private const val ITEM_SEPARATOR = 2
@@ -57,7 +63,9 @@ internal object DBusTray {
                 return false
             }
             busName = name
-            bus.export(ITEM_PATH, Item(pixmaps(icon)))
+            val iconName = trayIconName(System::getenv, System.getProperty("user.home"))
+            Logger.info("Tray", if (iconName.isEmpty()) "No installed tray icon, sending the logo" else "Tray icon $iconName")
+            bus.export(ITEM_PATH, Item(iconName, pixmaps(icon)))
             bus.export(MENU_PATH, Menu)
             // A panel restart brings a new watcher, which knows nothing of us.
             bus.addSignalListener(
@@ -87,6 +95,22 @@ internal object DBusTray {
         false
     }
 
+    /**
+     * [TRAY_ICON_NAME] when an icon theme folder XDM can see has it, else "" (a jar run, or a package
+     * without it), so the host doesn't show a missing-icon placeholder instead of the pixmap. Looks
+     * where the XDG base-directory spec says icons are: `$XDG_DATA_HOME` (default ~/.local/share), then
+     * `$XDG_DATA_DIRS` (default /usr/local/share:/usr/share; in a Flatpak it includes /app/share).
+     */
+    internal fun trayIconName(env: (String) -> String?, home: String, exists: (File) -> Boolean = File::isFile): String {
+        val dataHome = env("XDG_DATA_HOME")?.takeIf { it.startsWith('/') } ?: "$home/.local/share"
+        val dataDirs = env("XDG_DATA_DIRS")?.split(':')?.filter { it.startsWith('/') }?.takeIf { it.isNotEmpty() }
+            ?: listOf("/usr/local/share", "/usr/share")
+        val found = (listOf(dataHome) + dataDirs).any { dir ->
+            exists(File(dir, "icons/hicolor/scalable/status/$TRAY_ICON_NAME.svg"))
+        }
+        return if (found) TRAY_ICON_NAME else ""
+    }
+
     /** `a(iiay)`: ARGB32 in network byte order, a few sizes for the host to choose from. */
     private fun pixmaps(icon: (Int) -> BufferedImage): List<List<Any>> = listOf(22, 32, 48, 64).map { size ->
         val image = icon(size)
@@ -108,14 +132,14 @@ internal object DBusTray {
 
     private fun showWindow() = AppContext.app.showAppWindow()
 
-    private class Item(pixmaps: List<List<Any>>) : ExportedObject {
+    private class Item(iconName: String, pixmaps: List<List<Any>>) : ExportedObject {
         private val properties: Map<String, Variant> = linkedMapOf(
             "Category" to Variant("s", "ApplicationStatus"),
-            "Id" to Variant("s", "xdm"),
-            "Title" to Variant("s", "XDM"),
+            "Id" to Variant("s", "xdm-enhanced"),
+            "Title" to Variant("s", "XDM Enhanced"),
             "Status" to Variant("s", "Active"),
             "WindowId" to Variant("i", 0),
-            "IconName" to Variant("s", ""),
+            "IconName" to Variant("s", iconName),
             "IconThemePath" to Variant("s", ""),
             "IconPixmap" to Variant("a(iiay)", pixmaps),
             "OverlayIconName" to Variant("s", ""),

@@ -618,6 +618,16 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
         listView.rowAdded(index)
     }
 
+    fun showSettings() {
+        SingleWindows.show(SettingsWindow::class) {
+            SettingsWindow().apply {
+                onSaved = { applyListSelectionMode() }
+                setLocationRelativeTo(this@AppWindow)
+                loadConfig()
+            }
+        }
+    }
+
     override fun actionPerformed(e: ActionEvent) {
         Logger.info("XDM", "Command: ${e.actionCommand}")
         val name = (e.source as? JComponent)?.name ?: e.actionCommand ?: return
@@ -625,13 +635,7 @@ class AppWindow(image: Image, startHidden: Boolean = false) : JFrame(), ActionLi
             "TOOL_DOWNLOAD", "MENU_ADD_URL" -> app.addDownload(null)
             "TOOL_CLEAR" -> listView.clear()
             "TOOL_DELETE" -> AppMenuHandler.deleteSelectedDownloads(listView.selectedItems, this)
-            "TOOL_SETTINGS" -> SingleWindows.show(SettingsWindow::class) {
-                SettingsWindow().apply {
-                    onSaved = { applyListSelectionMode() }
-                    setLocationRelativeTo(this@AppWindow)
-                    loadConfig()
-                }
-            }
+            "TOOL_SETTINGS" -> showSettings()
         }
     }
 

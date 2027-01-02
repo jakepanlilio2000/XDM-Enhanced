@@ -6,6 +6,7 @@ import xdm.app.AppContext
 import xdm.app.I8N.text
 import xdm.app.preflight.LinkPreflightService
 import xdm.app.preflight.PreflightHandle
+import xdm.app.preview.Previews
 import xdm.app.skins.SkinRegion
 import xdm.app.skins.SkinStyleResolver
 import xdm.app.ui.components.AppMenuHandler
@@ -94,6 +95,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
     internal lateinit var btnLater: JButton
     private lateinit var lblIgnore: JLabel
     lateinit var spnSegments: JSpinner
+    private lateinit var chkInOrder: JCheckBox
     lateinit var picker: DestinationPicker
     lateinit var lblFileInfo: JLabel
     private lateinit var originalFileName: String
@@ -250,6 +252,15 @@ class NewDownloadWindow : JDialog(null as Window?) {
             })
         }
 
+        // Shown for media only (updateInOrder).
+        chkInOrder = JCheckBox(text("ND_IN_ORDER")).apply {
+            name = "ND_IN_ORDER"
+            toolTipText = text("ND_IN_ORDER_TIP")
+            alignmentX = Component.LEFT_ALIGNMENT
+            isOpaque = false
+            isVisible = false
+        }
+
         // HTTP writes straight to its folder: only that folder's space matters, not the temp folder's.
         storageStatus = StorageStatusLabel(usesTempFolder = false) { dest, size -> tempFolderCards.showTempFolder(dest, size) }.apply {
             alignmentX = Component.LEFT_ALIGNMENT
@@ -257,6 +268,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
 
         // Glue rather than a fixed gap: the link stays on the bottom edge as the dialog is resized.
         val infoBox = Box.createVerticalBox().apply {
+            add(chkInOrder)
             add(storageStatus)
             // A minimum gap, so the ignore link never touches the storage line in a short dialog.
             add(Box.createRigidArea(scaledSize(0, 12)))
@@ -620,6 +632,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
             // The link the browser was redirected from leads to the captured URL, not to one typed over it.
             sourceUrl = taskInfo?.sourceUrl?.takeIf { taskInfo?.url == url },
             sourceCookie = taskInfo?.sourceCookie?.takeIf { taskInfo?.url == url },
+            downloadInOrder = chkInOrder.isVisible && chkInOrder.isSelected,
         )
 
         AppContext.downloader.startHttpDownload(task, now)
@@ -857,6 +870,7 @@ class NewDownloadWindow : JDialog(null as Window?) {
         picker.capture = taskInfo != null
         picker.reset(txtFileName.text, txtUrl.text, taskInfo?.origin)
         updateCategoryAndFileIcon()
+        updateInOrder()
         updateStorageStatus()
         // Sized last: the ignore link is only part of the layout for browser-captured downloads.
         this.adjustSize()
@@ -875,7 +889,18 @@ class NewDownloadWindow : JDialog(null as Window?) {
     private fun fileNameChanged() {
         if (::picker.isInitialized) picker.fileNameChanged(txtFileName.text)
         updateCategoryAndFileIcon()
+        updateInOrder()
         updateStorageStatus()
+    }
+
+    /** "Download in order" is for media; the window grows if the checkbox would not fit. */
+    private fun updateInOrder() {
+        if (!::chkInOrder.isInitialized) return
+        val media = Previews.isMedia(txtFileName.text)
+        if (chkInOrder.isVisible == media) return
+        chkInOrder.isVisible = media
+        if (isShowing && preferredSize.height > height) setSize(width, preferredSize.height)
+        revalidate()
     }
 
     private fun urlUpdated(e: DocumentEvent) {

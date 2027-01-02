@@ -1,5 +1,6 @@
 package xdm.app
 
+import xdm.app.preview.Previews
 import xdm.app.recording.RecordingSession
 import xdm.app.ui.components.ThemeManager
 import xdm.app.utils.AppLauncher
@@ -188,6 +189,7 @@ object AppContext {
                         Logger.info("XDM", "--shutdown called but no primary instance was running.")
                         exitProcess(0)
                     }
+                    Previews.cleanUp()
                     xdm.app.plugins.PluginManager.init(safeMode = safeMode)
                     runCatching {
                         Runtime.getRuntime().addShutdownHook(Thread({

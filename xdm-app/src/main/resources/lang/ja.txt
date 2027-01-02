@@ -77,7 +77,7 @@ SETTINGS_GENERAL=一般
 SHOW_DWN_PRG=進捗ウィンドウを表示
 LBL_ON_COMPLETE=完了時の通知方法
 TITLE_BROWSER_DOWNLOAD_FAILED=ブラウザーのダウンロードに失敗しました
-MSG_BROWSER_DOWNLOAD_FAILED=%s をダウンロードできませんでした。ブラウザーのダウンロードはすでにキャンセルされています。リンクを再試行するか、「アドレスを無視」を使用して、このサイトの処理をブラウザーに任せてください。
+MSG_BROWSER_DOWNLOAD_FAILED==%s をダウンロードできませんでした。ブラウザーのダウンロードはすでにキャンセルされています。リンクを再試行するか、「アドレスを無視」を使用して、このサイトの処理をブラウザーに任せてください。
 LBL_START_AUTO=ダウンロードをすぐに開始
 LBL_OVERWRITE_EXISTING=既存のファイルを上書き
 LBL_TEMP_FOLDER=一時フォルダー

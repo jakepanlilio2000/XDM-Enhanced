@@ -3,6 +3,7 @@ package xdm.app.ui.screens
 import com.formdev.flatlaf.FlatClientProperties
 import xdm.app.AppContext
 import xdm.app.I8N.text
+import xdm.app.preview.Previews
 import xdm.app.skins.SkinRegion
 import xdm.app.skins.SkinStyleResolver
 import xdm.app.ui.components.AppMenuHandler
@@ -14,10 +15,12 @@ import xdm.app.ui.components.SegmentPanel
 import xdm.app.ui.components.SegmentVisualizationBar
 import xdm.app.ui.components.SkinBackgroundPanel
 import xdm.app.ui.components.ThemeManager
+import xdm.app.ui.components.moreButton
 import xdm.app.utils.FontIcon
 import xdm.app.utils.RemixIcon
 import xdm.app.utils.ScaledEmptyBorder
 import xdm.app.utils.WEBSITE_URL
+import xdm.app.utils.createIcon
 import xdm.app.utils.openFileExternal
 import xdm.app.utils.openFolderExternal
 import xdm.app.utils.openInDefaultBrowser
@@ -202,6 +205,8 @@ class ProgressWindow(val id: Long) : JFrame() {
         addActionListener { toggleDetails() }
     }
 
+    private lateinit var btnMore: JButton
+
     val btnOpenFile = JButton(text("CTX_OPEN_FILE"), FontIcon(RemixIcon.FILE_LINE, 16.px)).apply {
         isVisible = false
         addActionListener { openFile() }
@@ -319,6 +324,7 @@ class ProgressWindow(val id: Long) : JFrame() {
         btnOpenFolder.putClientProperty("Button.arc", btnArc)
         btnHide.putClientProperty("Button.arc", btnArc)
         btnDetailsToggle.putClientProperty("Button.arc", btnArc)
+        if (::btnMore.isInitialized) btnMore.putClientProperty("Button.arc", btnArc)
         btnTorrentDetails.putClientProperty("Button.arc", btnArc)
         if (::tabbedPane.isInitialized) {
             tabbedPane.putClientProperty(FlatClientProperties.STYLE, "tabArc: $cornerArc")
@@ -448,11 +454,18 @@ class ProgressWindow(val id: Long) : JFrame() {
         }
         topBox.add(progressBox)
 
-        // Action buttons row (Reference A: Hide details | Pause | Cancel)
+        // Action buttons row (Reference A: More | Hide details | Pause | Cancel)
+        btnMore = moreButton(this, id, { detailsVisible }, ::addMenuItems) { show ->
+            if (show != detailsVisible) toggleDetails()
+        }.apply {
+            font = font.deriveFont(11f.px)
+        }
         val actionRow = JPanel(BorderLayout()).apply {
             border = ScaledEmptyBorder(4, 4, 4, 4)
             isOpaque = false
             val leftButtons = Box.createHorizontalBox().apply {
+                add(btnMore)
+                add(Box.createHorizontalStrut(6.px))
                 add(btnDetailsToggle)
                 add(Box.createHorizontalStrut(6.px))
                 add(btnOpenFolder)
@@ -919,6 +932,34 @@ class ProgressWindow(val id: Long) : JFrame() {
     private fun hideWindow() {
         AppContext.app.hideProgressWindow(id)
         dispose()
+    }
+
+    /**
+     * This window's own items of the More menu: "Download in order" for a media file downloaded over HTTP,
+     * "Preview" while there is something to preview ([Previews.offeredFor]), and "Hide window", which leaves
+     * the download running.
+     */
+    internal fun addMenuItems(menu: JPopupMenu) {
+        val record = AppContext.db.getById(id)
+        if (record != null && record.downloadType == DownloadType.Http && Previews.isMedia(record.fileName)) {
+            AppContext.taskInfoDB.getHttpTask(id)?.let { task ->
+                menu.add(JCheckBoxMenuItem(text("ND_IN_ORDER"), task.downloadInOrder).apply {
+                    toolTipText = text("ND_IN_ORDER_TIP")
+                    addActionListener { AppContext.downloader.setDownloadInOrder(id, isSelected) }
+                })
+            }
+        }
+        if (record != null && Previews.offeredFor(record)) {
+            menu.add(JMenuItem(text("CTX_PREVIEW"), createIcon(RemixIcon.EYE_LINE, 16, null)).apply {
+                name = "CTX_PREVIEW"
+                addActionListener { PreviewDialog.show(this@ProgressWindow, id, record.fileName) }
+            })
+        }
+        menu.addSeparator()
+        menu.add(JMenuItem(text("PROGRESS_HIDE_WINDOW")).apply {
+            name = "PROGRESS_HIDE_WINDOW"
+            addActionListener { hideWindow() }
+        })
     }
 
     fun updateProgress(

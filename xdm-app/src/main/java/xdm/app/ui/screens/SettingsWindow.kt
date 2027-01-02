@@ -26,6 +26,7 @@ import xdm.app.utils.RemixIcon
 import xdm.app.utils.ScaledEmptyBorder
 import xdm.app.utils.SingleWindows
 import xdm.app.utils.createIcon
+import xdm.app.utils.mac.MacDock
 import xdm.app.utils.px
 import xdm.app.utils.scaledSize
 import xdm.app.utils.windowIconImages
@@ -247,6 +248,7 @@ class SettingsWindow : JFrame() {
         advancedConfigPanel.save()
         loaded?.keepChangedElsewhere(config, beforeWrite)
         config.save()
+        MacDock.refresh()
         loaded = ConfigSnapshot.of(config)
         if (config.lang != oldLang) {
             I8N.loadTexts(config.lang)

@@ -2,6 +2,8 @@ package xdm.app.ui.components
 
 import xdm.app.AppContext
 import xdm.app.I8N.text
+import xdm.app.preview.Previews
+import xdm.app.ui.screens.PreviewDialog
 import xdm.app.utils.FontIcon
 import xdm.app.utils.RemixIcon
 import xdm.app.utils.px
@@ -88,7 +90,8 @@ object DownloadContextMenu {
         }
 
         if (selected.size == 1 && (first.status.isStopped || first.status == RecordStatus.FINISHED) &&
-            first.downloadType != DownloadType.Torrent && first.downloadType != DownloadType.Batch
+            first.downloadType != DownloadType.Torrent && first.downloadType != DownloadType.Batch &&
+            !(first.downloadType == DownloadType.Http && AppContext.taskInfoDB.getHttpTask(first.id)?.savedFromText == true)
         ) {
             menu.add(JMenuItem("Restart", FontIcon(RemixIcon.ARROW_UP_DOWN_FILL, 16.px)).apply {
                 addActionListener { AppMenuHandler.restartDownload(first) }
@@ -106,6 +109,12 @@ object DownloadContextMenu {
         menu.addSeparator()
 
         if (selected.size == 1) {
+            if (Previews.offeredFor(first)) {
+                menu.add(JMenuItem(text("CTX_PREVIEW"), FontIcon(RemixIcon.EYE_LINE, 16.px)).apply {
+                    name = "CTX_PREVIEW"
+                    addActionListener { PreviewDialog.show(win, first.id, first.fileName) }
+                })
+            }
             menu.add(JMenuItem("Download Details...", FontIcon(RemixIcon.SETTINGS_4_LINE, 16.px)).apply {
                 addActionListener { AppContext.app.showProgressWindow(first.id, first.fileName) }
             })

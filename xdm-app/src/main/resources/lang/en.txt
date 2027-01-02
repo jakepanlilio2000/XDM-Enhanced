@@ -702,3 +702,30 @@ MSG_LOGS_OPEN=Open folder
 
 
 
+ND_IN_ORDER=Download in order (for preview)
+ND_IN_ORDER_TIP=Downloads the file from its start, so you can watch it while it downloads.
+ND_CLEAR_FOLDER_HISTORY=Clear folder history
+CTX_PREVIEW=Preview
+PREVIEW_TITLE=Preview while downloading
+PREVIEW_HINT=Open it in VLC, or use another player: drag this onto its window, or copy the link and open it there as a network stream.
+PREVIEW_OPEN_VLC=Open in VLC
+PREVIEW_NO_VLC=VLC was not found. Install it, or copy the link and open it in another player.
+PREVIEW_TASKBAR_NOTE=Drop it on the player's window, not on its taskbar button.
+PREVIEW_IN_ORDER_NOTE=Playback stops where the file has gaps. To download it from the start, turn on "Download in order" under More in the progress window.
+PREVIEW_COPY_LINK=Copy link
+PREVIEW_COPY_PATH=Copy file path
+PREVIEW_NOT_READY=There is nothing to preview yet. Try again in a moment.
+PREVIEW_UNSUPPORTED=This download can't be previewed. It can be played when it is finished.
+SPEED_LIMIT_TITLE=Speed limit
+SPEED_LIMIT_USE_GLOBAL=Use global setting
+SPEED_LIMIT_APPLY=Apply
+SPEED_LIMIT_TORRENT_NOTE=All torrents together stay under %limit% KB/s.
+SPEED_LIMIT_MENU=Speed limit…
+PROGRESS_SHOW_DETAILS=Show details
+PROGRESS_HIDE_WINDOW=Hide window
+TW_MORE=More
+MSG_AUTOSTART_NEVER=Don't show this again
+MAC_HIDE_DOCK=Hide the Dock icon when no window is open
+MAC_HIDE_DOCK_SUB=XDM Enhanced keeps running in the menu bar and comes back to the Dock when a window opens.
+NEW_HTTP_DOWNLOAD=HTTP/Web download
+NEW_TORRENT_DOWNLOAD=Torrent download
