@@ -1,315 +1,540 @@
-# User Interface Showcase
-
-Explore actual desktop captures of XDM Enhanced running in various themes, dialogs, and workflows.
-
-Every screenshot below is a **Verified Runtime Capture** taken directly from active application sessions.
-
+---
+title: Screenshots
+description: Comprehensive verified runtime screenshot gallery for XDM Enhanced v1.4.0 across Windows, macOS, Linux, custom skins, browser extensions, and Android.
+aside: false
 ---
 
-## 1. Main Application Views
+<script setup lang="ts">
+import type { GalleryCategory, GalleryItem } from './.vitepress/theme/ScreenshotGallery.vue'
 
-<div class="gallery-grid">
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/main-window-dark.png" alt="XDM Enhanced Main Window in Dark Theme" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Main Window — Dark Theme</h4>
-      <p>Modern FlatLaf dark interface featuring the category sidebar, search filter, and active downloads queue.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1600 × 900</span>
-      <span>FlatLaf Dark</span>
-    </div>
-  </div>
+const categories: GalleryCategory[] = [
+  { id: 'desktop-core', label: 'Desktop Core' },
+  { id: 'desktop-dialogs', label: 'Dialogs & Tools' },
+  { id: 'desktop-settings', label: 'Settings & Plugins' },
+  { id: 'desktop-skins', label: 'Custom Skins' },
+  { id: 'android', label: 'Android App' },
+  { id: 'extensions', label: 'Browser Extensions' },
+]
 
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/main-window-light.png" alt="XDM Enhanced Main Window in Light Theme" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Main Window — Light Theme</h4>
-      <p>Clean high-contrast daytime interface with legible typography, status indicators, and toolbar controls.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1600 × 900</span>
-      <span>FlatLaf Light</span>
-    </div>
-  </div>
+const items: GalleryItem[] = [
+  // ── Desktop Core ──────────────────────────────────────────────────────────
+  {
+    src: '/assets/site/screenshots/real/main-window-dark.png',
+    title: 'Main Window — Dark Theme',
+    caption: 'Modern FlatLaf dark workspace displaying the category sidebar, instant search bar, active HTTP/HLS/BitTorrent transfers, and live status strip.',
+    category: 'desktop-core',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '1280 × 740',
+    metaRight: 'FlatLaf Dark',
+  },
+  {
+    src: '/assets/site/screenshots/real/main-window-light.png',
+    title: 'Main Window — Light Theme',
+    caption: 'High-contrast daytime FlatLaf Light presentation with crisp category counters, transfer status badges, and toolbar controls.',
+    category: 'desktop-core',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '1280 × 740',
+    metaRight: 'FlatLaf Light',
+  },
+  {
+    src: '/assets/site/screenshots/real/table-view.png',
+    title: 'High-Density Transfer Table',
+    caption: 'Sortable tabular grid view displaying filename, protocol badges, file size, live speed, completion percentage, and ETA at a glance.',
+    category: 'desktop-core',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '1280 × 740',
+    metaRight: 'Table View',
+  },
+  {
+    src: '/assets/site/screenshots/real/classic-cards.png',
+    title: 'Classic Cards View',
+    caption: 'Visual card-based queue layout with bold progress bars, protocol/category pills, and quick per-item pause, folder, and delete buttons.',
+    category: 'desktop-core',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '1280 × 740',
+    metaRight: 'Classic Cards',
+  },
 
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/table-view.png" alt="XDM Enhanced Table View" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Compact Table View</h4>
-      <p>Dense tabular presentation displaying filename, size, progress percentage, transfer rate, and ETA at a glance.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1400 × 800</span>
-      <span>Transfer Grid</span>
-    </div>
-  </div>
+  // ── Desktop Dialogs & Tools ───────────────────────────────────────────────
+  {
+    src: '/assets/site/screenshots/real/download-progress-dark.png',
+    title: 'Segmented Progress Window — Dark',
+    caption: 'Real-time 8-connection segmented transfer bar paired with the detailed per-segment byte offset, downloaded size, and connection status table.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '680 × 560',
+    metaRight: '8 Segments',
+  },
+  {
+    src: '/assets/site/screenshots/real/download-progress-light.png',
+    title: 'Segmented Progress Window — Light',
+    caption: 'Daylight transfer monitor showing per-segment progress visualization, ETA, live throughput, and Pause/Background controls.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '680 × 560',
+    metaRight: 'FlatLaf Light',
+  },
+  {
+    src: '/assets/site/screenshots/real/download-speed-limiter.png',
+    title: 'Per-Download Speed Limiter',
+    caption: 'Throttle an individual active HTTP, HLS/DASH, or BitTorrent transfer directly from the progress dialog — persisted across restarts.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'New in v1.4.0',
+    metaLeft: '680 × 380',
+    metaRight: 'Bandwidth Cap',
+  },
+  {
+    src: '/assets/site/screenshots/real/new-download-dialog.png',
+    title: 'New HTTP/HTTPS Download Dialog',
+    caption: 'Smart URL entry dialog with automatic category matching, destination folder picker, free disk space indicator, and segment selector.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '640 × 340',
+    metaRight: 'Preflight Modal',
+  },
+  {
+    src: '/assets/site/screenshots/real/add-torrent-dialog.png',
+    title: 'Add BitTorrent & Magnet Dialog',
+    caption: 'Interactive libtorrent4j file selection tree for .torrent files and magnet:? URIs with selective file checkboxes, disk space check, and sequential mode.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'BitTorrent 2.0',
+    metaLeft: '760 × 560',
+    metaRight: 'libtorrent4j',
+  },
+  {
+    src: '/assets/site/screenshots/real/preview-dialog.png',
+    title: 'Preview While Downloading',
+    caption: 'Play video or audio files via XDM Enhanced’s local loopback media endpoint while sequential download chunks are still arriving.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'New in v1.4.0',
+    metaLeft: '540 × 250',
+    metaRight: 'Loopback Stream',
+  },
+  {
+    src: '/assets/site/screenshots/real/schedule-dialog.png',
+    title: 'Download Scheduler & Recurring Queue',
+    caption: 'Configure one-time or weekly recurring download schedules with optional start and stop date/time windows.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '540 × 430',
+    metaRight: 'Task Scheduler',
+  },
+  {
+    src: '/assets/site/screenshots/real/network-optimizer-dialog.png',
+    title: 'Network & Concurrency Optimizer',
+    caption: 'One-click presets tuning concurrent segments, simultaneous transfers, socket timeouts, and speed limits without modifying OS registry keys.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '580 × 510',
+    metaRight: 'Socket Tuning',
+  },
+  {
+    src: '/assets/site/screenshots/real/post-download-rule-dialog.png',
+    title: 'Post-Download Action Rule Editor',
+    caption: 'Define extension-matched automation rules with tokenized shell-safe variable chips (%file%, %file_directory%) and a built-in Test Action runner.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '580 × 440',
+    metaRight: 'Automation Rule',
+  },
+  {
+    src: '/assets/site/screenshots/real/browser-setup-dialog.png',
+    title: 'Browser Integration Setup Wizard',
+    caption: 'Quick onboarding wizard for Chrome, Firefox, Edge, Brave, and custom browsers with live extension detection and troubleshooting links.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '620 × 450',
+    metaRight: 'Extension Wizard',
+  },
+  {
+    src: '/assets/site/screenshots/real/completion-countdown-dialog.png',
+    title: 'Completion Power Action Countdown',
+    caption: 'Abortable 30-second countdown prompt shown before automatic sleep, hibernation, or system shutdown when all queued downloads complete.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'Power Safety',
+    metaLeft: 'Countdown Modal',
+    metaRight: '30s Abortable',
+  },
+  {
+    src: '/assets/site/screenshots/real/about-dialog.png',
+    title: 'About XDM Enhanced v1.4.0',
+    caption: 'Version channel, open-source GPL-3.0-or-later license terms, upstream attribution to subhra74/xdm, and repository links.',
+    category: 'desktop-dialogs',
+    platform: 'desktop',
+    badge: 'v1.4.0 Stable',
+    metaLeft: '560 × 500',
+    metaRight: 'GPL-3.0-or-later',
+  },
 
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/classic-cards.png" alt="XDM Enhanced Classic Cards View" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Classic Cards View</h4>
-      <p>Card-based layout offering high visual separation between queued, active, and completed downloads.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1400 × 800</span>
-      <span>Card Layout</span>
-    </div>
-  </div>
-</div>
+  // ── Desktop Settings & Plugins ────────────────────────────────────────────
+  {
+    src: '/assets/site/screenshots/real/settings-appearance.png',
+    title: 'Appearance & Skin Manager',
+    caption: 'Switch between XDM Enhanced, 1:1 Original XDM, and installed Schema v3 .xdmskin archives alongside accent color, Light/Dark mode, and UI scale.',
+    category: 'desktop-settings',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '960 × 660',
+    metaRight: 'Theme Engine',
+  },
+  {
+    src: '/assets/site/screenshots/real/plugin-manager.png',
+    title: 'Modular Plugin Platform Manager',
+    caption: 'Inspect installed SDK v2 Java plugins with capability pills, quarantine trust badges, active state toggles, and one-click package installation.',
+    category: 'desktop-settings',
+    platform: 'desktop',
+    badge: 'Plugin SDK v2',
+    metaLeft: '960 × 660',
+    metaRight: 'SPI v2 Manager',
+  },
+  {
+    src: '/assets/site/screenshots/real/browser-integration-settings.png',
+    title: 'Browser Integration & Self-Diagnostics',
+    caption: 'Manage clipboard URL monitoring, companion extension installation across browsers, loopback listener checks (127.0.0.1:8597), and xdm-app:// repair.',
+    category: 'desktop-settings',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '960 × 660',
+    metaRight: 'Port 8597',
+  },
+  {
+    src: '/assets/site/screenshots/real/settings-bittorrent.png',
+    title: 'BitTorrent Engine Settings',
+    caption: 'Configure global torrent speed caps, active download/seed concurrency, max peer connections, DHT, Peer Exchange (PEX), LSD, and encryption.',
+    category: 'desktop-settings',
+    platform: 'desktop',
+    badge: 'libtorrent4j',
+    metaLeft: '960 × 660',
+    metaRight: 'DHT / PEX / LSD',
+  },
+  {
+    src: '/assets/site/screenshots/real/settings-network.png',
+    title: 'Network, Proxy & VPN Routing',
+    caption: 'Choose No Proxy, HTTP Proxy, or SOCKS Proxy, tune read timeouts, and manage scoped plugin proxy profiles and VPN pause policies.',
+    category: 'desktop-settings',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '960 × 660',
+    metaRight: 'Scoped Proxy',
+  },
+  {
+    src: '/assets/site/screenshots/real/post-download-rules.png',
+    title: 'Advanced System & Wayland Settings',
+    caption: 'Control launch at login, wake locks, completion actions, native Linux Wayland rendering, built-in file chooser, IPv4-only mode, and diagnostic logs.',
+    category: 'desktop-settings',
+    platform: 'desktop',
+    badge: 'v1.4.0 Runtime',
+    metaLeft: '960 × 660',
+    metaRight: 'System Settings',
+  },
 
----
+  // ── Desktop Custom Skins (Schema v3 / v2 & Original XDM) ─────────────────
+  {
+    src: '/assets/site/screenshots/real/skin-classic-xdm-dark.png',
+    title: 'Original XDM 1:1 Preset — Dark',
+    caption: 'Authentic 1:1 upstream subhra74/xdm layout preset preserving the classic sidebar grouping, toolbar rhythm, and FlatMac Dark aesthetic.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: '1:1 Upstream Parity',
+    metaLeft: 'Built-in',
+    metaRight: 'classic_xdm',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-classic-xdm-light.png',
+    title: 'Original XDM 1:1 Preset — Light',
+    caption: 'Clean upstream FlatMac Light preset for users who prefer the classic XDM desktop interface with v1.4.0 capabilities underneath.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: '1:1 Upstream Parity',
+    metaLeft: 'Built-in',
+    metaRight: 'classic_xdm',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-retro-hifi-dark.png',
+    title: 'Retro Hi-Fi Console',
+    caption: 'Brushed 3D hardware bevel frame, custom titlebar with live LCD throughput ticker, segmented VU/LED progress meters, and CRT scanlines.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: 'Schema v3',
+    metaLeft: 'Custom Chrome',
+    metaRight: 'retro-hifi.xdmskin',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-retro-hifi-shaded.png',
+    title: 'WindowShade Compact Collapse',
+    caption: 'Toggle WindowShade mode on Schema v3 custom-chrome skins to roll the entire window up into a sleek 34px live status header strip.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: 'WindowShade Mode',
+    metaLeft: '34px Shade',
+    metaRight: 'retro-hifi.xdmskin',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-anime-sakura-dark.png',
+    title: 'Anime Sakura Studio — Dark',
+    caption: 'Twilight sakura blossom backdrop, pastel pill window controls, candy-striped progress meters, and glowing neon-pink toolbar borders.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: 'Schema v3',
+    metaLeft: 'Custom Chrome',
+    metaRight: 'anime-sakura.xdmskin',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-anime-sakura-light.png',
+    title: 'Anime Sakura Studio — Light',
+    caption: 'Daylight petal theme pairing soft blush surfaces with crisp crimson sidebar highlights and animated candy-striped progress tracks.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: 'Schema v3',
+    metaLeft: 'Custom Chrome',
+    metaRight: 'anime-sakura.xdmskin',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-steampunk-brass-dark.png',
+    title: 'Steampunk Brass Works',
+    caption: 'Mahogany and riveted antique brass window bezel, Victorian glyph controls, amber pressure-gauge progress bars, and gear blueprint wallpaper.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: 'Schema v3',
+    metaLeft: 'Custom Chrome',
+    metaRight: 'steampunk-brass.xdmskin',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-modern-aurora-dark.png',
+    title: 'Modern Aurora Frost',
+    caption: 'Minimal centered header chrome, subtle northern-lights backdrop ribbons, glass-inspired card borders, and luminous cyan-indigo progress bars.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: 'Schema v3',
+    metaLeft: 'Custom Chrome',
+    metaRight: 'modern-aurora.xdmskin',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-synthwave-outrun-dark.png',
+    title: 'Synthwave Outrun 1986',
+    caption: 'Ultraviolet sunset laser grid styling, neon-outlined toolbar actions, macOS-style traffic controls, and CRT texture overlay.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: 'Schema v3',
+    metaLeft: 'Custom Chrome',
+    metaRight: 'synthwave-outrun.xdmskin',
+  },
+  {
+    src: '/assets/site/screenshots/real/skin-cyber-neon-dark.png',
+    title: 'Cyber Neon Reference',
+    caption: 'Region-scoped Schema v2 cyberpunk skin styling all 13 UI zones with electric cyan accents, custom icons, and dark-glass contrast scrims.',
+    category: 'desktop-skins',
+    platform: 'desktop',
+    badge: 'Schema v2',
+    metaLeft: '13 Regions',
+    metaRight: 'cyber-neon.xdmskin',
+  },
 
-## 2. Dialogs & Core Features
+  // ── Android App (v1.4.0) ──────────────────────────────────────────────────
+  {
+    src: '/assets/site/screenshots/android/android-downloads-dark.png',
+    title: 'Android Downloads Queue — Dark',
+    caption: 'Live multi-segment progress visualization, active HTTP & BitTorrent transfers, queued and paused states, filter tabs, and bottom navigation badges.',
+    category: 'android',
+    platform: 'android',
+    badge: 'New in v1.4.0',
+    metaLeft: '1170 × 2532',
+    metaRight: 'Material Dark',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-downloads-light.png',
+    title: 'Android Downloads Queue — Light',
+    caption: 'Clean daylight Android theme with Material 3 pill bottom navigation, segmented progress track, and quick pause/resume controls.',
+    category: 'android',
+    platform: 'android',
+    badge: 'New in v1.4.0',
+    metaLeft: '1170 × 2532',
+    metaRight: 'Material Light',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-files-dark.png',
+    title: 'Finished Files & Category Filters',
+    caption: 'Browse completed downloads grouped by Documents, Compressed, Music, Video, and Programs with instant open, share, and checksum menus.',
+    category: 'android',
+    platform: 'android',
+    badge: 'v1.4.0 Android',
+    metaLeft: '1170 × 2532',
+    metaRight: 'Finished Tab',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-browser-dark.png',
+    title: 'Built-in Ad-Blocking Browser — Dark',
+    caption: 'Native XDM Enhanced browser start page with quick URL/search bar, customizable bookmark shortcut tiles, multi-tab switcher, and HTML5/HLS/DASH video capture.',
+    category: 'android',
+    platform: 'android',
+    badge: 'Ad-Blocking Browser',
+    metaLeft: '1170 × 2532',
+    metaRight: 'Start Page Dark',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-browser-light.png',
+    title: 'Built-in Ad-Blocking Browser — Light',
+    caption: 'Crisp light-mode browser start page featuring bookmark shortcut circles, tab counter, and privacy-first browsing without tracking.',
+    category: 'android',
+    platform: 'android',
+    badge: 'Ad-Blocking Browser',
+    metaLeft: '1170 × 2532',
+    metaRight: 'Start Page Light',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-progress-sheet.png',
+    title: 'Segmented Progress & Live Speed Limit',
+    caption: 'Interactive bottom sheet showing individual chunk progress, live transfer rate, ETA, and tappable per-download bandwidth cap (8 MB/s).',
+    category: 'android',
+    platform: 'android',
+    badge: 'Per-Item Speed Cap',
+    metaLeft: '1170 × 2532',
+    metaRight: 'SQLite Schema v4',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-torrent-dialog.png',
+    title: 'Android BitTorrent Add & File Tree',
+    caption: 'Open-source libtorrent4j sheet displaying parsed .torrent files with individual file sizes, selective checkboxes, SAF destination (Download/XDM), and sequential download toggle.',
+    category: 'android',
+    platform: 'android',
+    badge: 'libtorrent4j',
+    metaLeft: '1170 × 2532',
+    metaRight: '4-ABI Native',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-auth-prompt.png',
+    title: 'HTTP Basic / Digest / NTLM Prompt',
+    caption: 'Interactive Material BottomSheet for authenticated servers and proxies with masked password entry and session-only in-memory credentials.',
+    category: 'android',
+    platform: 'android',
+    badge: 'RFC 7616 Digest',
+    metaLeft: '1170 × 2532',
+    metaRight: 'Session Auth',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-checksum-sheet.png',
+    title: 'On-Device SHA-256 & MD5 Verifier',
+    caption: 'Computes SHA-256 and MD5 digests in the background for any finished download with tap-to-copy and instant paste-to-compare Match verification.',
+    category: 'android',
+    platform: 'android',
+    badge: 'Integrity Check',
+    metaLeft: '1170 × 2532',
+    metaRight: 'SHA-256 / MD5',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-adblock-lists.png',
+    title: 'Ad Blocker Filter Lists & Rules',
+    caption: 'Memory-mapped compiled ad-blocker engine shipping HaGeZi Multi Light, HaGeZi Pop-Up Ads, EasyList, EasyPrivacy, and uBlock filter lists with custom list support.',
+    category: 'android',
+    platform: 'android',
+    badge: 'Compiled :adblock',
+    metaLeft: '1170 × 2532',
+    metaRight: 'Zero-Parse MMap',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-settings-dark.png',
+    title: 'Android Settings — Downloads & Browser',
+    caption: 'Configure concurrent downloads, segment count, global speed cap, Wi-Fi-only transfers, SAF Download/XDM storage, ad blocking, search engine, and new tab page.',
+    category: 'android',
+    platform: 'android',
+    badge: 'v1.4.0 Android',
+    metaLeft: '1170 × 2532',
+    metaRight: 'SAF Storage',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-settings-bittorrent.png',
+    title: 'Android Settings — BitTorrent Engine',
+    caption: 'Tune listening port, UPnP/NAT-PMP port mapping, DHT, Local Service Discovery (LSD), Peer Exchange (PeX), encryption, client identity, trackers, and torrent rate limits.',
+    category: 'android',
+    platform: 'android',
+    badge: 'libtorrent4j',
+    metaLeft: '1170 × 2532',
+    metaRight: 'P2P Controls',
+  },
+  {
+    src: '/assets/site/screenshots/android/android-settings-about.png',
+    title: 'Android Settings — Appearance & About',
+    caption: 'Switch System/Light/Dark themes, toggle the standalone Browser launcher icon, manage battery optimization, and check GitHub Releases manually from About v1.4.0.',
+    category: 'android',
+    platform: 'android',
+    badge: 'Zero Telemetry',
+    metaLeft: '1170 × 2532',
+    metaRight: 'v1.4.0 Updater',
+  },
 
-<div class="gallery-grid">
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/download-progress.webp" alt="XDM Enhanced Download Progress Dialog" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Download Progress Dialog</h4>
-      <p>Segmented connection progress bar with live transfer speed graph, elapsed time, and resume controls.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1200 × 800</span>
-      <span>Progress Modal</span>
-    </div>
-  </div>
+  // ── Browser Extensions & Media Capture ────────────────────────────────────
+  {
+    src: '/assets/site/screenshots/real/extension-video-list.webp',
+    title: 'Floating HTML5 Video & Stream Picker',
+    caption: 'Non-intrusive Shadow DOM floating video panel showing detected MP4, WebM, HLS, and DASH streams with resolution and audio badges.',
+    category: 'extensions',
+    platform: 'extension',
+    badge: 'MV3 3.7.0 / MV2 1.3.0',
+    metaLeft: 'Browser Extension',
+    metaRight: 'Media Sniffer',
+  },
+  {
+    src: '/assets/site/screenshots/real/bulk-picker.webp',
+    title: 'Bulk Link Grabber & Filter Picker',
+    caption: 'Extract and filter all downloadable links from a webpage by file category, extension, or custom keyword/regex queries.',
+    category: 'extensions',
+    platform: 'extension',
+    badge: 'Batch Capture',
+    metaLeft: 'Browser Extension',
+    metaRight: 'Regex Filter',
+  },
+  {
+    src: '/assets/site/screenshots/real/batch-download.webp',
+    title: 'Batch Multi-Link Queue Ingestion',
+    caption: 'Send filtered batches of page links directly into XDM Enhanced’s desktop download queue with unified folder and category selection.',
+    category: 'extensions',
+    platform: 'extension',
+    badge: 'Batch Capture',
+    metaLeft: 'Desktop + Extension',
+    metaRight: 'Mass Queue',
+  },
+  {
+    src: '/assets/site/screenshots/real/download-all-menu.webp',
+    title: 'Context Menu — Download All Links',
+    caption: 'Right-click anywhere on a webpage to launch XDM Enhanced’s link grabber or send a single link straight to the desktop manager.',
+    category: 'extensions',
+    platform: 'extension',
+    badge: 'Browser Menu',
+    metaLeft: 'Chromium & Firefox',
+    metaRight: 'One-Click',
+  },
+  {
+    src: '/assets/site/screenshots/real/stream-download.webp',
+    title: 'Adaptive HLS / DASH Stream Capture',
+    caption: 'Inspect adaptive media quality variants, muxed vs. split audio tracks, and captured page <track> subtitle tracks before downloading.',
+    category: 'extensions',
+    platform: 'extension',
+    badge: 'HLS / DASH + Tracks',
+    metaLeft: 'Stream Grabber',
+    metaRight: 'Subtitles',
+  },
+]
+</script>
 
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/bulk-picker.webp" alt="XDM Enhanced Batch Download Picker" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Batch Download Picker</h4>
-      <p>Interactive multi-link selection dialog allowing pattern filtering and mass queue ingestion.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1100 × 750</span>
-      <span>Batch Queue</span>
-    </div>
-  </div>
+# Comprehensive Screenshot Gallery
 
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/settings-appearance.png" alt="XDM Enhanced Appearance Settings" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Appearance & Skin Settings</h4>
-      <p>Skin selection panel showing FlatLaf color accents, custom wallpaper tiling, and font adjustments.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1200 × 800</span>
-      <span>Theme Engine</span>
-    </div>
-  </div>
+Explore **50 verified runtime captures** of **XDM Enhanced v1.4.0** across **Desktop** (Windows, macOS & Linux), **Custom Window Skins (Schema v3 & 1:1 Original XDM)**, **Android**, and **Companion Browser Extensions**.
 
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/plugin-manager.png" alt="XDM Enhanced Plugin Manager" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Plugin Platform Manager</h4>
-      <p>List of installed decoupled Java plugins with capability tags, provider status, and enable/disable toggles.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1200 × 800</span>
-      <span>SPI v2 Manager</span>
-    </div>
-  </div>
-</div>
+> **Zero Mockups Guarantee:** Every desktop screenshot is rendered directly from the live Swing/FlatLaf application runtime, and every Android screenshot is rendered directly from the real Android UI layouts and resources via Android Skia native graphics. Click any screenshot to open the full-resolution lightbox (`←` / `→` to navigate, `Esc` to close).
 
----
-
-## 3. Configuration & System Dialogs
-
-<div class="gallery-grid">
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/browser-integration-settings.png" alt="XDM Enhanced Browser Integration Settings" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Browser Integration & Diagnostics</h4>
-      <p>Desktop settings for loopback port monitoring, <code>xdm-app://</code> protocol handler registration, and one-click integration repair.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1200 × 800</span>
-      <span>Browser Settings</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/custom-skin-preview.png" alt="XDM Enhanced Custom Skin Preview" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Custom Skin Engine Preview</h4>
-      <p>Live skin preview demonstrating wallpaper background tiling, opacity control, and contrast scrim protection.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1200 × 800</span>
-      <span>Skin Engine</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/post-download-rules.png" alt="XDM Enhanced Post-Download Rules" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>Post-Download Automation Rules</h4>
-      <p>Automated action manager for executing antivirus scans, custom scripts, and automatic file sorting upon transfer completion.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>1200 × 800</span>
-      <span>Automation Rules</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/about-dialog.png" alt="XDM Enhanced About Dialog" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Verified Runtime Capture</span>
-      <h4>About & Attribution Dialog</h4>
-      <p>Application details dialog detailing GNU GPL v3.0 (<code>GPL-3.0-or-later</code>) licensing terms, build versions, and upstream project credits.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>800 × 600</span>
-      <span>About Window</span>
-    </div>
-  </div>
-</div>
-
----
-
-## 4. Custom Window Skins (Schema v3) &amp; 1:1 Original XDM Preset
-
-<div class="gallery-grid">
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-classic-xdm-dark.png" alt="Original XDM 1:1 Preset in Dark Mode" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">1:1 Upstream Parity</span>
-      <h4>Original XDM — Dark Mode</h4>
-      <p>1:1 match of upstream <code>subhra74/xdm</code> layout with AppToolBar, FilterListPanel, and FlatMac Dark styling.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>Built-in</span>
-      <span>classic_xdm</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-classic-xdm-light.png" alt="Original XDM 1:1 Preset in Light Mode" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">1:1 Upstream Parity</span>
-      <h4>Original XDM — Light Mode</h4>
-      <p>Clean upstream FlatMac Light presentation preserving classic sidebar grouping and transfer rows.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>Built-in</span>
-      <span>classic_xdm</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-retro-hifi-dark.png" alt="Retro Hi-Fi Console Custom Skin" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Schema v3</span>
-      <h4>Retro Hi-Fi Console</h4>
-      <p>Brushed 3D bevel frame, custom titlebar with live LCD ticker, segmented LED progress bars, and scanlines.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>Custom Chrome</span>
-      <span>retro-hifi.xdmskin</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-retro-hifi-shaded.png" alt="Retro Hi-Fi Console WindowShade Collapse Mode" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">WindowShade Mode</span>
-      <h4>Compact Frame Collapse</h4>
-      <p>Double-clicking or toggling the shade button collapses custom-chrome frames to a compact header strip.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>34px Shade</span>
-      <span>retro-hifi.xdmskin</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-anime-sakura-dark.png" alt="Anime Sakura Studio Dark Mode" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Schema v3</span>
-      <h4>Anime Sakura Studio — Dark</h4>
-      <p>Twilight blossom backdrop, pastel anime window controls, candy-striped progress bars, and glowing pill buttons.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>Custom Chrome</span>
-      <span>anime-sakura.xdmskin</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-anime-sakura-light.png" alt="Anime Sakura Studio Light Mode" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Schema v3</span>
-      <h4>Anime Sakura Studio — Light</h4>
-      <p>Soft petal light theme with crisp dark-crimson sidebar selection highlighting and striped progress meters.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>Custom Chrome</span>
-      <span>anime-sakura.xdmskin</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-steampunk-brass-dark.png" alt="Steampunk Brass Works Custom Skin" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Schema v3</span>
-      <h4>Steampunk Brass Works</h4>
-      <p>Mahogany and riveted antique brass bezel, Victorian controls, brass pressure gauges, and gear blueprint wallpaper.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>Custom Chrome</span>
-      <span>steampunk-brass.xdmskin</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-modern-aurora-dark.png" alt="Modern Aurora Frost Custom Skin" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Schema v3</span>
-      <h4>Modern Aurora Frost</h4>
-      <p>Minimal centered custom header chrome, northern-lights backdrop ribbons, and luminous gradient progress bars.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>Custom Chrome</span>
-      <span>modern-aurora.xdmskin</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-synthwave-outrun-dark.png" alt="Synthwave Outrun 1986 Custom Skin" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Schema v3</span>
-      <h4>Synthwave Outrun 1986</h4>
-      <p>Ultraviolet sunset laser grid artwork, neon-outlined toolbar buttons, mac-style controls, and CRT scanline texture.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>Custom Chrome</span>
-      <span>synthwave-outrun.xdmskin</span>
-    </div>
-  </div>
-
-  <div class="gallery-card">
-    <img src="/assets/site/screenshots/real/skin-cyber-neon-dark.png" alt="Cyber Neon Schema v2 Custom Skin" loading="lazy" />
-    <div class="gallery-card-content">
-      <span class="badge-pill badge-verified">Schema v2</span>
-      <h4>Cyber Neon Reference</h4>
-      <p>Region-scoped Schema v2 cyberpunk theme styling all 13 UI zones with sharp cyber accents and custom icons.</p>
-    </div>
-    <div class="gallery-card-footer">
-      <span>13 Regions</span>
-      <span>cyber-neon.xdmskin</span>
-    </div>
-  </div>
-</div>
+<ScreenshotGallery :categories="categories" :items="items" />

@@ -62,21 +62,50 @@ features:
   </div>
 </div>
 
-## Runtime Application Preview
+## Runtime Application Previews
 
-Below is a verified capture of the active desktop user interface running in modern Dark Theme:
+Every preview below is a **verified runtime capture** from **XDM Enhanced v1.4.0** across both Desktop and Android:
 
-<div style="margin: 1.5rem 0; border: 1px solid var(--vp-c-divider); border-radius: 12px; overflow: hidden; background: #0f172a; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);">
+### Desktop Application (Windows, macOS & Linux)
+
+<div style="margin: 1.25rem 0 2rem; border: 1px solid var(--vp-c-divider); border-radius: 12px; overflow: hidden; background: #0f172a; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);">
   <img 
     src="/assets/site/screenshots/real/main-window-dark.png" 
-    alt="XDM Enhanced Desktop Main Window running in Dark Theme showing categorized transfer list"
+    alt="XDM Enhanced v1.4.0 Desktop Main Window running in Dark Theme showing categorized transfer list"
     style="width: 100%; height: auto; display: block;"
     loading="lazy"
   />
   <div style="padding: 0.85rem 1.25rem; background: var(--vp-c-bg-soft); display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem; font-size: 0.85rem; color: var(--vp-c-text-2);">
-    <span><span class="badge-pill badge-verified">Verified Runtime Capture</span> Desktop main window in Dark Theme with active transfers</span>
-    <AppLink href="/screenshots" style="color: var(--vp-c-brand-1); font-weight: 600;">Browse All Screenshots &rarr;</AppLink>
+    <span><span class="badge-pill badge-verified">Verified Runtime Capture</span> Desktop v1.4.0 in FlatLaf Dark Theme with active HTTP, HLS &amp; BitTorrent transfers</span>
+    <AppLink href="/screenshots" style="color: var(--vp-c-brand-1); font-weight: 600;">Browse All 50 Screenshots &rarr;</AppLink>
   </div>
+</div>
+
+### Android Application (Android 7.0+)
+
+<div class="xdm-android-strip">
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-downloads-dark.png" alt="XDM Enhanced Android Downloads Queue in Dark Mode" loading="lazy" />
+    <span>Segmented Downloads Queue</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-browser-dark.png" alt="XDM Enhanced Android Built-in Ad-Blocking Browser" loading="lazy" />
+    <span>Ad-Blocking Browser</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-torrent-dialog.png" alt="XDM Enhanced Android BitTorrent File Selection Dialog" loading="lazy" />
+    <span>BitTorrent File Selection</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-checksum-sheet.png" alt="XDM Enhanced Android On-Device SHA-256 and MD5 Checksum Verifier" loading="lazy" />
+    <span>SHA-256 &amp; MD5 Verifier</span>
+  </div>
+</div>
+
+<div style="text-align: center; margin: -0.5rem 0 2rem;">
+  <AppLink href="/screenshots" class="btn-secondary" style="font-size: 0.9rem; padding: 0.6rem 1.25rem;">
+    Open Full Interactive Desktop, Skin &amp; Android Gallery (50 Captures) &rarr;
+  </AppLink>
 </div>
 
 ## Quick Installation & Platform Matrix

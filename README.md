@@ -100,17 +100,41 @@ The original upstream documentation is preserved in [README.UPSTREAM.md](README.
 
 ## Screenshots
 
-| Table View (Dark Theme) | Classic Cards View (Dark Theme) |
-| :---: | :---: |
-| ![Table View](screenshots/table-view.png) | ![Classic Cards](screenshots/classic-cards.png) |
+All screenshots below are **actual runtime captures** from **XDM Enhanced v1.4.0** on Desktop and Android.
 
-| Appearance & Skin Manager | Plugin Manager Dashboard |
-| :---: | :---: |
-| ![Skin Manager](screenshots/skin-manager.png) | ![Plugin Manager](screenshots/plugin-manager.png) |
+### Desktop Application (Windows, macOS & Linux)
 
-| Custom Skin Preview (Cyber Neon) | Post-Download Action Rules |
+| Main Window — Dark Theme (Table View) | Main Window — Light Theme (Table View) |
 | :---: | :---: |
-| ![Custom Skin](screenshots/custom-skin-preview.png) | ![Post-Download Rules](screenshots/post-download-rules.png) |
+| ![Main Window Dark](screenshots/main-window-dark.png) | ![Main Window Light](screenshots/main-window-light.png) |
+
+| Classic Cards View (Dark Theme) | Segmented Download Progress (8 Connections) |
+| :---: | :---: |
+| ![Classic Cards](screenshots/classic-cards.png) | ![Download Progress](screenshots/download-progress-dark.png) |
+
+| BitTorrent & Magnet File Selection (`libtorrent4j`) | Modular Plugin Platform Manager (SDK v2) |
+| :---: | :---: |
+| ![Add Torrent Dialog](screenshots/add-torrent-dialog.png) | ![Plugin Manager](screenshots/plugin-manager.png) |
+
+| Appearance & Custom Skin Manager | Custom Skin Showcase (Cyber Neon) |
+| :---: | :---: |
+| ![Skin Manager](screenshots/skin-manager.png) | ![Custom Skin](screenshots/custom-skin-preview.png) |
+
+| Post-Download Automation Rule Editor | Browser Integration & Diagnostics |
+| :---: | :---: |
+| ![Post-Download Rule Dialog](screenshots/post-download-rule-dialog.png) | ![Browser Integration Settings](screenshots/browser-integration-settings.png) |
+
+### Android Application (Android 7.0+)
+
+| Downloads Queue (Dark) | Downloads Queue (Light) | Built-in Browser (Dark) | Finished Files |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/android/android-downloads-dark.png" width="210" alt="Android Downloads Dark"/> | <img src="screenshots/android/android-downloads-light.png" width="210" alt="Android Downloads Light"/> | <img src="screenshots/android/android-browser-dark.png" width="210" alt="Android Built-in Browser"/> | <img src="screenshots/android/android-files-dark.png" width="210" alt="Android Finished Files"/> |
+
+| Progress & Per-Item Speed Limit | BitTorrent File Tree (`libtorrent4j`) | On-Device SHA-256 / MD5 Verifier | Ad-Blocker Filter Lists |
+| :---: | :---: | :---: | :---: |
+| <img src="screenshots/android/android-progress-sheet.png" width="210" alt="Android Progress & Speed Limit"/> | <img src="screenshots/android/android-torrent-dialog.png" width="210" alt="Android BitTorrent File Tree"/> | <img src="screenshots/android/android-checksum-sheet.png" width="210" alt="Android Checksum Verifier"/> | <img src="screenshots/android/android-adblock-lists.png" width="210" alt="Android Ad-Blocker Filter Lists"/> |
+
+> 🖼️ **Want to see every view, dialog, Schema v3 skin, extension popup, and Android screen?** Explore all **50 zoomable runtime captures** in the interactive [Official Screenshot Gallery](https://jakepanlilio2000.github.io/XDM-Enhanced/screenshots).
 
 ---
 

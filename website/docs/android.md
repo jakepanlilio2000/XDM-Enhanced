@@ -17,7 +17,53 @@
 
 ---
 
-## 2. Requirements & Installation
+## 2. Interface Gallery
+
+Actual runtime captures of **XDM Enhanced for Android v1.4.0** across Dark and Light themes, sheets, BitTorrent, and ad-blocking controls:
+
+<div class="xdm-android-strip">
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-downloads-dark.png" alt="Android Downloads Queue Dark Theme" loading="lazy" />
+    <span>Downloads Queue (Dark)</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-downloads-light.png" alt="Android Downloads Queue Light Theme" loading="lazy" />
+    <span>Downloads Queue (Light)</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-browser-dark.png" alt="Android Built-in Ad-Blocking Browser" loading="lazy" />
+    <span>Built-in Browser</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-progress-sheet.png" alt="Android Progress Sheet and Live Speed Limit" loading="lazy" />
+    <span>Progress &amp; Speed Limit</span>
+  </div>
+</div>
+
+<div class="xdm-android-strip">
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-torrent-dialog.png" alt="Android BitTorrent Add and File Tree" loading="lazy" />
+    <span>BitTorrent File Tree</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-auth-prompt.png" alt="Android HTTP Basic Digest NTLM Login Prompt" loading="lazy" />
+    <span>HTTP Auth Prompt</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-checksum-sheet.png" alt="Android SHA-256 and MD5 Checksum Verification" loading="lazy" />
+    <span>SHA-256 / MD5 Verifier</span>
+  </div>
+  <div class="xdm-android-shot">
+    <img src="/assets/site/screenshots/android/android-adblock-lists.png" alt="Android Compiled Ad-Blocker Filter Lists" loading="lazy" />
+    <span>Ad-Blocker Filter Lists</span>
+  </div>
+</div>
+
+> Explore all 13 Android captures (including Finished Files, BitTorrent settings, and About v1.4.0) in full zoomable resolution on the <AppLink href="/screenshots">Screenshot Gallery</AppLink>.
+
+---
+
+## 3. Requirements & Installation
 
 | Requirement | Specification |
 |:---|:---|
@@ -35,7 +81,7 @@
 
 ---
 
-## 3. Using the Built-in Browser & Ad Blocker
+## 4. Using the Built-in Browser & Ad Blocker
 
 1. Open the **Browser** tab to navigate websites directly inside XDM Enhanced.
 2. When a webpage plays an HTML5 video or HLS/DASH stream, the media capture badge lights up — tap it to pick quality, audio tracks, or subtitles and send the stream straight to the download queue.
@@ -45,7 +91,7 @@
 
 ---
 
-## 4. Managing Downloads, Torrents & Checksums
+## 5. Managing Downloads, Torrents & Checksums
 
 - **Adding Downloads:** Tap **+** to enter an HTTP/HTTPS URL or `magnet:?` URI, share a link from another Android app via the system Share sheet, or tap the clipboard offer banner when returning to the app with a copied link.
 - **Per-Download Speed Limit:** Tap any active download to open the progress sheet and tap the **Speed limit** row, or open the item's action menu (`⋮`) → **Speed limit**.
@@ -55,7 +101,7 @@
 
 ---
 
-## 5. Building XDM Enhanced for Android from Source
+## 6. Building XDM Enhanced for Android from Source
 
 The Android Gradle project lives in [`xdm-android/`](https://github.com/jakepanlilio2000/XDM-Enhanced/tree/master/xdm-android) and reuses `xdm-core`, `xdm-capture`, and `xdm-manager` directly via Gradle project includes.
 
@@ -84,7 +130,7 @@ APK outputs:
 
 ---
 
-## 6. Privacy & Attribution
+## 7. Privacy & Attribution
 
 - XDM Enhanced for Android contains **no accounts, no analytics, no tracking, no ads, and no crash reporting**. See [PRIVACY.md](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/PRIVACY.md#xdm-enhanced-for-android) for complete network and storage disclosures.
 - Built upon the open-source Android foundation of [Xtreme Download Manager (subhra74/xdm)](https://github.com/subhra74/xdm) under **GPL-3.0**, with independent XDM Enhanced branding and open-source `libtorrent4j` BitTorrent integration.

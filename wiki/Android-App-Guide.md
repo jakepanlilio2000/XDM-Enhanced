@@ -16,7 +16,19 @@
 
 ---
 
-## 2. Requirements & Installation
+## 2. Screenshots
+
+| Downloads Queue (Dark) | Downloads Queue (Light) | Built-in Browser | Progress & Speed Limit |
+| :---: | :---: | :---: | :---: |
+| <img src="https://raw.githubusercontent.com/jakepanlilio2000/XDM-Enhanced/master/screenshots/android/android-downloads-dark.png" width="200" alt="Android Downloads Dark"/> | <img src="https://raw.githubusercontent.com/jakepanlilio2000/XDM-Enhanced/master/screenshots/android/android-downloads-light.png" width="200" alt="Android Downloads Light"/> | <img src="https://raw.githubusercontent.com/jakepanlilio2000/XDM-Enhanced/master/screenshots/android/android-browser-dark.png" width="200" alt="Android Built-in Browser"/> | <img src="https://raw.githubusercontent.com/jakepanlilio2000/XDM-Enhanced/master/screenshots/android/android-progress-sheet.png" width="200" alt="Android Progress & Speed Limit"/> |
+
+| BitTorrent File Tree | HTTP Auth Prompt | SHA-256 / MD5 Verifier | Ad-Blocker Filter Lists |
+| :---: | :---: | :---: | :---: |
+| <img src="https://raw.githubusercontent.com/jakepanlilio2000/XDM-Enhanced/master/screenshots/android/android-torrent-dialog.png" width="200" alt="Android BitTorrent File Tree"/> | <img src="https://raw.githubusercontent.com/jakepanlilio2000/XDM-Enhanced/master/screenshots/android/android-auth-prompt.png" width="200" alt="Android HTTP Auth Prompt"/> | <img src="https://raw.githubusercontent.com/jakepanlilio2000/XDM-Enhanced/master/screenshots/android/android-checksum-sheet.png" width="200" alt="Android Checksum Verifier"/> | <img src="https://raw.githubusercontent.com/jakepanlilio2000/XDM-Enhanced/master/screenshots/android/android-adblock-lists.png" width="200" alt="Android Ad-Blocker Lists"/> |
+
+---
+
+## 3. Requirements & Installation
 
 | Requirement | Details |
 |:---|:---|
@@ -33,7 +45,7 @@
 
 ---
 
-## 3. Security & Privacy Highlights
+## 4. Security & Privacy Highlights
 
 - **Zero Telemetry:** No accounts, analytics, ads, or crash reporting. See [`PRIVACY.md`](https://github.com/jakepanlilio2000/XDM-Enhanced/blob/master/PRIVACY.md#xdm-enhanced-for-android).
 - **Hardened Browser Interstitials:** SSL certificate override and ad-block strict-blocking interstitials use bounded, single-use `SecureRandom` nonce tokens (`ProceedTokens`, `ContinueTokens`), preventing malicious webpages from forging bypass links.
@@ -42,7 +54,7 @@
 
 ---
 
-## 4. Building Android from Source
+## 5. Building Android from Source
 
 ```bash
 cd xdm-android
