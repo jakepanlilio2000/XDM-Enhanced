@@ -164,7 +164,7 @@ class AddDownloadActivity : Activity(), FolderPickerHost {
     }
 
     private companion object {
-        val URL = Regex("""https?://[^\s"'<>]+""")
+        val URL = Regex("""https?://[^\s"'<>]+""", RegexOption.IGNORE_CASE)
         val MAGNET = Regex("""magnet:\?[^\s"'<>]+""", RegexOption.IGNORE_CASE)
         const val TORRENT_TYPE = "application/x-bittorrent"
         /** libtorrent's own limit for a .torrent file. */

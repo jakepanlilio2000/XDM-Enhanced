@@ -223,7 +223,9 @@ class MainActivity : Activity(), AndroidUiSink.Listener, FolderPickerHost {
     private fun handleIntent(intent: Intent?) {
         if (intent?.action == Intent.ACTION_VIEW) {
             val url = intent.dataString
-            if (url != null && (url.startsWith("http://") || url.startsWith("https://"))) openUrl(url, fromApp = true)
+            if (url != null && (url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true))) {
+                openUrl(url, fromApp = true)
+            }
             return
         }
         if (intent?.component?.className == BrowserLauncher.ALIAS) select(0)

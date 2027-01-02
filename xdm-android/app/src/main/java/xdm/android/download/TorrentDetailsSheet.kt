@@ -48,6 +48,8 @@ class TorrentDetailsSheet private constructor(private val activity: Activity, pr
     private val main = Handler(Looper.getMainLooper())
     private val worker = Executors.newSingleThreadExecutor { Thread(it, "torrent-details").apply { isDaemon = true } }
     private val busy = AtomicBoolean(false)
+    @Volatile
+    private var dismissed = false
     private val density = activity.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
 
@@ -139,6 +141,7 @@ class TorrentDetailsSheet private constructor(private val activity: Activity, pr
         sheet.add(content)
         sheet.button(R.string.action_close) { true }
         sheet.setOnDismissListener {
+            dismissed = true
             main.removeCallbacksAndMessages(null)
             worker.shutdownNow()
         }
@@ -168,6 +171,7 @@ class TorrentDetailsSheet private constructor(private val activity: Activity, pr
                 val s = saved ?: runCatching { manager.torrentFiles(id) }.getOrNull()
                 main.post {
                     busy.set(false)
+                    if (dismissed || activity.isFinishing || activity.isDestroyed) return@post
                     details = d
                     saved = s
                     show()
@@ -325,7 +329,7 @@ class TorrentDetailsSheet private constructor(private val activity: Activity, pr
             f.setPriority(row, levels[i])
             val priorities = f.priorities()
             refreshTree()
-            worker.execute { runCatching { manager.setTorrentFilePriorities(id, priorities) } }
+            runCatching { worker.execute { runCatching { manager.setTorrentFilePriorities(id, priorities) } } }
         }.show()
     }
 
@@ -379,9 +383,15 @@ class TorrentDetailsSheet private constructor(private val activity: Activity, pr
         BottomSheet(activity, activity.getString(R.string.tw_add_trackers)).add(field).buttons(R.string.action_add) {
             val text = field.text.toString()
             if (text.isBlank()) return@buttons true
-            worker.execute {
-                val ok = runCatching { manager.addTorrentTrackers(id, text) }.getOrDefault(false)
-                if (!ok) main.post { Toast.makeText(activity, R.string.tw_add_trackers_failed, Toast.LENGTH_LONG).show() }
+            runCatching {
+                worker.execute {
+                    val ok = runCatching { manager.addTorrentTrackers(id, text) }.getOrDefault(false)
+                    if (!ok) main.post {
+                        if (!dismissed && !activity.isFinishing && !activity.isDestroyed) {
+                            Toast.makeText(activity, R.string.tw_add_trackers_failed, Toast.LENGTH_LONG).show()
+                        }
+                    }
+                }
             }
             true
         }.show()

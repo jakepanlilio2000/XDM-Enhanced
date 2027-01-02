@@ -11,6 +11,8 @@ import android.view.View
 import android.widget.TextView
 import xdm.android.download.LinkKind
 import xdm.android.download.NewDownloadDialog
+import xdm.android.download.TorrentDownloadDialog
+import java.lang.ref.WeakReference
 
 /**
  * "Offer copied links": when XDM comes back to the front with a web link on the clipboard that it hasn't
@@ -34,8 +36,8 @@ object ClipboardOffer {
         returned = true
     }
 
-    /** The bar on screen, or waiting to appear; null when there is none. */
-    private var bar: View? = null
+    /** The bar on screen, or waiting to appear; weak so it never pins a destroyed Activity. */
+    private var bar: WeakReference<View>? = null
 
     /** The bar's delayed appearance (Android 12+), cancelled if XDM leaves first. */
     private var pendingShow: Runnable? = null
@@ -78,16 +80,21 @@ object ClipboardOffer {
     private fun show(activity: MainActivity, url: String) {
         hide()
         val view = activity.findViewById<View>(R.id.clip_bar)
-        bar = view
+        bar = WeakReference(view)
         view.findViewById<TextView>(R.id.clip_url).text = url
         // A web page is opened, not downloaded: saving its HTML would show nothing useful.
-        val page = !url.startsWith("magnet:", ignoreCase = true) && !LinkKind.namesFile(url, null)
+        val magnet = TorrentDownloadDialog.isMagnet(url)
+        val page = !magnet && !LinkKind.namesFile(url, null)
         view.findViewById<TextView>(R.id.clip_offer).setText(if (page) R.string.clip_offer_page else R.string.clip_offer)
         val action = view.findViewById<TextView>(R.id.clip_download)
         action.setText(if (page) R.string.action_open else R.string.action_download)
         action.setOnClickListener {
             hide()
-            if (page) activity.openUrl(url) else NewDownloadDialog.show(activity, url = url)
+            when {
+                magnet -> TorrentDownloadDialog.show(activity, url)
+                page -> activity.openUrl(url)
+                else -> NewDownloadDialog.show(activity, url = url)
+            }
         }
         view.findViewById<View>(R.id.clip_close).setOnClickListener { hide() }
         val appear = Runnable {
@@ -104,10 +111,12 @@ object ClipboardOffer {
     }
 
     private fun hide() {
-        val view = bar ?: return
-        pendingShow?.let { view.removeCallbacks(it) }
+        val view = bar?.get()
+        if (view != null) {
+            pendingShow?.let { view.removeCallbacks(it) }
+            view.visibility = View.GONE
+        }
         pendingShow = null
-        view.visibility = View.GONE
         bar = null
     }
 }

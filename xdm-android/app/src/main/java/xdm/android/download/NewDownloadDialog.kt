@@ -151,7 +151,11 @@ object NewDownloadDialog {
                 sheet.dismiss()
                 return false
             }
-            val name =nameField.text.toString().trim().ifEmpty { getFileName(address) }
+            val name = nameField.text.toString().trim().ifEmpty { getFileName(address) }
+            if (!DownloadActions.isValidFileName(name)) {
+                nameField.error = activity.getString(R.string.rename_invalid)
+                return false
+            }
             // As on the desktop: what the browser saw (headers, cookie, size, ETag) belongs to the
             // address it captured, not to one typed over it; a name the user changed is kept.
             val captured = task?.takeIf { it.url == address }

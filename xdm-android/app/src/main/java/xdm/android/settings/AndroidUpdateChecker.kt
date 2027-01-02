@@ -9,9 +9,14 @@ import android.net.Uri
 import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import org.json.JSONArray
 import xdm.android.BottomSheet
 import xdm.android.MainActivity
 import xdm.android.R
@@ -40,26 +45,31 @@ object AndroidUpdateChecker {
             .build()
     }
 
+    private val json = Json { ignoreUnknownKeys = true }
+
     /** Parses the latest non-draft release from GitHub's `/releases` JSON array. */
     fun parseLatest(jsonText: String): ReleaseInfo? {
-        val arr = JSONArray(jsonText)
+        val arr = json.parseToJsonElement(jsonText).jsonArray
         var best: ReleaseInfo? = null
-        for (i in 0 until arr.length()) {
-            val obj = arr.optJSONObject(i) ?: continue
-            if (obj.optBoolean("draft", false)) continue
-            val tag = obj.optString("tag_name").trim()
+        for (elem in arr) {
+            val obj = elem.jsonObject
+            if (obj["draft"]?.jsonPrimitive?.booleanOrNull == true) continue
+            val tag = obj["tag_name"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
             if (tag.isEmpty()) continue
             val version = tag.removePrefix("v").removePrefix("V")
-            val htmlUrl = obj.optString("html_url").ifEmpty { "https://github.com/jakepanlilio2000/XDM-Enhanced/releases" }
-            val pre = obj.optBoolean("prerelease", false)
+            val htmlUrl = obj["html_url"]?.jsonPrimitive?.contentOrNull
+                ?.takeIf { it.startsWith("https://") }
+                ?: "https://github.com/jakepanlilio2000/XDM-Enhanced/releases"
+            val pre = obj["prerelease"]?.jsonPrimitive?.booleanOrNull == true
             var apkUrl: String? = null
-            val assets = obj.optJSONArray("assets")
+            val assets = obj["assets"]?.jsonArray
             if (assets != null) {
-                for (j in 0 until assets.length()) {
-                    val asset = assets.optJSONObject(j) ?: continue
-                    val name = asset.optString("name")
+                for (assetElem in assets) {
+                    val asset = assetElem.jsonObject
+                    val name = asset["name"]?.jsonPrimitive?.contentOrNull.orEmpty()
                     if (name.endsWith(".apk", ignoreCase = true)) {
-                        apkUrl = asset.optString("browser_download_url").takeIf { it.startsWith("https://") }
+                        apkUrl = asset["browser_download_url"]?.jsonPrimitive?.contentOrNull
+                            ?.takeIf { it.startsWith("https://") }
                         break
                     }
                 }

@@ -839,6 +839,10 @@ class BrowserScreen(
     }
 
     override fun showJsDialog(tab: BrowserTab, kind: Int, message: String, defaultValue: String?, result: JsResult) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            result.cancel()
+            return
+        }
         tab.dialogCount++
         val input = if (kind == DIALOG_PROMPT) BottomSheet.textField(activity).apply { setText(defaultValue) } else null
         val sheet = BottomSheet(activity, UrlInput.display(tab.url)).message(message)
@@ -867,6 +871,10 @@ class BrowserScreen(
     }
 
     override fun showCertificateError(tab: BrowserTab, host: String, reason: String, issuer: String, decide: (Boolean) -> Unit) {
+        if (activity.isFinishing || activity.isDestroyed) {
+            decide(false)
+            return
+        }
         var answered = false
         fun answer(proceed: Boolean) {
             if (answered) return
@@ -979,7 +987,10 @@ class BrowserScreen(
             xdm.android.download.TorrentDownloadDialog.show(activity, uri.toString())
             return true
         }
-        val intent = if (uri.scheme.equals("intent", ignoreCase = true)) {
+        // Never allow untrusted web pages to dispatch local file/content/javascript URIs externally.
+        val rawScheme = uri.scheme?.lowercase()
+        if (rawScheme == "file" || rawScheme == "content" || rawScheme == "javascript") return false
+        val intent = if (rawScheme == "intent") {
             try {
                 Intent.parseUri(uri.toString(), Intent.URI_INTENT_SCHEME)
             } catch (e: Exception) {
@@ -988,10 +999,20 @@ class BrowserScreen(
         } else {
             Intent(Intent.ACTION_VIEW, uri)
         }
-        // A page may only open apps the way a plain link can: no explicit components or selectors.
+        val targetScheme = intent.data?.scheme?.lowercase()
+        if (targetScheme == "file" || targetScheme == "content" || targetScheme == "javascript") return false
+        if (intent.`package` == activity.packageName) return false
+        // A page may only open apps the way a plain link can: no explicit components, selectors, clip data, or URI grants.
         intent.addCategory(Intent.CATEGORY_BROWSABLE)
         intent.component = null
         intent.selector = null
+        intent.clipData = null
+        intent.removeFlags(
+            Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                Intent.FLAG_GRANT_WRITE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION or
+                Intent.FLAG_GRANT_PREFIX_URI_PERMISSION
+        )
         return try {
             activity.startActivity(intent)
             true

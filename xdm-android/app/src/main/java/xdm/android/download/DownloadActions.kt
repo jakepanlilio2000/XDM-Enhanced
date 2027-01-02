@@ -31,7 +31,7 @@ import kotlin.concurrent.thread
  * Delete. Main thread.
  */
 object DownloadActions {
-    private val main = Handler(Looper.getMainLooper())
+    private val main by lazy { Handler(Looper.getMainLooper()) }
 
     /** Per-download speed limit choices in KB/s: null follows global, 0 is unlimited, >0 is KB/s. */
     private val SPEED_CHOICES: List<Int?> = listOf(null, 0, 256, 512, 1024, 2048, 5120, 10240)

@@ -125,6 +125,7 @@ dependencies {
     implementation(project(":manager"))
     implementation(project(":adblock"))
     implementation(libs.androidx.webkit)
+    implementation(libs.kotlinx.serialization.json)
     implementation(libs.libtorrent4j)
     implementation(libs.libtorrent4j.android.arm64)
     implementation(libs.libtorrent4j.android.arm)

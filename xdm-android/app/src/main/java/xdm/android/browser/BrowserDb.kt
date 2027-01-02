@@ -7,7 +7,9 @@ package xdm.android.browser
 import android.content.ContentValues
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.database.sqlite.SQLiteException
 import android.database.sqlite.SQLiteOpenHelper
+import android.util.Log
 import java.util.concurrent.ConcurrentHashMap
 
 /** The browser's own data: per-site settings, bookmarks, history and the open tabs. Framework SQLite, WAL mode. */
@@ -85,7 +87,11 @@ class SiteSettings(private val db: BrowserDb) {
             put("javascript", if (site.javascript) 1 else 0)
             put("desktop", if (site.desktop) 1 else 0)
         }
-        db.writableDatabase.insertWithOnConflict("site_settings", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        try {
+            db.writableDatabase.insertWithOnConflict("site_settings", null, values, SQLiteDatabase.CONFLICT_REPLACE)
+        } catch (e: SQLiteException) {
+            Log.w("XDM.browser.db", "Could not save site settings for $key", e)
+        }
     }
 
     companion object {
@@ -201,14 +207,23 @@ class BrowserLibrary(private val db: BrowserDb) {
 
     private fun <T> query(result: (T) -> Unit, block: (SQLiteDatabase) -> T) {
         worker.execute {
-            val value = block(db.readableDatabase)
+            val value = try {
+                block(db.readableDatabase)
+            } catch (e: SQLiteException) {
+                Log.w("XDM.browser.db", "Browser library query failed", e)
+                return@execute
+            }
             main.post { result(value) }
         }
     }
 
     private fun write(done: () -> Unit, block: (SQLiteDatabase) -> Unit) {
         worker.execute {
-            block(db.writableDatabase)
+            try {
+                block(db.writableDatabase)
+            } catch (e: SQLiteException) {
+                Log.w("XDM.browser.db", "Browser library write failed", e)
+            }
             main.post(done)
         }
     }

@@ -66,7 +66,7 @@ object StreamDownloadDialog {
                 else VideoHelper.loadHls(url, headers.orEmpty(), cookie, cancelled)
             }
             main.post {
-                if (cancelled.get() || activity.isFinishing) return@post
+                if (cancelled.get() || activity.isFinishing || activity.isDestroyed) return@post
                 val formats = result.getOrNull()?.let { StreamChoices.of(it) }.orEmpty()
                 if (formats.isEmpty()) {
                     val reason = result.exceptionOrNull()?.message ?: activity.getString(R.string.stream_nothing)
@@ -154,7 +154,7 @@ object StreamDownloadDialog {
             val add = { thread(name = "add-stream") {
                 val id = start(chosen, manifestUrl, name, folder, categoryId, segments, headers, cookie, origin)
                 main.post {
-                    if (!activity.isFinishing) Toast.makeText(activity, activity.getString(R.string.download_added, name), Toast.LENGTH_SHORT).show()
+                    if (!activity.isFinishing && !activity.isDestroyed) Toast.makeText(activity, activity.getString(R.string.download_added, name), Toast.LENGTH_SHORT).show()
                 }
                 id
             }; Unit }

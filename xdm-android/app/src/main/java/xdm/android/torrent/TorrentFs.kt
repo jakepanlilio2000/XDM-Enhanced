@@ -97,14 +97,27 @@ object TorrentFs {
     }
 
     private fun entry(path: ByteArray): SafFolder {
-        val p = normalize(String(path, Charsets.UTF_8))
+        val raw = String(path, Charsets.UTF_8)
+        if ('\u0000' in raw) throw ErrnoException("saf", OsConstants.EINVAL)
+        val p = normalize(raw)
         return storage?.safFolderFor(p) ?: throw ErrnoException("saf", OsConstants.EACCES) // grant gone
     }
 
-    /** As POSIX reads a path: repeated and trailing slashes and `.` parts mean nothing (libtorrent passes `dir/`). */
+    /**
+     * Resolves POSIX path normalization cleanly: strips repeated/trailing slashes, drops `.` segments,
+     * and collapses `..` against parent segments (clamped at root) so traversal paths cannot bypass
+     * SAF prefix matching.
+     */
     internal fun normalize(path: String): String {
-        val parts = path.split('/').filter { it.isNotEmpty() && it != "." }
-        return "/" + parts.joinToString("/")
+        val stack = ArrayDeque<String>()
+        for (part in path.split('/')) {
+            when {
+                part.isEmpty() || part == "." -> {}
+                part == ".." -> if (stack.isNotEmpty()) stack.removeLast()
+                else -> stack.addLast(part)
+            }
+        }
+        return "/" + stack.joinToString("/")
     }
 
     private inline fun call(what: String, path: ByteArray, op: () -> Int): Int {

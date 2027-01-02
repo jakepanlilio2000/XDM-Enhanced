@@ -40,11 +40,19 @@ object Notifications {
     private const val CHANNEL_DONE = "done"
     private const val CHANNEL_PROBLEMS = "problems"
 
-    private fun manager(context: Context) = context.getSystemService(NotificationManager::class.java)
+    private fun manager(context: Context): NotificationManager? = context.getSystemService(NotificationManager::class.java)
+
+    private fun notifySafely(context: Context, id: Int, notification: Notification) {
+        try {
+            manager(context)?.notify(id, notification)
+        } catch (_: SecurityException) {
+            // POST_NOTIFICATIONS denied or revoked on Android 13+.
+        }
+    }
 
     private fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < 26) return
-        val nm = manager(context)
+        val nm = manager(context) ?: return
         if (nm.getNotificationChannel(CHANNEL_PROGRESS) != null) return
         nm.createNotificationChannel(
             NotificationChannel(CHANNEL_PROGRESS, context.getString(R.string.channel_progress), NotificationManager.IMPORTANCE_LOW)
@@ -126,7 +134,7 @@ object Notifications {
     }
 
     fun updateProgress(context: Context) {
-        manager(context).notify(ID_PROGRESS, progress(context))
+        notifySafely(context, ID_PROGRESS, progress(context))
     }
 
     /**
@@ -134,7 +142,9 @@ object Notifications {
      * update the ticker posted just before is delivered after that and would come back as a plain ongoing
      * notification ("Downloading 0 files") that nothing removes. Posted after it, this cancel is delivered later.
      */
-    fun cancelProgress(context: Context) = manager(context).cancel(ID_PROGRESS)
+    fun cancelProgress(context: Context) {
+        manager(context)?.cancel(ID_PROGRESS)
+    }
 
     fun completed(context: Context, id: Long, folder: String, fileName: String) {
         val n = builder(context, CHANNEL_DONE)
@@ -144,7 +154,7 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(tap(context, notificationId(id), ACTION_OPEN_FILE, id))
             .build()
-        manager(context).notify(notificationId(id), n)
+        notifySafely(context, notificationId(id), n)
     }
 
     /** What went wrong, in words; also shown by the progress sheet. */
@@ -173,7 +183,7 @@ object Notifications {
                 tap(context, notificationId(id), if (needsGrant) ACTION_GRANT_FOLDER else ACTION_SHOW_DOWNLOADS, id)
             )
             .build()
-        manager(context).notify(notificationId(id), n)
+        notifySafely(context, notificationId(id), n)
     }
 
     fun timedOut(context: Context) {
@@ -184,10 +194,12 @@ object Notifications {
             .setAutoCancel(true)
             .setContentIntent(tap(context, 2, ACTION_RESUME_TIMED_OUT))
             .build()
-        manager(context).notify(ID_TIMEOUT, n)
+        notifySafely(context, ID_TIMEOUT, n)
     }
 
-    fun cancel(context: Context, id: Long) = manager(context).cancel(notificationId(id))
+    fun cancel(context: Context, id: Long) {
+        manager(context)?.cancel(notificationId(id))
+    }
 
     /** Per-download ids, clear of the fixed ones. */
     private fun notificationId(id: Long) = (id xor (id ushr 32)).toInt() or 0x100

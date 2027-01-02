@@ -58,6 +58,10 @@ object RefreshLink {
      */
     fun takeDownload(activity: MainActivity, url: String, headers: HeaderMap?, cookie: String?): Boolean {
         val id = pending ?: return false
+        if (Downloads.instance.store.getById(id) == null) {
+            pending = null
+            return false
+        }
         apply(activity, id, url, headers, cookie)
         return true
     }
@@ -65,6 +69,10 @@ object RefreshLink {
     /** As [takeDownload], for a video picked in the browser; a stream (HLS/DASH) can't replace a file's link. */
     fun takeVideo(activity: MainActivity, videoId: Long): Boolean {
         val id = pending ?: return false
+        if (Downloads.instance.store.getById(id) == null) {
+            pending = null
+            return false
+        }
         val source = CaptureContext.tracker.getHttpVideo(videoId)
         if (source == null) {
             Toast.makeText(activity, R.string.refresh_not_a_file, Toast.LENGTH_LONG).show()

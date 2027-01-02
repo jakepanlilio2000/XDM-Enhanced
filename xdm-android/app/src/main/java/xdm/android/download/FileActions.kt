@@ -65,7 +65,9 @@ object FileActions {
         val main = Handler(Looper.getMainLooper())
         Thread {
             val folder = finishedFile(rec)?.folder
-            main.post { showFolder(activity, folder, fallback) }
+            main.post {
+                if (!activity.isFinishing && !activity.isDestroyed) showFolder(activity, folder, fallback)
+            }
         }.apply { name = "folder-uri" }.start()
     }
 
@@ -79,7 +81,7 @@ object FileActions {
             val task = Downloads.instance.taskInfoDB.getManagedTorrentTask(rec.id)
             // exists() is true only for a folder: a single-file torrent's name is a file.
             val folder = task?.let { Downloads.instance.storage.folder(it.folder).child(rec.fileName) }?.takeIf { it.exists() }
-            main.post { if (!activity.isDestroyed) then(folder) }
+            main.post { if (!activity.isFinishing && !activity.isDestroyed) then(folder) }
         }.apply { name = "torrent-folder" }.start()
     }
 
@@ -97,6 +99,7 @@ object FileActions {
                 }
             }
             main.post {
+                if (activity.isFinishing || activity.isDestroyed) return@post
                 if (uri == null) return@post fallback()
                 val intent = Intent(Intent.ACTION_VIEW).setDataAndType(uri, DocumentsContract.Document.MIME_TYPE_DIR)
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
@@ -127,6 +130,7 @@ object FileActions {
         Thread {
             val found = recs.mapNotNull { rec -> resolve(activity, rec) }
             main.post {
+                if (activity.isFinishing || activity.isDestroyed) return@post
                 when {
                     found.isEmpty() -> Toast.makeText(activity, R.string.file_missing, Toast.LENGTH_SHORT).show()
                     found.size == 1 -> {
@@ -155,6 +159,7 @@ object FileActions {
         Thread {
             val found = resolve(activity, rec)
             main.post {
+                if (activity.isFinishing || activity.isDestroyed) return@post
                 if (found != null) action(found.first, found.second)
                 else Toast.makeText(activity, R.string.file_missing, Toast.LENGTH_SHORT).show()
             }

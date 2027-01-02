@@ -152,8 +152,8 @@ object VideoDownloadDialog {
         val sheet = BottomSheet(activity, activity.getString(R.string.video_download)).add(content)
         sheet.buttons(R.string.action_download) {
                 val name = nameField.text.toString().trim()
-                if (name.isEmpty()) {
-                    nameField.error = activity.getString(R.string.file_name_missing)
+                if (!DownloadActions.isValidFileName(name)) {
+                    nameField.error = activity.getString(if (name.isEmpty()) R.string.file_name_missing else R.string.rename_invalid)
                     return@buttons false
                 }
                 val categoryId = rows.categoryId

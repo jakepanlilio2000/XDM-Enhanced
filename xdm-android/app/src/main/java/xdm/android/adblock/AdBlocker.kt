@@ -23,10 +23,13 @@ import xdm.adblock.RequestType
 import xdm.android.R
 import xdm.android.browser.SiteSettings
 import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.RandomAccessFile
 import java.nio.channels.FileChannel
+import java.security.MessageDigest
+import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
@@ -142,17 +145,24 @@ class AdBlocker(private val context: Context, private val sites: SiteSettings) {
     /** Pages the user chose to open anyway from the blocked page, for this session. */
     private val allowedPages: MutableSet<String> = java.util.Collections.newSetFromMap(java.util.concurrent.ConcurrentHashMap())
 
+    /** One-time tokens issued by [blockedPage] so arbitrary web pages cannot forge `xdm-adblock:` links. */
+    private val continueTokens = ContinueTokens()
+
     fun allowPage(url: String) {
-        allowedPages += url
+        if (isWebUrl(url)) allowedPages += url
     }
 
-    /** The page a "continue anyway" link on the blocked page points to, or null. */
-    fun continueTarget(link: Uri): String? =
-        if (link.scheme == CONTINUE_SCHEME) Uri.decode(link.toString().substringAfter("?u=", "")).ifEmpty { null } else null
+    /** The http(s) page a valid one-time "continue anyway" link on the blocked page points to, or null. */
+    fun continueTarget(link: Uri): String? {
+        if (link.scheme != CONTINUE_SCHEME) return null
+        val token = Uri.decode(link.toString().substringAfter("?t=", "")).ifEmpty { return null }
+        return continueTokens.consume(token)
+    }
 
     /** What a page blocked by a `$document` rule shows instead, with a way to open it anyway. */
     private fun blockedPage(url: String): WebResourceResponse {
-        val continueUrl = "$CONTINUE_SCHEME:continue?u=" + Uri.encode(url)
+        val token = continueTokens.issue(url)
+        val continueUrl = "$CONTINUE_SCHEME:continue?t=" + Uri.encode(token)
         val html = """<!doctype html><html><head><meta charset="utf-8">
             |<meta name="viewport" content="width=device-width,initial-scale=1">
             |<title>${TextUtils.htmlEncode(context.getString(R.string.adblock_page_blocked_title))}</title>
@@ -288,8 +298,17 @@ class AdBlocker(private val context: Context, private val sites: SiteSettings) {
     }
 
     fun addList(url: String) {
+        val trimmed = url.trim()
+        if (!isWebUrl(trimmed)) return
         val array = JSONArray(prefs.getString(KEY_CUSTOM, "[]"))
-        array.put(JSONObject().put("id", CUSTOM_PREFIX + Integer.toHexString(url.hashCode())).put("url", url))
+        for (i in 0 until array.length()) {
+            if (array.getJSONObject(i).optString("url") == trimmed) return
+        }
+        val hash = MessageDigest.getInstance("SHA-256")
+            .digest(trimmed.toByteArray(Charsets.UTF_8))
+            .take(8)
+            .joinToString("") { "%02x".format(it) }
+        array.put(JSONObject().put("id", CUSTOM_PREFIX + hash).put("url", trimmed))
         prefs.edit().putString(KEY_CUSTOM, array.toString()).apply()
     }
 
@@ -335,7 +354,8 @@ class AdBlocker(private val context: Context, private val sites: SiteSettings) {
         val wanted = lists().filter { it.custom && it.enabled && !(missingOnly && compiledFile(it.id).isFile) }
         for (list in wanted) {
             try {
-                val text = withIncludes(client, list.url, download(client, list.url), depth = 0)
+                val includesRemaining = intArrayOf(MAX_INCLUDES)
+                val text = withIncludes(client, list.url, download(client, list.url), depth = 0, includesRemaining)
                 compileCustom(list.id, text.lineSequence())
                 updated++
             } catch (e: Exception) {
@@ -358,24 +378,43 @@ class AdBlocker(private val context: Context, private val sites: SiteSettings) {
 
     private fun compiledFile(id: String) = File(dir, "$id.xab")
 
-    private fun download(client: OkHttpClient, url: String): String =
-        client.newCall(Request.Builder().url(url).build()).execute().use { response ->
+    private fun download(client: OkHttpClient, url: String): String {
+        if (!isWebUrl(url)) throw IOException("Unsupported filter list URL: $url")
+        return client.newCall(Request.Builder().url(url).build()).execute().use { response ->
             if (!response.isSuccessful) throw IOException("HTTP ${response.code} for $url")
-            response.body.string()
+            val body = response.body
+            if (body.contentLength() > MAX_LIST_BYTES) throw IOException("Filter list exceeds ${MAX_LIST_BYTES / (1024 * 1024)} MB limit")
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(16 * 1024)
+            body.byteStream().use { input ->
+                var total = 0L
+                while (true) {
+                    val n = input.read(buf)
+                    if (n < 0) break
+                    total += n
+                    if (total > MAX_LIST_BYTES) throw IOException("Filter list exceeds ${MAX_LIST_BYTES / (1024 * 1024)} MB limit")
+                    out.write(buf, 0, n)
+                }
+            }
+            out.toString(Charsets.UTF_8.name())
         }
+    }
 
     /**
      * Splices `!#include file` lines with the named file from the list's own folder, as uBO's
-     * lists expect (their main file is mostly includes). Includes can't leave that folder.
+     * lists expect (their main file is mostly includes). Includes can't leave that folder and are
+     * bounded in both nesting depth and total count to prevent amplification/OOM.
      */
-    private fun withIncludes(client: OkHttpClient, url: String, text: String, depth: Int): String {
+    private fun withIncludes(client: OkHttpClient, url: String, text: String, depth: Int, remaining: IntArray): String {
         if (!text.contains("!#include ")) return text
         val base = url.substringBeforeLast('/') + "/"
-        val out = StringBuilder(text.length * 2)
+        val out = StringBuilder(text.length.coerceAtMost(MAX_LIST_BYTES))
         text.lineSequence().forEach { line ->
             val name = line.trim().takeIf { it.startsWith("!#include ") }?.substringAfter("!#include ")?.trim()
-            if (name != null && depth < 2 && !name.contains("..") && !name.contains("://") && !name.startsWith("/")) {
-                out.append(withIncludes(client, base + name, download(client, base + name), depth + 1))
+            if (name != null && depth < 2 && remaining[0] > 0 && !name.contains("..") && !name.contains("://") && !name.startsWith("/") && !name.contains('\\')) {
+                remaining[0]--
+                val childUrl = base + name
+                out.append(withIncludes(client, childUrl, download(client, childUrl), depth + 1, remaining))
             } else {
                 out.append(line)
             }
@@ -465,13 +504,18 @@ class AdBlocker(private val context: Context, private val sites: SiteSettings) {
 
         /** Ids of lists the user added. */
         const val CUSTOM_PREFIX = "custom-"
+        private const val MAX_LIST_BYTES = 16 * 1024 * 1024
+        private const val MAX_INCLUDES = 32
+
+        internal fun isWebUrl(url: String): Boolean =
+            url.startsWith("http://", ignoreCase = true) || url.startsWith("https://", ignoreCase = true)
 
         private val IMAGE = Regex("\\.(png|jpe?g|gif|webp|svg|ico|avif|bmp)$")
         private val FONT = Regex("\\.(woff2?|ttf|otf|eot)$")
         private val MEDIA = Regex("\\.(mp4|webm|m4[av]|mp3|aac|ogg|oga|ts|m3u8|mpd|flac|wav)$")
 
         /** 1×1 transparent GIF, so a blocked image doesn't show a broken-image icon. */
-        private val PIXEL = android.util.Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", 0)
+        private val PIXEL by lazy { android.util.Base64.decode("R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", 0) }
 
         /**
          * The request's type from what the WebView tells us: the frame, the Accept header and
@@ -562,6 +606,30 @@ class AdBlocker(private val context: Context, private val sites: SiteSettings) {
             }
             headers["Cache-Control"] = "no-store"
             return headers
+        }
+    }
+
+    /** Bounded, thread-safe, one-time token store for blocked-page "Open it anyway" links. */
+    internal class ContinueTokens(private val maxEntries: Int = 64) {
+        private val rng = SecureRandom()
+        private val entries = object : LinkedHashMap<String, String>(16, 0.75f, false) {
+            override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, String>?) = size > maxEntries
+        }
+
+        @Synchronized
+        fun issue(url: String): String {
+            val bytes = ByteArray(16)
+            rng.nextBytes(bytes)
+            val token = bytes.joinToString("") { "%02x".format(it) }
+            entries[token] = url
+            return token
+        }
+
+        @Synchronized
+        fun consume(token: String): String? {
+            if (token.isEmpty()) return null
+            val url = entries.remove(token) ?: return null
+            return url.takeIf { it.startsWith("http://", ignoreCase = true) || it.startsWith("https://", ignoreCase = true) }
         }
     }
 }

@@ -10,6 +10,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 import xdm.android.R
 import xdm.manager.RecordStatus
@@ -24,7 +25,7 @@ import xdm.manager.RecordStatus
  * Wi-Fi" leaves them to this watcher ([queue]). One per process, started with the first screen; main thread.
  */
 class NetworkWatcher(private val context: Context, private val downloads: Downloads) : AndroidUiSink.Listener {
-    private val cm = context.getSystemService(ConnectivityManager::class.java)
+    private val cm: ConnectivityManager? = context.getSystemService(ConnectivityManager::class.java)
     private val prefs = context.getSharedPreferences("downloads", Context.MODE_PRIVATE)
     private val main = Handler(Looper.getMainLooper())
 
@@ -44,20 +45,25 @@ class NetworkWatcher(private val context: Context, private val downloads: Downlo
         if (started) return
         started = true
         downloads.host.ui.addListener(this)
-        cm.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
-            override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
-                main.post { check() }
-            }
+        try {
+            cm?.registerDefaultNetworkCallback(object : ConnectivityManager.NetworkCallback() {
+                override fun onCapabilitiesChanged(network: Network, caps: NetworkCapabilities) {
+                    main.post { check() }
+                }
 
-            override fun onAvailable(network: Network) {
-                main.post { check() }
-            }
-        })
+                override fun onAvailable(network: Network) {
+                    main.post { check() }
+                }
+            })
+        } catch (e: RuntimeException) {
+            // Known Android 11 / OEM SecurityException (AOSP b/175055271): avoid startup crash.
+            Log.w("XdmNetwork", "Could not register default network callback", e)
+        }
         check()
     }
 
     /** Whether downloads must wait now: Wi-Fi only is on and the current network is metered. */
-    fun mustWait(): Boolean = downloads.settings.wifiOnly && cm.activeNetwork != null && cm.isActiveNetworkMetered
+    fun mustWait(): Boolean = downloads.settings.wifiOnly && cm?.activeNetwork != null && cm.isActiveNetworkMetered
 
     /** [ids] may run on mobile data until they end or Wi-Fi returns. */
     fun allow(ids: Collection<Long>) {
@@ -84,7 +90,7 @@ class NetworkWatcher(private val context: Context, private val downloads: Downlo
         }
         exempt.clear()
         allowedStarts = 0
-        if (paused.isNotEmpty() && (!downloads.settings.wifiOnly || cm.activeNetwork != null)) {
+        if (paused.isNotEmpty() && (!downloads.settings.wifiOnly || cm?.activeNetwork != null)) {
             val ids = paused.toList()
             paused.clear()
             save()

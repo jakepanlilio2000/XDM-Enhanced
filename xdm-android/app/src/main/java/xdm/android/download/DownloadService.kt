@@ -45,20 +45,38 @@ class DownloadService : Service() {
     @SuppressLint("WakelockTimeout") // Held exactly while downloads run; released in onDestroy.
     override fun onCreate() {
         super.onCreate()
-        wakeLock = getSystemService(PowerManager::class.java)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "xdm:downloads").apply { acquire() }
+        wakeLock = runCatching {
+            getSystemService(PowerManager::class.java)
+                ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "xdm:downloads")?.apply { acquire() }
+        }.getOrNull()
         @Suppress("DEPRECATION")
         val mode = if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY else WifiManager.WIFI_MODE_FULL_HIGH_PERF
-        wifiLock = applicationContext.getSystemService(WifiManager::class.java)
-            ?.createWifiLock(mode, "xdm:downloads")?.apply { setReferenceCounted(false); acquire() }
+        wifiLock = runCatching {
+            applicationContext.getSystemService(WifiManager::class.java)
+                ?.createWifiLock(mode, "xdm:downloads")?.apply { setReferenceCounted(false); acquire() }
+        }.getOrNull()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val notification = Notifications.progress(this)
-        if (Build.VERSION.SDK_INT >= 29) {
-            startForeground(Notifications.ID_PROGRESS, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } else {
-            startForeground(Notifications.ID_PROGRESS, notification)
+        try {
+            if (Build.VERSION.SDK_INT >= 29) {
+                startForeground(Notifications.ID_PROGRESS, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+            } else {
+                startForeground(Notifications.ID_PROGRESS, notification)
+            }
+        } catch (e: Exception) {
+            // Android 14+ may deny dataSync FGS start when budget is exhausted or permissions change.
+            Log.w(TAG, "startForeground failed; stopping service cleanly", e)
+            running.set(false)
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        // If downloads finished before onStartCommand ran, satisfy Android's startForeground contract above
+        // and tear down immediately instead of leaving an empty ongoing notification behind.
+        if (!running.get()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
         }
         main.removeCallbacks(ticker)
         main.postDelayed(ticker, TICK_MS)

@@ -43,7 +43,7 @@ internal object UrlTidy {
     /** The tidied address, or null when there is nothing to change. */
     fun clean(url: String): String? {
         var uri = Uri.parse(url)
-        if (uri.scheme != "http" && uri.scheme != "https") return null
+        if (!uri.scheme.equals("http", ignoreCase = true) && !uri.scheme.equals("https", ignoreCase = true)) return null
         var changed = false
         // Follow at most two redirect pages (a tracker may wrap another).
         repeat(2) {
@@ -75,7 +75,7 @@ internal object UrlTidy {
             } catch (e: UnsupportedOperationException) {
                 null
             } ?: continue
-            if (target.startsWith("http://") || target.startsWith("https://")) return target
+            if (target.startsWith("http://", ignoreCase = true) || target.startsWith("https://", ignoreCase = true)) return target
         }
         return null
     }
