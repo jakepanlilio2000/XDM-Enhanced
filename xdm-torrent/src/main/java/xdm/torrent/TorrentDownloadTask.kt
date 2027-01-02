@@ -434,10 +434,12 @@ class TorrentDownloadTask(
                 }
             }
 
-            if (willCheckExisting) {
-                updateState(TorrentTaskState.CHECKING_FILES)
-            } else {
-                updateState(TorrentTaskState.DOWNLOADING)
+            if (!isCompleted && !isRemoved.get() && stateRef.get() != TorrentTaskState.ERROR) {
+                if (willCheckExisting) {
+                    updateState(TorrentTaskState.CHECKING_FILES)
+                } else {
+                    updateState(TorrentTaskState.DOWNLOADING)
+                }
             }
 
             host?.onDownloadActivated(id)

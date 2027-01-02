@@ -316,7 +316,7 @@ if [[ -z "$APP_VERSION" && -f xdm-app/src/main/resources/app-version.json ]]; th
   APP_VERSION="$(sed -n 's/.*"currentVersion"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' \
     xdm-app/src/main/resources/app-version.json | head -1)"
 fi
-: "${APP_VERSION:=1.3.0}"
+: "${APP_VERSION:=1.4.0}"
 
 TARGET_ARCH="$(jdk_release OS_ARCH)"
 : "${TARGET_ARCH:=$(uname -m)}"
@@ -614,7 +614,7 @@ PKG_VERSION="${APP_VERSION%%-*}"
 ARGS=(
   --type "$JPACKAGE_TYPE"
   --name "$IMAGE_NAME"
-  --app-version "${PKG_VERSION:-1.3.0}"
+  --app-version "${PKG_VERSION:-1.4.0}"
   --vendor "$VENDOR"
   --description "$DESCRIPTION"
   --copyright "$COPYRIGHT"

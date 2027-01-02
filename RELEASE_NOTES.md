@@ -1,35 +1,38 @@
-# XDM Enhanced v1.3.0
+# XDM Enhanced v1.4.0
 
-Stable Release of **XDM Enhanced** — delivering comprehensive engine, BitTorrent, desktop UI, skin, plugin, and browser extension bug fixes, performance optimizations, **JDK `25.0.5.1`** and dependency upgrades, refreshed AppCDS archives, and hardened packaging and CI pipelines.
+Major Cross-Platform Release of **XDM Enhanced** — introducing the new **XDM Enhanced for Android** app (with built-in ad-blocking browser, HLS/DASH video capture, open-source `libtorrent4j` BitTorrent, checksum verifier, per-download speed limits, and queue controls), integrating upstream desktop features (HTTP Digest auth, live media preview while downloading, per-download speed caps, page `<track>` subtitle capture, weekly schedule re-download, macOS Dock progress, file drag-and-drop, and Linux symbolic tray icon), and updating the companion Chromium (`3.7.0`) and Firefox (`1.3.0`) extensions.
 
 ---
 
 ## Release Highlights
 
-- **Engine, Streaming & BitTorrent Fixes:**
-  - Hardened HTTP redirect/credential stripping, `Host` header handling, byte-range resumption, RFC 5987 filenames, thread-safe HTTP date parsing, and multi-chunk `SpeedLimiter` pacing.
-  - Upgraded `libtorrent4j` to `2.1.0-39` with owner-restricted SHA-256-verified native extraction, reliable hybrid/v2 info-hash matching across alerts and handle lookups, deduplicated completion notifications, and fixed proxy/`forceProxy`/anonymous-mode handling.
-  - Added queue reordering controls (`Download Next`, move up/down, move to end), persistent schedule defaults, and native cross-platform Downloads folder resolution.
-- **Desktop UI, Skins, Plugins & Performance:**
-  - Fixed SOCKS proxy config, dynamic custom window chrome recreation, `UIManager` skin leakage, `UIScale` handling, FlatLaf `3.8.1` compatibility, and Linux non-writable root folder fallback.
-  - Exported all 12 `xdm.plugin.api.*` packages in `packaging/module/module-info.java` so packaged runtimes load external plugins without `IllegalAccessError`, fixed `aarch64` plugin validation, and bumped `checksum-verifier` and `ytdlp-downloader` sample plugins to `1.1.0`.
-  - Offloaded UI snapshots and toolbar/status updates from the Swing EDT (`latestSnapshot()`), optimized `DownloadsDB.computeMetrics()`, and reduced table model allocations.
-- **Browser Extensions (Chromium MV3 `3.5.5` & Firefox MV2 `1.1.5`):**
-  - Fixed Firefox duplicate globals, Promise-only `browser.*` API usage, relative icon paths, `connector.js` state handling, XSS escaping, popup/error routing, and batched `MutationObserver` updates in `overlay.js`.
-  - Removed redundant light-DOM `overlay.css` injection and added `requestFileExts` sync support and subtitle dot normalization.
-- **JDK `25.0.5.1`, Dependencies & Packaging:**
-  - Upgraded to BellSoft Liberica `25.0.5.1+5-LTS` (with BellSoft-signed PE runtime copy replacement on Windows) and JetBrains Runtime `25.0.5.1+1-b635.117`, refreshed AppCDS class lists, and updated `kotlin 2.5.0`, `kotlinx-serialization 1.13.0`, `junit 5.14.5`, `flatlaf 3.8.1`, `conscrypt 2.10.0`, `libtorrent4j 2.1.0-39`, and `nfpm 2.49.2`.
-  - Hardened NSIS/WiX/Linux/macOS packaging scripts, fixed broken GitHub Pages links and sitemap generation, and enabled full Linux Xvfb testing and sample-plugin builds in CI.
+- **New — XDM Enhanced for Android (`XDM-Enhanced-v1.4.0-android.apk`):**
+  - Full-featured Android download manager (`Android 7.0+` / API 24–36, universal APK for `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`).
+  - **Built-in Ad-Blocking Browser:** Privacy-focused WebView browser powered by the compiled `:adblock` filter engine (EasyList, EasyPrivacy, uBlock filters, custom lists, per-site toggles, private tabs, bookmarks/history) with automatic video, HLS/DASH stream, and subtitle detection.
+  - **Open-Source BitTorrent on Android:** Integrated `libtorrent4j 2.1.0-39` directly in Android for magnet links, `.torrent` files, selective file picking, DHT/PEX/LSD, and background seeding/downloading under GPL-3.0.
+  - **Fork-Exclusive Android Enhancements:** Interactive HTTP Basic/Digest/NTLM login sheet, background SHA-256 & MD5 checksum verification sheet, per-download speed limits (persisted in SQLite v4), queue reordering (`Download next`, `Move up/down`, `Move to end`, `Waiting (#N)` badges), and manual GitHub Releases update checker.
+  - **Security & Reliability Audit:** Hardened SSL/adblock interstitials with single-use `SecureRandom` nonce tokens, locked down external `intent://` URI handling, fixed `TorrentFs` path normalization, added Android 13/14+ notification and foreground-service lifecycle guards, and verified with 60 unit tests.
+- **Desktop Engine & UI Enhancements (`xdm-core`, `xdm-capture`, `xdm-manager`, `xdm-app`):**
+  - **HTTP Digest Authentication (RFC 7616 / RFC 2617):** Full SHA-256, SHA-512-256, MD5, and `qop=auth` support for authenticated servers and proxies.
+  - **Preview While Downloading:** Sequential download mode (`downloadInOrder`) and local loopback `PreviewServer` (`/play/`) let you preview videos and audio before transfers finish.
+  - **Per-Download Speed Limits:** Set individual bandwidth limits on HTTP, streaming, and BitTorrent transfers directly from the progress window or toolbar, persisted across restarts.
+  - **Page `<track>` Subtitles:** Captures subtitle labels, languages, and player-loaded/blob text directly from pages without failing on protected CDNs, and displays subtitle names on detected streams.
+  - **Weekly Schedule Re-download & Desktop Polish:** Recurring weekly schedules can re-download completed entries (`downloadAgain`); added drag-and-drop for finished files, macOS Dock progress/badge updates, toolbar overflow menu, Linux symbolic tray icon (`xdm-enhanced-tray-symbolic`), and updated EN/JA/KO translations.
+- **Companion Browser Extensions (Chromium MV3 `3.7.0` & Firefox MV2 `1.3.0`):**
+  - Added `track-watcher.js` and `/track` IPC forwarding for page `<track>` subtitle labels and text, respecting both YouTube restrictions and user-configured Website Exclusions.
+- **CI & Packaging:**
+  - Fixed macOS ARM64 builds (`macos-15` runner) and added automated Android unit testing and universal release APK assembly to GitHub Actions.
 
 ---
 
 ## Verifying Release Assets
 
-Every release publishes a `SHA256SUMS.txt` file containing cryptographic SHA-256 digests for every attached installer, archive, JAR, extension, plugin, and skin package.
+Every release publishes a `SHA256SUMS.txt` file containing cryptographic SHA-256 digests for every attached desktop installer, Android APK, archive, JAR, browser extension, plugin, and skin package.
 
 ```powershell
 # Verify on Windows (PowerShell)
-Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.3.0-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-Setup-v1.4.0-win-x64.exe
+Get-FileHash -Algorithm SHA256 .\XDM-Enhanced-v1.4.0-android.apk
 
 # Verify on Linux / macOS
 sha256sum -c SHA256SUMS.txt
@@ -39,7 +42,7 @@ sha256sum -c SHA256SUMS.txt
 
 ## Acknowledgments & Attribution
 
-- Original XDM project created by Subhra Das Gupta ([subhra74/xdm](https://github.com/subhra74/xdm)) and contributors. Historical documentation is preserved in [README.UPSTREAM.md](README.UPSTREAM.md).
+- Original XDM project and Android foundation created by Subhra Das Gupta ([subhra74/xdm](https://github.com/subhra74/xdm)) and contributors. Historical documentation is preserved in [README.UPSTREAM.md](README.UPSTREAM.md).
 - `libtorrent4j` wrapper created by Alden Torres and the FrostWire team.
 - `libtorrent` (Rasterbar) BitTorrent library developed by Arvid Norberg.
 - `FlatLaf` look-and-feel developed by FormDev Software GmbH.

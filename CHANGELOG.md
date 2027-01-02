@@ -5,6 +5,30 @@ All notable changes to the XDM Enhanced project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0] - 2027-01-02
+
+### Added
+- **XDM Enhanced for Android (`xdm-android/`, `io.github.jakepanlilio2000.xdmenhanced`):**
+  - Integrated the full Android platform client (`minSdk 24` / Android 7.0+, `targetSdk 36`, `compileSdk 37`) rebranded for XDM Enhanced with GPL-3.0 open-source BitTorrent via `libtorrent4j 2.1.0-39` across all 4 Android ABIs (`arm64-v8a`, `armeabi-v7a`, `x86`, `x86_64`).
+  - Built-in privacy-first ad-blocking WebView browser (`:adblock` engine with EasyList/EasyPrivacy/uBlock filters, per-site toggles, custom filter lists, private tabs, bookmarks/history, and automatic video/HLS/DASH/subtitle capture).
+  - Fork-exclusive Android features: interactive HTTP Basic/Digest/NTLM credential prompt sheet (`AndroidCredentialPrompt`), background SHA-256 & MD5 checksum verification sheet (`ChecksumSheet`), per-download speed limits backed by SQLite schema v4 (`speed_limit`), queue reordering (`Download next`, `Move up`, `Move down`, `Move to end`) with live `Waiting (#N)` badges, and manual GitHub Releases update checker (`AndroidUpdateChecker`).
+- **Desktop Upstream Feature Integrations (`xdm-core`, `xdm-capture`, `xdm-manager`, `xdm-app`):**
+  - **HTTP Digest Authentication (RFC 7616 / RFC 2617):** Full SHA-256, SHA-512-256, MD5, `-sess`, and `qop=auth` Digest challenge handling for both origin servers and proxies alongside Basic auth.
+  - **Preview While Downloading (`PreviewServer` & `PreviewDialog`):** Sequential HTTP/HLS/DASH media streaming (`downloadInOrder`) served over local loopback (`/play/`) so in-progress video and audio downloads can be previewed in the built-in player or an external media player before completion.
+  - **Per-Download Speed Limits (`DownloadSpeedConfig` & `SpeedLimitPane`):** Per-transfer bandwidth caps persisted in `DownloadsDB` (`R_SPEED_LIMIT`) and editable live from the progress window and toolbar for HTTP, streaming, and desktop BitTorrent tasks.
+  - **Page `<track>` Subtitle Capture (`track-watcher.js`, `/track`, `SubtitleDetector`):** Reads `<track>` labels, languages, and player-loaded/blob subtitle text directly from pages (without refetching protected CDNs) and lists stream subtitles by name.
+  - **Weekly Schedule Re-download (`downloadAgain`):** Recurring weekly queues can now automatically re-download completed items on each scheduled cycle.
+  - **Desktop Polish:** File drag-and-drop from finished downloads (`FileDrag`), macOS Dock progress & badge integration (`MacDock`), overflow toolbar `MoreButton`, Linux symbolic tray icon (`xdm-enhanced-tray-symbolic` in `DBusTray` and `nfpm.yaml`), and refreshed English/Japanese/Korean translations.
+- **Browser Extensions (Chromium MV3 `3.7.0` & Firefox MV2 `1.3.0`):**
+  - Added `track-watcher.js` content script and `/track` message bridge (respecting both YouTube and user-configured Website Exclusions) to capture page `<track>` subtitles and labels.
+
+### Security & Fixes
+- **Android Security & Lifecycle Audit:**
+  - Replaced forgeable query-parameter interstitial bypass URLs in `CertErrors` and `AdBlocker` with bounded, single-use `SecureRandom` nonce token stores (`ProceedTokens`, `ContinueTokens`), rejecting forged/replayed tokens and non-`http(s)` schemes.
+  - Hardened `BrowserScreen.openExternal` against `file://`, `content://`, and `javascript:` URI injection (including inside `intent://`), stripped URI permission grant flags and `clipData`, blocked self-targeting package intents, and guarded JS/SSL dialogs against destroyed activities.
+  - Fixed `TorrentFs.normalize` path traversal (`..` segment stack collapsing + null-byte rejection), capped custom ad-block list downloads (`16 MB`) and `!#include` directives (`32`), fixed `DownloadService` Android 14+ foreground service exception and idle teardown race, added Android 13+ notification permission `SecurityException` guards, fixed AOSP Android 11 `ConnectivityManager` callback crash, fixed `ClipboardOffer` Activity view leak and magnet routing, added filename validation across download dialogs, and added 4 new JUnit 5 test suites (60 total passing Android + Adblock tests).
+- **CI & Release Pipeline:** Fixed macOS ARM64 GitHub Actions runner (`macos-15`) and added automated Android unit testing and APK builds to `build.yml` and `binaries.yml`.
+
 ## [1.3.0] - 2026-12-31
 
 ### Added

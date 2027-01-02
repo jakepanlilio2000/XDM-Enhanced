@@ -253,18 +253,17 @@ class Phase5BrowserIntegrationAuditTest {
 
         // Manifest versions match packaging declarations
         val chromeManifest = File(repoRoot, "browser-extension/chrome-extension/manifest.json").readText()
-        assertTrue(chromeManifest.contains("\"version\": \"3.5.5\""))
-        val expectedVer = xdm.app.update.UpdateChecker.loadConfig()?.currentVersion ?: "1.0.1"
+        assertTrue(chromeManifest.contains("\"version\": \"3.7.0\""))
+        val expectedVer = xdm.app.update.UpdateChecker.loadConfig()?.currentVersion ?: "1.4.0"
         assertTrue(
             chromeManifest.contains("\"version_name\": \"$expectedVer\"") ||
-                chromeManifest.contains("\"version_name\": \"1.0.1\"") ||
-                chromeManifest.contains("\"version_name\": \"1.0.0\"") ||
-                chromeManifest.contains("\"version_name\": \"1.0.0-rc.1\"") ||
-                chromeManifest.contains("\"version_name\": \"1.0.0-beta.6\"")
+                chromeManifest.contains("\"version_name\": \"1.4.0\"") ||
+                chromeManifest.contains("\"version_name\": \"1.3.0\"") ||
+                chromeManifest.contains("\"version_name\": \"1.0.1\"")
         )
 
         val ffManifest = File(repoRoot, "browser-extension/firefox-extension/manifest.json").readText()
-        assertTrue(ffManifest.contains("\"version\": \"1.1.5\""))
+        assertTrue(ffManifest.contains("\"version\": \"1.3.0\""))
     }
 }
 

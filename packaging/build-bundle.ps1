@@ -331,7 +331,7 @@ if (Test-Path $JarPath) {
 } elseif ($DoReuseImage) {
   $AppVersion = (Get-Item $LauncherExe).VersionInfo.ProductVersion
 }
-if (-not $AppVersion) { $AppVersion = '1.3.0' }
+if (-not $AppVersion) { $AppVersion = '1.4.0' }
 $PkgVersion = ($AppVersion -replace '-.*$', '')
 
 if ($DoReuseImage) {

@@ -1,11 +1,11 @@
 # XDM Enhanced: Privacy Policy
 
-*Last updated: November 2026*
+*Last updated: January 2027*
 
 XDM Enhanced is a free, open-source download manager for Windows, macOS, Linux,
 and Android (where built from this repository). This policy explains what XDM Enhanced sends over the network, what it keeps on
 your device, and what it shares. The desktop app is covered first; the Android app has its own
-section, [XDM for Android](#xdm-for-android). The companion browser extension has its own policy:
+section, [XDM Enhanced for Android](#xdm-enhanced-for-android). The companion browser extension has its own policy:
 [browser-extension/chrome-store/PRIVACY.md](browser-extension/chrome-store/PRIVACY.md).
 
 ## Summary
@@ -69,29 +69,30 @@ security checks still apply to them.
 Deleting a download from the list removes its stored state. Uninstalling XDM and deleting the data
 folder above removes everything XDM kept.
 
-## XDM for Android
+## XDM Enhanced for Android
 
-The Android app follows the same rules: **no accounts, no analytics, no tracking, no advertising and
+The Android app (`io.github.jakepanlilio2000.xdmenhanced`) follows the same rules: **no accounts, no analytics, no tracking, no advertising and
 no crash reporting**, and nothing about you, your browsing or your downloads is sent to the developer
-or to any third party. It has no update check of its own; updates come from the store you installed it
-from.
+or to any third party. It never runs background telemetry or automatic update checks; checking for a newer APK release against GitHub Releases only happens when you manually tap **Check for updates** in Settings.
 
 ### Network connections
 
 | Connection | When | What is sent |
 |---|---|---|
-| The websites you open in XDM's browser | When you browse | What any web browser sends: the page request, and the cookies and data those sites set |
+| The websites you open in XDM Enhanced's browser | When you browse | What any web browser sends: the page request, and the cookies and data those sites set |
 | The servers of the files you download | When you start or resume a download | The request needed to fetch the file: its address, and the headers and cookies the page used for it |
+| BitTorrent peers, trackers, and DHT/PEX/LSD nodes (`libtorrent4j`) | When you add or resume a torrent or magnet link | Standard BitTorrent protocol traffic (info-hash, piece requests, peer exchange metadata, and your IP address as required for P2P transfers) |
 | Your search engine (Google by default) | When you type a search in the address bar | Your search words, as with any browser |
 | Filter-list sites (for example easylist.to, filters.adtidy.org, ublockorigin.github.io, cdn.jsdelivr.net) | About once a day on Wi-Fi, only for ad-blocking lists you added yourself | A plain request for the list. The built-in lists ship inside the app and are not downloaded |
+| `api.github.com/repos/jakepanlilio2000/XDM-Enhanced/releases` | Only when you manually tap **Check for updates** in Settings | A plain request for the latest release metadata and APK download link. Nothing about you, your device, or your downloads is sent |
 
 ### What the app stores on your device
 
 Everything stays in the app's private storage, which other apps cannot read:
 
 - Your settings, and the per-site browser choices (ad blocking, pop-ups, JavaScript, desktop mode).
-- The download list and the state needed to resume downloads, including the headers and cookies
-  captured for them.
+- The download list and the state needed to resume HTTP, stream, and BitTorrent transfers, including
+  per-download speed limits, queue positions, and the headers and cookies captured for them.
 - Browser history and bookmarks, and the cookies and site data the WebView keeps, like any browser.
   You can clear history from the Library screen. Private tabs keep no history, and their cookies and
   site data are deleted when they close.
@@ -99,7 +100,10 @@ Everything stays in the app's private storage, which other apps cannot read:
   certificate's fingerprint and the date). You can review and remove them in Settings.
 - Ad-blocking lists you added.
 
-Finished files are saved in the folder you choose (`Download/XDM` by default). Uninstalling the app
+Usernames and passwords entered in HTTP Basic/Digest/NTLM prompts are kept in memory for the active
+transfer session only. SHA-256 and MD5 checksum verification runs entirely locally on your device.
+
+Finished files are saved in the folder you choose (`Download/XDM` by default, or any SAF folder you grant access to). Uninstalling the app
 removes everything in its private storage; your downloaded files stay where they were saved.
 
 ### Permissions

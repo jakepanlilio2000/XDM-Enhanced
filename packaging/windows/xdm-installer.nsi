@@ -1,7 +1,7 @@
 ; ==============================================================================
 ; XDM Enhanced — NSIS Windows Installer Script
 ; Modern UI 2 installer for Windows x64 (perMachineOrUser)
-; Package: XDM-Enhanced-Setup-v1.3.0-win-x64.exe
+; Package: XDM-Enhanced-Setup-v1.4.0-win-x64.exe
 ; ==============================================================================
 
 Unicode True
@@ -12,10 +12,10 @@ RequestExecutionLevel user
 ; --- Product Definitions ---
 !define PRODUCT_NAME "XDM Enhanced"
 !ifndef PRODUCT_VERSION
-  !define PRODUCT_VERSION "1.3.0"
+  !define PRODUCT_VERSION "1.4.0"
 !endif
 !ifndef PRODUCT_VERSION_NUM
-  !define PRODUCT_VERSION_NUM "1.3.0.0"
+  !define PRODUCT_VERSION_NUM "1.4.0.0"
 !endif
 !define PRODUCT_PUBLISHER "XDM Enhanced Contributors"
 !define PRODUCT_WEB_SITE "https://github.com/jakepanlilio2000/XDM-Enhanced"
@@ -29,7 +29,7 @@ RequestExecutionLevel user
 !endif
 
 !ifndef OUT_FILE
-  !define OUT_FILE "..\..\build\dist\windows-x64\XDM-Enhanced-Setup-v1.3.0-win-x64.exe"
+  !define OUT_FILE "..\..\build\dist\windows-x64\XDM-Enhanced-Setup-v1.4.0-win-x64.exe"
 !endif
 
 !ifndef ICON_FILE
