@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- XDM Enhanced monochrome themed icon layer (Android 13+ Material You) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#99FFFFFF"
+        android:pathData="M68,31.25 C69.75,31.25 76.75,31.25 76.75,33 L40,76.75 C38.25,76.75 31.25,76.75 31.25,75 Z" />
+    <path
+        android:fillColor="#CCFFFFFF"
+        android:pathData="M31.25,33 C31.25,31.25 38.25,31.25 40,31.25 L76.75,75 C76.75,76.75 69.75,76.75 68,76.75 Z" />
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M49.8,32.3 C49.8,28.8 58.2,28.8 58.2,32.3 L58.2,52.25 L69.4,52.25 L54,78.5 L38.6,52.25 L49.8,52.25 Z" />
+</vector>

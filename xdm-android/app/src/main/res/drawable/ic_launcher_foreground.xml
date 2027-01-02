@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- XDM Enhanced adaptive icon foreground: crossing X arms + hero download arrow from xdm-logo.svg -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Back diagonal arm of X -->
+    <path android:pathData="M68,31.25 C69.75,31.25 76.75,31.25 76.75,33 L40,76.75 C38.25,76.75 31.25,76.75 31.25,75 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="76.75" android:startY="31.25"
+                android:endX="31.25" android:endY="76.75"
+                android:startColor="#FF1E3A8A"
+                android:centerColor="#FF1D4ED8"
+                android:endColor="#FF0E7490" />
+        </aapt:attr>
+    </path>
+    <!-- Front diagonal arm of X -->
+    <path android:pathData="M31.25,33 C31.25,31.25 38.25,31.25 40,31.25 L76.75,75 C76.75,76.75 69.75,76.75 68,76.75 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="31.25" android:startY="31.25"
+                android:endX="76.75" android:endY="76.75"
+                android:startColor="#FF06B6D4"
+                android:centerColor="#FF0284C7"
+                android:endColor="#FF2563EB" />
+        </aapt:attr>
+    </path>
+    <!-- Hero downward arrow -->
+    <path
+        android:strokeColor="#80FFFFFF"
+        android:strokeWidth="0.6"
+        android:pathData="M49.8,32.3 C49.8,28.8 58.2,28.8 58.2,32.3 L58.2,52.25 L69.4,52.25 L54,78.5 L38.6,52.25 L49.8,52.25 Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:type="linear"
+                android:startX="54" android:startY="28.8"
+                android:endX="54" android:endY="78.5"
+                android:startColor="#FFFFFFFF"
+                android:centerColor="#FF38BDF8"
+                android:endColor="#FF0284C7" />
+        </aapt:attr>
+    </path>
+</vector>
