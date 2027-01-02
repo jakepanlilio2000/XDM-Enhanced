@@ -1,6 +1,6 @@
 # XDM Enhanced - Browser Integration: privacy policy
 
-*Last updated: 31 December 2026*
+*Last updated: 2 January 2027*
 
 XDM Enhanced - Browser Integration ("the extension") connects your browser to XDM Enhanced
 ("XDM"), a desktop download manager that runs on the same computer. This policy explains what the
@@ -26,6 +26,7 @@ extension reads, where that data goes, and what it keeps.
 | Web addresses (URLs) of downloads and media files, and of the tab they came from | While browser monitoring is on | To hand the download or video to XDM Enhanced and name it after the page |
 | Request and response headers of those requests (e.g. `Content-Type`, `Content-Length`, `Referer`, `User-Agent`) | Same | XDM Enhanced repeats the exact request the browser made, so the server returns the same file |
 | The text of HLS video playlists (`.m3u8` files) a page's video player loads, up to 256 KB each | While browser monitoring is on | Some video sites let a playlist link be used only once, so XDM Enhanced cannot fetch it again; with the text the player received, XDM Enhanced can still list the video's qualities. Nothing else in the page's network traffic is read |
+| Subtitle tracks of a page's video player (`<track>` elements): their label, language and address, and the subtitle text the player has loaded, up to 4 MB each | While browser monitoring is on | So XDM Enhanced can list a video's subtitles under their own names and save subtitles the player built itself, which have no address XDM Enhanced could download from. The extension makes no network request for them |
 | Cookies for the site of a download | Same, or when you choose "Download with XDM Enhanced" or the bulk picker | Many sites only serve a file to a signed-in visitor; XDM Enhanced needs the same cookies to fetch it |
 | Links, images and media addresses on a page, and the page title | Only when you open the bulk picker ("Download all with XDM Enhanced…") on that page | To list them so you can choose which ones to download |
 

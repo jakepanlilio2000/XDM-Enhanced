@@ -2,7 +2,7 @@
 <gupdate xmlns='http://www.google.com/update2/response' protocol='2.0'>
   <!-- Enterprise GPO deployments using a signed .crx should replace appid with the 32-char [a-p] ID derived from the signing key. -->
   <app appid='xdmenhancedchromebrowserintegration0'>
-    <updatecheck codebase='https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.3.0/XDM-Enhanced-Extension-Chromium-v1.3.0.crx' version='3.5.5' />
+    <updatecheck codebase='https://github.com/jakepanlilio2000/XDM-Enhanced/releases/download/v1.4.0/XDM-Enhanced-Extension-Chromium-v1.4.0.crx' version='3.7.0' />
   </app>
 </gupdate>
 
